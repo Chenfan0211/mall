@@ -6,6 +6,7 @@ import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.api.trade.dto.OrderItemDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserOrderCancelVO;
 import com.mall.api.user.vo.UserOrderQueryVO;
 import com.mall.api.user.vo.UserOrderSubmitVO;
@@ -53,12 +54,18 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     private static final Long CART_VALID = 1L;
     private static final Long CART_INVALID = 2L;
     private static final Long TRADE_WAIT_PAY = 10L;
+    private static final Long TRADE_PAID = 20L;
     private static final Long TRADE_CLOSED = 30L;
+    private static final Long TRADE_COMPLETED = 50L;
     private static final Long PAY_UNPAID = 10L;
+    private static final Long PAY_PAID = 30L;
     private static final Long FULFILL_WAIT_CUTOFF = 10L;
+    private static final Long FULFILL_WAIT_PICKUP = 60L;
+    private static final Long FULFILL_COMPLETED = 70L;
     private static final Long PERIOD_ONLINE = 20L;
     private static final Long PUBLISH_SKU_ENABLED = 1L;
     private static final Long STATUS_LINE_TRADE = 1L;
+    private static final Long STATUS_LINE_FULFILL = 3L;
     private static final Long OPERATOR_USER = 1L;
     private static final Long PAY_TRADE_WAIT = 10L;
     private static final Long PAY_TRADE_CLOSED = 50L;
@@ -181,26 +188,82 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     }
 
     @Override
+    @Transactional
+    public Boolean confirmOrderReceipt(final Long id, final UserActionVO request) {
+        final Long userId = requireActionUserId(request);
+        final OrdOrder order = loadUserOrder(id, userId);
+        if (Objects.equals(order.getTradeStatus(), TRADE_COMPLETED)
+                && Objects.equals(order.getFulfillStatus(), FULFILL_COMPLETED)) {
+            return true;
+        }
+        if (!Objects.equals(order.getTradeStatus(), TRADE_PAID)
+                || !Objects.equals(order.getPayStatus(), PAY_PAID)
+                || !Objects.equals(order.getFulfillStatus(), FULFILL_WAIT_PICKUP)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "只有待提货订单才能确认收货");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final Long beforeTradeStatus = order.getTradeStatus();
+        final Long beforeFulfillStatus = order.getFulfillStatus();
+        order.setTradeStatus(TRADE_COMPLETED);
+        order.setFulfillStatus(FULFILL_COMPLETED);
+        order.setCompleteTime(now);
+        prepareUpdate(order, now);
+        orderMapper.updateById(order);
+        final List<OrdOrderItem> items = listOrderItems(order.getId());
+        for (final OrdOrderItem item : items) {
+            final Long beforeItemFulfillStatus = item.getFulfillStatus();
+            item.setFulfillStatus(FULFILL_COMPLETED);
+            prepareUpdate(item, now);
+            orderItemMapper.updateById(item);
+            insertStatusLog(order.getId(), item.getId(), beforeItemFulfillStatus, STATUS_LINE_FULFILL,
+                    FULFILL_COMPLETED, "用户确认收货", userId, now);
+        }
+        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_COMPLETED,
+                "用户确认收货", userId, now);
+        insertStatusLog(order.getId(), null, beforeFulfillStatus, STATUS_LINE_FULFILL, FULFILL_COMPLETED,
+                "用户确认收货", userId, now);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public Boolean reorder(final Long id, final UserActionVO request) {
+        final Long userId = requireActionUserId(request);
+        final OrdOrder order = loadUserOrder(id, userId);
+        final List<OrdOrderItem> items = listOrderItems(order.getId());
+        if (items.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "原订单没有可再次购买的商品");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        for (final OrdOrderItem item : items) {
+            if (safeQty(item.getQty()) <= 0L) {
+                continue;
+            }
+            final SalePublishSku publishSku = loadCurrentPublishSku(order, item, request, now);
+            upsertCartItem(order, item, publishSku, request, now);
+        }
+        return true;
+    }
+
+    @Override
     public PageResult<OrderItemDTO> pageOrderItems(final UserOrderQueryVO query) {
         final UserOrderQueryVO safeQuery = validateQuery(query);
         final List<Long> orderIds = listUserOrderIds(safeQuery.getUserId());
         if (orderIds.isEmpty()) {
             return PageResult.of(0L, List.of());
         }
-        final LambdaQueryWrapper<OrdOrderItem> wrapper = new LambdaQueryWrapper<OrdOrderItem>()
-                .in(OrdOrderItem::getOrderId, orderIds)
-                .and(StringUtils.hasText(safeQuery.getKeyword()), nested -> nested
-                        .like(OrdOrderItem::getOrderNo, safeQuery.getKeyword())
-                        .or()
-                        .like(OrdOrderItem::getOrderItemNo, safeQuery.getKeyword())
-                        .or()
-                        .like(OrdOrderItem::getProductName, safeQuery.getKeyword())
-                        .or()
-                        .like(OrdOrderItem::getSkuName, safeQuery.getKeyword()))
-                .eq(safeQuery.getFulfillStatus() != null, OrdOrderItem::getFulfillStatus,
-                        safeQuery.getFulfillStatus())
-                .orderByDesc(OrdOrderItem::getId);
-        return toPage(safeQuery, orderItemMapper, wrapper, userConvert::toOrderItemDTO);
+        final Long total = orderItemMapper.countUserOrderItems(orderIds, safeQuery.getKeyword(),
+                safeQuery.getFulfillStatus());
+        if (total == null || total <= 0L) {
+            return PageResult.of(0L, List.of());
+        }
+        final Long pageNum = safeQuery.getPageNum() == null || safeQuery.getPageNum() <= 0L
+                ? 1L : safeQuery.getPageNum();
+        final Long pageSize = safeQuery.getPageSize() == null || safeQuery.getPageSize() <= 0L
+                ? 20L : safeQuery.getPageSize();
+        final Long offset = (pageNum - 1L) * pageSize;
+        return PageResult.of(total, orderItemMapper.listUserOrderItems(orderIds, safeQuery.getKeyword(),
+                safeQuery.getFulfillStatus(), offset, pageSize));
     }
 
     @Override
@@ -280,6 +343,19 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         return order;
     }
 
+    private Long requireActionUserId(final UserActionVO request) {
+        if (request == null || request.getUserId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
+        }
+        return request.getUserId();
+    }
+
+    private List<OrdOrderItem> listOrderItems(final Long orderId) {
+        return orderItemMapper.selectList(new LambdaQueryWrapper<OrdOrderItem>()
+                .eq(OrdOrderItem::getOrderId, orderId)
+                .orderByAsc(OrdOrderItem::getId));
+    }
+
     private void validateSubmitRequest(final UserOrderSubmitVO request) {
         if (request == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单提交参数不能为空");
@@ -314,6 +390,75 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
             throw new BusinessException(CommonErrorCode.CONFLICT, "购物车商品状态已变化");
         }
         return carts;
+    }
+
+    private SalePublishSku loadCurrentPublishSku(
+            final OrdOrder order,
+            final OrdOrderItem item,
+            final UserActionVO request,
+            final LocalDateTime now) {
+        final Long cityId = request.getCityId() == null ? order.getCityId() : request.getCityId();
+        final SalePublishPeriod period = periodMapper.selectOne(new LambdaQueryWrapper<SalePublishPeriod>()
+                .eq(SalePublishPeriod::getCityId, cityId)
+                .eq(SalePublishPeriod::getStatus, PERIOD_ONLINE)
+                .le(SalePublishPeriod::getSaleStartTime, now)
+                .ge(SalePublishPeriod::getActualCutoffTime, now)
+                .orderByDesc(SalePublishPeriod::getId)
+                .last("LIMIT 1"));
+        if (period == null) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前城市暂无可售团期");
+        }
+        final SalePublishSku publishSku = publishSkuMapper.selectOne(new LambdaQueryWrapper<SalePublishSku>()
+                .eq(SalePublishSku::getPeriodId, period.getId())
+                .eq(SalePublishSku::getProductId, item.getProductId())
+                .eq(SalePublishSku::getSkuId, item.getSkuId())
+                .eq(SalePublishSku::getStatus, PUBLISH_SKU_ENABLED)
+                .last("LIMIT 1"));
+        if (publishSku == null) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "原订单商品当前不可售");
+        }
+        final Long availableQty = Math.max(0L, safeQty(publishSku.getPlannedStockQty())
+                - safeQty(publishSku.getSoldQty()) - safeQty(publishSku.getLockedQty()));
+        if (availableQty < safeQty(item.getQty())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "原订单商品当前库存不足");
+        }
+        return publishSku;
+    }
+
+    private void upsertCartItem(
+            final OrdOrder order,
+            final OrdOrderItem item,
+            final SalePublishSku publishSku,
+            final UserActionVO request,
+            final LocalDateTime now) {
+        final Long cityId = request.getCityId() == null ? order.getCityId() : request.getCityId();
+        final Long stationId = request.getStationId() == null ? order.getStationId() : request.getStationId();
+        final OrdCart existing = cartMapper.selectOne(new LambdaQueryWrapper<OrdCart>()
+                .eq(OrdCart::getUserId, order.getUserId())
+                .eq(OrdCart::getStationId, stationId)
+                .eq(OrdCart::getPeriodId, publishSku.getPeriodId())
+                .eq(OrdCart::getSkuId, item.getSkuId())
+                .last("LIMIT 1"));
+        if (existing != null) {
+            existing.setQty(safeQty(existing.getQty()) + safeQty(item.getQty()));
+            existing.setSelectedFlag(CART_SELECTED);
+            existing.setValidStatus(CART_VALID);
+            prepareUpdate(existing, now);
+            cartMapper.updateById(existing);
+            return;
+        }
+        final OrdCart cart = new OrdCart();
+        prepareCreate(cart, IdWorker.getId(), now);
+        cart.setUserId(order.getUserId());
+        cart.setCityId(cityId);
+        cart.setStationId(stationId);
+        cart.setPeriodId(publishSku.getPeriodId());
+        cart.setProductId(item.getProductId());
+        cart.setSkuId(item.getSkuId());
+        cart.setQty(safeQty(item.getQty()));
+        cart.setSelectedFlag(CART_SELECTED);
+        cart.setValidStatus(CART_VALID);
+        cartMapper.insert(cart);
     }
 
     private OrdOrder buildOrder(

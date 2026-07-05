@@ -12,19 +12,19 @@
       <view class="mine-card">
         <h3>申请类型</h3>
         <view class="apply-type-grid">
-          <view class="apply-type-card active">
+          <view class="apply-type-card" :class="{ active: applyType === 1 }" @click="applyType = 1">
             <b>团长身份</b>
-            <span>已选择</span>
+            <span>{{ applyType === 1 ? '已选择' : '可选择' }}</span>
           </view>
-          <view class="apply-type-card">
+          <view class="apply-type-card" :class="{ active: applyType === 2 }" @click="applyType = 2">
             <b>自提点服务</b>
-            <span>可选择</span>
+            <span>{{ applyType === 2 ? '已选择' : '可选择' }}</span>
           </view>
         </view>
       </view>
 
       <view class="mine-card">
-        <h3>团长申请信息</h3>
+        <h3>申请信息</h3>
         <view class="apply-station-form">
           <label>
             姓名
@@ -47,66 +47,33 @@
             <textarea v-model="storeAddress" class="compact-address" maxlength="120" aria-label="地址" />
           </label>
         </view>
-        <view class="apply-locked-note">审核中，暂不可修改。</view>
+        <view v-if="latestApply?.status === 10" class="apply-locked-note">审核中，资料已提交。</view>
       </view>
 
-      <view class="mine-card">
+      <view v-if="latestApply" class="mine-card">
         <h3>审核状态</h3>
         <view class="apply-status-list">
-          <view class="apply-status-card">
-            <b>审核中</b>
-            <span>AP202606290001</span>
-            <span>团长身份 · 已提交资料</span>
-          </view>
-          <view class="apply-status-card success">
-            <b>已通过</b>
-            <span>历史申请记录</span>
-            <span>资料完整时会同步开通服务权限</span>
-          </view>
-          <view class="apply-status-card warning">
-            <b>已驳回</b>
-            <span>示例记录</span>
-            <span>地址不清晰或手机号无效会被驳回</span>
+          <view class="apply-status-card" :class="statusClass(latestApply.status)">
+            <b>{{ statusText(latestApply.status) }}</b>
+            <span>{{ latestApply.applyNo }}</span>
+            <span>{{ applyTypeText(latestApply.applyType) }} · {{ latestApply.rejectReason || latestApply.applyReason || '资料已提交，等待平台审核。' }}</span>
           </view>
         </view>
       </view>
 
-      <view class="mine-card">
+      <view v-if="historyList.length > 0" class="mine-card">
         <h3>申请历史</h3>
         <view class="apply-history-list">
-          <view class="apply-status-card">
-            <b>审核中 · 团长身份</b>
-            <span>AP202606290001｜2026-06-29 10:30</span>
-            <span>资料已提交，等待平台审核。</span>
+          <view
+            v-for="item in historyList"
+            :key="item.id"
+            class="apply-status-card"
+            :class="statusClass(item.status)"
+          >
+            <b>{{ statusText(item.status) }} · {{ applyTypeText(item.applyType) }}</b>
+            <span>{{ item.applyNo }} · {{ formatTime(item.createTime) }}</span>
+            <span>{{ item.rejectReason || item.applyReason || '资料已提交。' }}</span>
           </view>
-          <view class="apply-status-card success">
-            <b>已通过 · 自提点服务</b>
-            <span>AP202606120018｜2026-06-12 15:20</span>
-            <span>资料完整，已同步开通服务权限。</span>
-          </view>
-        </view>
-      </view>
-
-      <view class="mine-card">
-        <h3>身份标识</h3>
-        <view class="identity-badge-row">
-          <view class="identity-badge">
-            <b>团长身份</b>
-            已开通
-          </view>
-          <view class="identity-badge">
-            <b>自提点身份</b>
-            已开通
-          </view>
-        </view>
-      </view>
-
-      <view class="mine-card">
-        <h3>审核进度</h3>
-        <view class="station-audit-steps">
-          <span>1 提交申请</span>
-          <span>2 平台审核</span>
-          <span>3 结果通知</span>
         </view>
       </view>
 
@@ -121,30 +88,92 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
+import { getLatestStationApply, pageStationApplies, submitStationApply, type UserStationApplyDTO } from '@/api/user';
 import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
 const state = useUserState();
+const applyType = ref(1);
 const contactName = ref(state.user.nickname);
 const contactMobile = ref(state.user.mobile);
-const applyReason = ref('有固定营业时间，可承担社区团购自提和售后退货暂存。');
-const storeName = ref('王府花园便民服务点');
-const storeAddress = ref('长沙市芙蓉区车站北路王府花园 3 栋左侧架空负一楼');
+const applyReason = ref('有固定营业时间，可承担社区团购自提服务。');
+const storeName = ref(state.station.name || '社区便民服务点');
+const storeAddress = ref(state.station.address || '');
+const latestApply = ref<UserStationApplyDTO | null>(null);
+const historyList = ref<UserStationApplyDTO[]>([]);
 
-function submitApply() {
+async function loadData() {
+    try {
+        latestApply.value = await getLatestStationApply({ userId: state.user.id, cityId: state.city.id }, { silent: true });
+        const page = await pageStationApplies({ pageNum: 1, pageSize: 20, userId: state.user.id, cityId: state.city.id }, { silent: true });
+        historyList.value = page?.list || [];
+    } catch (error) {
+        latestApply.value = null;
+        historyList.value = [];
+        console.info('团长申请接口加载失败，已展示空申请记录', error);
+    }
+}
+
+async function submitApply() {
     if (!contactName.value.trim() || !/^1\d{10}$/.test(contactMobile.value.trim()) || !storeName.value.trim() || !storeAddress.value.trim()) {
         showUserToast('请填写联系人、手机号、门店名称和地址', 'warn');
         return;
     }
-    showUserToast('团长申请提交接口暂缺，已保留页面状态', 'warn');
+    try {
+        await submitStationApply({
+            userId: state.user.id,
+            cityId: state.city.id,
+            stationId: state.station.id,
+            applyType: applyType.value,
+            contactName: contactName.value.trim(),
+            contactMobile: contactMobile.value.trim(),
+            storeName: storeName.value.trim(),
+            storeAddress: storeAddress.value.trim(),
+            applyReason: applyReason.value.trim()
+        });
+        showUserToast('团长申请已提交');
+        await loadData();
+    } catch (error) {
+        console.info('提交团长申请失败', error);
+        showUserToast('提交失败，请稍后重试', 'warn');
+    }
+}
+
+function applyTypeText(type?: number) {
+    return type === 2 ? '自提点服务' : '团长身份';
+}
+
+function statusText(status?: number) {
+    const map: Record<number, string> = {
+        10: '审核中',
+        20: '已通过',
+        30: '已驳回',
+        40: '已取消'
+    };
+    return status ? map[status] || '未知状态' : '未知状态';
+}
+
+function statusClass(status?: number) {
+    return {
+        success: status === 20,
+        warning: status === 30 || status === 40
+    };
+}
+
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function goMine() {
     navigateUser('/pages/mine/index', true);
 }
+
+onMounted(() => {
+    void loadData();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -193,31 +222,8 @@ function goMine() {
   line-height: 36rpx;
 }
 
-.apply-history-list,
-.identity-badge-row {
+.apply-history-list {
   display: grid;
   gap: 14rpx;
-}
-
-.identity-badge-row {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.station-audit-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12rpx;
-}
-
-.station-audit-steps span {
-  display: grid;
-  min-height: 72rpx;
-  place-items: center;
-  color: #975b31;
-  background: #fff1da;
-  border-radius: 18rpx;
-  font-size: 25rpx;
-  font-weight: 900;
-  text-align: center;
 }
 </style>

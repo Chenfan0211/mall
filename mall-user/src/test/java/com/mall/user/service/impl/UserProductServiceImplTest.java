@@ -24,6 +24,7 @@ import com.mall.user.entity.SalePublishSku;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.entity.UsrComment;
 import com.mall.user.mapper.OrdOrderItemMapper;
+import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
@@ -32,6 +33,7 @@ import com.mall.user.mapper.SalePublishSkuMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
 import com.mall.user.mapper.UsrBrowseHistoryMapper;
 import com.mall.user.mapper.UsrCommentMapper;
+import com.mall.user.mapper.UsrProductArrivalNoticeMapper;
 import com.mall.user.mapper.UsrUserFavoriteMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -71,10 +73,16 @@ class UserProductServiceImplTest {
     private UsrBrowseHistoryMapper browseHistoryMapper;
 
     @Mock
+    private UsrProductArrivalNoticeMapper arrivalNoticeMapper;
+
+    @Mock
     private UsrCommentMapper commentMapper;
 
     @Mock
     private OrdOrderItemMapper orderItemMapper;
+
+    @Mock
+    private OrdOrderMapper orderMapper;
 
     @Mock
     private UserConvert userConvert;

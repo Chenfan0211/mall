@@ -10,6 +10,9 @@ public class AfterSaleItemDTO {
     private Long orderItemId;
     private Long skuId;
     private Long supplierId;
+    private String productName;
+    private String skuName;
+    private String mainImageUrl;
     private Long applyQty;
     private Long approvedQty;
     private BigDecimal refundAmount;
@@ -53,6 +56,30 @@ public class AfterSaleItemDTO {
 
     public void setSupplierId(final Long supplierId) {
         this.supplierId = supplierId;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(final String productName) {
+        this.productName = productName;
+    }
+
+    public String getSkuName() {
+        return skuName;
+    }
+
+    public void setSkuName(final String skuName) {
+        this.skuName = skuName;
+    }
+
+    public String getMainImageUrl() {
+        return mainImageUrl;
+    }
+
+    public void setMainImageUrl(final String mainImageUrl) {
+        this.mainImageUrl = mainImageUrl;
     }
 
     public Long getApplyQty() {

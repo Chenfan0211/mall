@@ -11,7 +11,7 @@
         <input
           v-model="keyword"
           class="user-search-input"
-          placeholder="当前搜索：输入“果冻橙”展示联想词"
+          placeholder="输入商品名称搜索"
           confirm-type="search"
           @confirm="runSearch"
         />
@@ -123,10 +123,10 @@
     </view>
 
     <view class="search-section recommend-section">
-      <h3>无结果推荐 <span>搜索“进口榴莲”</span></h3>
+      <h3>无结果推荐 <span>热销商品</span></h3>
       <view class="search-status-card">暂无匹配商品，先看看热销推荐。</view>
       <view class="search-chip-row">
-        <button @click="selectWord('进口榴莲')">搜索进口榴莲</button>
+        <button v-if="hotWords.length > 0" @click="selectWord(hotWords[0])">搜索 {{ hotWords[0] }}</button>
       </view>
       <view class="recommend-grid">
         <view v-for="item in recommendedProducts" :key="item.publishSkuId" class="recommend-card" @click="openDetail(item.productId)">
@@ -170,7 +170,6 @@ import {
 } from '@/stores/userState';
 import {
     fallbackProductImages,
-    fallbackProducts,
     isSoldout,
     productOldPrice,
     productPickupText,
@@ -182,10 +181,14 @@ const state = useUserState();
 const keyword = ref('');
 const activeSort = ref('匹配度');
 const results = ref<UserProductCardDTO[]>([]);
-const hotWords = ['蓝莓', '苹果', '早餐组合', '有机蔬菜', '牛奶'];
-const suggestions = ['果冻橙 5斤装', '果冻橙 次日自提', '果冻橙 当前自提点可买', '果冻橙 榜单商品'];
+const recommendedProducts = ref<UserProductCardDTO[]>([]);
 const sortTabs = ['匹配度', '销量', '上新', '价格'];
 const resultTitle = computed(() => (keyword.value ? `“${keyword.value}”搜索结果` : '搜索结果'));
+const hotWords = computed(() => productSearchWords(recommendedProducts.value).slice(0, 5));
+const suggestions = computed(() => {
+    const source = results.value.length ? results.value : recommendedProducts.value;
+    return productSearchWords(source, keyword.value).slice(0, 6);
+});
 const sortedResults = computed(() => {
     const list = [...results.value];
     if (activeSort.value === '价格') {
@@ -199,23 +202,6 @@ const sortedResults = computed(() => {
     }
     return list.sort((a, b) => Number(b.availableQty > 0) - Number(a.availableQty > 0));
 });
-const recommendedProducts = computed(() => fallbackProducts.slice(0, 4));
-
-function fallbackSearchRows() {
-    const value = keyword.value.trim();
-    if (/榴莲|进口榴莲/.test(value)) {
-        return [];
-    }
-    if (/吐司|早餐|面包/.test(value)) {
-        return fallbackProducts.filter((item) => /早餐|吐司|牛奶/.test(`${item.productName}${item.saleSpecText}`));
-    }
-    if (!value) {
-        return fallbackProducts.slice(0, 6);
-    }
-    const matched = fallbackProducts.filter((item) => `${item.productName}${item.skuName}${item.saleSpecText}`.includes(value));
-    return matched.length ? matched : fallbackProducts.slice(0, 4);
-}
-
 async function runSearch() {
     rememberSearchKeyword(keyword.value);
     try {
@@ -230,11 +216,52 @@ async function runSearch() {
             },
             { silent: true }
         );
-        results.value = page?.list?.length ? withProductImages(page.list) : fallbackSearchRows();
+        results.value = withProductImages(page?.list || []);
     } catch {
-        results.value = fallbackSearchRows();
-        console.info('用户端搜索接口不可用，已展示本地兜底商品');
+        results.value = [];
+        console.info('用户端搜索接口不可用，搜索页展示空状态');
     }
+}
+
+async function loadRecommendedProducts() {
+    try {
+        const page = await pageProducts(
+            {
+                pageNum: 1,
+                pageSize: 4,
+                userId: state.user.id,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true,
+                sortField: 'sales',
+                sortOrder: 'desc'
+            },
+            { silent: true }
+        );
+        recommendedProducts.value = withProductImages(page?.list || []);
+    } catch {
+        recommendedProducts.value = [];
+    }
+}
+
+function productSearchWords(rows: UserProductCardDTO[], prefix = '') {
+    const prefixText = prefix.trim();
+    const words: string[] = [];
+    rows.forEach((item) => {
+        const candidates = [
+            item.productName,
+            item.skuName,
+            item.saleSpecText,
+            prefixText ? `${prefixText} ${item.skuName || item.productName}` : ''
+        ];
+        candidates.forEach((value) => {
+            const text = String(value || '').trim();
+            if (text && !words.includes(text)) {
+                words.push(text);
+            }
+        });
+    });
+    return words;
 }
 
 function selectWord(value: string) {
@@ -284,6 +311,7 @@ function backgroundImageStyle(url?: string) {
 }
 
 onMounted(() => {
+    void loadRecommendedProducts();
     void runSearch();
 });
 </script>

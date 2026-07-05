@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="page mine-page shop-page" data-m-page="mine">
     <template v-if="state.authenticated">
       <view class="mine-hero">
@@ -92,7 +92,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import StationSheet from '@/components/StationSheet.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
@@ -102,16 +102,44 @@ import {
     navigateUser,
     useUserState
 } from '@/stores/userState';
+import {
+    getLatestStationApply,
+    pageAfterSales,
+    pageBrowseHistory,
+    pageComments,
+    pageFavorites,
+    pageMessages,
+    pageProductNotices,
+    pageReceivers,
+    pageOrders
+} from '@/api/user';
 
 const state = useUserState();
 const stationSheetVisible = ref(false);
-const completedOrderCount = computed(() => state.localOrders.filter((item) => [50, 60].includes(item.tradeStatus)).length);
-const unreadMessageCount = computed(() => state.localMessages.filter((item) => !item.read).length);
-const pendingPayCount = computed(() => state.localOrders.filter((item) => item.tradeStatus === 10).length);
-const preparingCount = computed(() => state.localOrders.filter((item) => item.tradeStatus === 20 || item.tradeStatus === 30).length);
-const finishedCount = computed(() => state.localOrders.filter((item) => item.tradeStatus === 60).length);
-const pickupCount = computed(() => state.localOrders.filter((item) => item.tradeStatus === 50).length);
-const afterSaleCount = computed(() => state.localOrders.flatMap((item) => item.items).filter((item) => item.afterSaleStatus > 0).length);
+const serviceCounts = reactive({
+    favorites: 0,
+    history: 0,
+    notice: 0,
+    receivers: 0,
+    stationApply: 0,
+    reviews: 0,
+    messages: 0
+});
+const orderCounts = reactive({
+    completed: 0,
+    pendingPay: 0,
+    preparing: 0,
+    finished: 0,
+    pickup: 0,
+    afterSale: 0
+});
+const completedOrderCount = computed(() => orderCounts.completed);
+const unreadMessageCount = computed(() => serviceCounts.messages);
+const pendingPayCount = computed(() => orderCounts.pendingPay);
+const preparingCount = computed(() => orderCounts.preparing);
+const finishedCount = computed(() => orderCounts.finished);
+const pickupCount = computed(() => orderCounts.pickup);
+const afterSaleCount = computed(() => orderCounts.afterSale);
 
 const orderIconSvg = {
     unpaid: '<svg viewBox="0 0 24 24"><rect x="4.5" y="6" width="15" height="11.5" rx="2.2"></rect><path d="M4.5 10h15"></path><path d="M8 15h3"></path></svg>',
@@ -139,13 +167,13 @@ const orderEntries = computed(() => [
     { key: 'refund', text: '售后', count: afterSaleCount.value, icon: orderIconSvg.refund, url: '/pages/order/index?status=aftersale' }
 ]);
 const serviceEntries = computed(() => [
-    { text: '我的收藏', count: state.favorites.size, icon: serviceIconSvg.favorites, url: '/pages/favorite/index' },
-    { text: '浏览历史', count: 0, icon: serviceIconSvg.history, url: '/pages/history/index' },
-    { text: '商品通知', count: state.notices.size, icon: serviceIconSvg.notice, url: '/pages/notice/index' },
+    { text: '我的收藏', count: serviceCounts.favorites, icon: serviceIconSvg.favorites, url: '/pages/favorite/index' },
+    { text: '浏览历史', count: serviceCounts.history, icon: serviceIconSvg.history, url: '/pages/history/index' },
+    { text: '商品通知', count: serviceCounts.notice, icon: serviceIconSvg.notice, url: '/pages/notice/index' },
     { text: '站内消息', count: unreadMessageCount.value, icon: serviceIconSvg.messages, url: '/pages/message/index' },
-    { text: '我的评价', count: state.localReviews.length, icon: serviceIconSvg.reviews, url: '/pages/reviews/mine' },
-    { text: '提货人', count: state.receivers.length, icon: serviceIconSvg.receivers, url: '/pages/receivers/index' },
-    { text: '团长申请', count: 0, icon: serviceIconSvg.station, url: '/pages/station/apply' },
+    { text: '我的评价', count: serviceCounts.reviews, icon: serviceIconSvg.reviews, url: '/pages/reviews/mine' },
+    { text: '提货人', count: serviceCounts.receivers, icon: serviceIconSvg.receivers, url: '/pages/receivers/index' },
+    { text: '团长申请', count: serviceCounts.stationApply, icon: serviceIconSvg.station, url: '/pages/station/apply' },
     { text: '设置', count: 0, icon: serviceIconSvg.settings, url: '/pages/settings/index' }
 ]);
 const loginPreviewEntries = [
@@ -162,6 +190,61 @@ function open(url: string) {
 function logout() {
     logoutUser();
 }
+
+async function loadServiceCounts() {
+    if (!state.authenticated) {
+        return;
+    }
+    const baseQuery = {
+        pageNum: 1,
+        pageSize: 1,
+        userId: state.user.id,
+        cityId: state.city.id,
+        stationId: state.station.id
+    };
+    try {
+        const [
+            favoritePage,
+            historyPage,
+            noticePage,
+            receiverPage,
+            stationApply,
+            orderPage,
+            afterSalePage,
+            messagePage,
+            reviewPage
+        ] = await Promise.all([
+            pageFavorites(baseQuery, { silent: true }),
+            pageBrowseHistory(baseQuery, { silent: true }),
+            pageProductNotices(baseQuery, { silent: true }),
+            pageReceivers({ pageNum: 1, pageSize: 1, userId: state.user.id, status: 1 }, { silent: true }),
+            getLatestStationApply({ userId: state.user.id, cityId: state.city.id }, { silent: true }),
+            pageOrders({ pageNum: 1, pageSize: 200, userId: state.user.id }, { silent: true }),
+            pageAfterSales({ pageNum: 1, pageSize: 1, userId: state.user.id }, { silent: true }),
+            pageMessages({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true }),
+            pageComments({ pageNum: 1, pageSize: 1, userId: state.user.id }, { silent: true })
+        ]);
+        serviceCounts.favorites = Number(favoritePage?.total || 0);
+        serviceCounts.history = Number(historyPage?.total || 0);
+        serviceCounts.notice = Number(noticePage?.total || 0);
+        serviceCounts.receivers = Number(receiverPage?.total || 0);
+        serviceCounts.stationApply = stationApply ? 1 : 0;
+        serviceCounts.reviews = Number(reviewPage?.total || 0);
+        serviceCounts.messages = (messagePage?.list || []).filter((item) => item.readStatus !== 1).length;
+        orderCounts.afterSale = Number(afterSalePage?.total || 0);
+        const orders = orderPage?.list || [];
+        orderCounts.completed = orders.filter((item) => [50, 60].includes(Number(item.tradeStatus))).length;
+        orderCounts.pendingPay = orders.filter((item) => Number(item.tradeStatus) === 10).length;
+        orderCounts.preparing = orders.filter((item) => [20, 30].includes(Number(item.tradeStatus))).length;
+        orderCounts.finished = orders.filter((item) => Number(item.tradeStatus) === 50 && Number(item.fulfillStatus) === 70).length;
+        orderCounts.pickup = orders.filter((item) => Number(item.fulfillStatus) === 60).length;
+    } catch (error) {
+        console.info('我的服务统计接口加载失败，服务角标保持 0', error);
+    }
+}
+onMounted(() => {
+    void loadServiceCounts();
+});
 </script>
 
 <style lang="scss" scoped>

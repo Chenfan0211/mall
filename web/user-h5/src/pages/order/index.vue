@@ -98,12 +98,11 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { pageOrders, type UserOrderDTO } from '@/api/user';
-import { navigateUser, showUserToast, statusText as mapStatusText, useUserState, type LocalOrder, type LocalOrderItem } from '@/stores/userState';
-import { fallbackProducts, findFallbackProduct } from '@/utils/userFallbackData';
+import { cancelOrder as cancelOrderApi, confirmOrderReceipt, pageOrderItems, pageOrders, type UserOrderDTO, type UserOrderItemDTO } from '@/api/user';
+import { navigateUser, showUserToast, statusText as mapStatusText, useUserState } from '@/stores/userState';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
-type OrderView = UserOrderDTO & Partial<Pick<LocalOrder, 'stationName' | 'items'>>;
+type OrderView = UserOrderDTO & { stationName?: string; items?: UserOrderItemDTO[] };
 
 const tabs = [
     { label: '全部', value: -1 },
@@ -116,14 +115,15 @@ const tabs = [
 ];
 
 const state = useUserState();
-const orders = ref<OrderView[]>(state.localOrders.map((item) => ({ ...item })));
+const orders = ref<OrderView[]>([]);
 const activeTab = ref(-1);
 const confirmDialog = reactive({
     visible: false,
     title: '',
     content: '',
     confirmText: '确认',
-    action: ''
+    action: '',
+    orderId: 0
 });
 
 const filteredOrders = computed(() => {
@@ -182,10 +182,33 @@ async function loadData() {
             },
             { silent: true }
         );
-        orders.value = page?.list?.length ? page.list : state.localOrders.map((item) => ({ ...item }));
+        const rows = (page?.list || []) as OrderView[];
+        orders.value = rows;
+        await loadOrderItems();
     } catch {
-        orders.value = state.localOrders.map((item) => ({ ...item }));
-        console.info('用户端订单接口不可用，已展示本地订单状态');
+        orders.value = [];
+        console.info('用户端订单接口不可用，订单页展示空状态');
+    }
+}
+
+async function loadOrderItems() {
+    if (!orders.value.length) {
+        return;
+    }
+    try {
+        const page = await pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id });
+        const grouped = new Map<number, UserOrderItemDTO[]>();
+        (page?.list || []).forEach((item) => {
+            const list = grouped.get(Number(item.orderId)) || [];
+            list.push(item);
+            grouped.set(Number(item.orderId), list);
+        });
+        orders.value = orders.value.map((item) => ({
+            ...item,
+            items: grouped.get(Number(item.id)) || []
+        }));
+    } catch {
+        orders.value = orders.value.map((item) => ({ ...item, items: [] }));
     }
 }
 
@@ -228,7 +251,7 @@ function canReviewOrder(item: OrderView) {
 }
 
 function orderQty(item: OrderView) {
-    return orderItems(item).reduce((sum: number, product: LocalOrderItem) => sum + Number(product.qty || 0), 0);
+    return orderItems(item).reduce((sum: number, product: UserOrderItemDTO) => sum + Number(product.qty || 0), 0);
 }
 
 function orderProductTitle(item: OrderView) {
@@ -244,33 +267,12 @@ function orderProductSpec(item: OrderView) {
     return product ? `${product.skuName} · 预计提货 ${product.expectedPickupDate || '待定'}` : '默认规格';
 }
 
-function orderItems(item: OrderView): LocalOrderItem[] {
-    if (item.items?.length) {
-        return item.items;
-    }
-    const localOrder = state.localOrders.find((order) => order.id === item.id || order.orderNo === item.orderNo);
-    if (localOrder?.items.length) {
-        return localOrder.items;
-    }
-    const fallbackProduct = fallbackProducts[Math.abs(Number(item.id || 0)) % fallbackProducts.length] || fallbackProducts[0];
-    return [
-        {
-            id: Number(`${item.id || 0}01`),
-            productId: fallbackProduct.productId,
-            productName: fallbackProduct.productName,
-            skuName: fallbackProduct.skuName,
-            image: fallbackProduct.mainImageUrl,
-            salePrice: fallbackProduct.salePrice,
-            qty: 1,
-            refundableQty: item.tradeStatus === 10 ? 0 : 1,
-            afterSaleStatus: item.tradeStatus === 40 || item.fulfillStatus === 40 ? 10 : 0,
-            expectedPickupDate: fallbackProduct.deliveryDate || '明日'
-        }
-    ];
+function orderItems(item: OrderView): UserOrderItemDTO[] {
+    return item.items || [];
 }
 
-function orderItemImage(item: LocalOrderItem) {
-    return item.image || findFallbackProduct(item.productId).mainImageUrl || '/static/user-home/shop-home.jpg';
+function orderItemImage(item: UserOrderItemDTO) {
+    return item.mainImageUrl || '/static/user-home/shop-detail.jpg';
 }
 
 function backgroundImageStyle(url?: string) {
@@ -306,6 +308,7 @@ function cancelOrder(id: number) {
     confirmDialog.content = `确认取消订单 ${id}？未支付订单取消后会释放库存。`;
     confirmDialog.confirmText = '确认取消';
     confirmDialog.action = 'cancel';
+    confirmDialog.orderId = id;
 }
 
 function confirmReceive(id: number) {
@@ -314,11 +317,23 @@ function confirmReceive(id: number) {
     confirmDialog.content = `确认订单 ${id} 已提货？确认后订单进入已完成，可评价或申请售后。`;
     confirmDialog.confirmText = '确认收货';
     confirmDialog.action = 'receive';
+    confirmDialog.orderId = id;
 }
 
-function confirmAction() {
+async function confirmAction() {
     confirmDialog.visible = false;
-    showUserToast(confirmDialog.action === 'receive' ? '确认收货接口暂缺，已保留页面状态' : '取消订单接口暂缺，已保留页面状态', 'warn');
+    try {
+        if (confirmDialog.action === 'receive') {
+            await confirmOrderReceipt(confirmDialog.orderId, { userId: state.user.id });
+            showUserToast('已确认收货');
+        } else {
+            await cancelOrderApi(confirmDialog.orderId, { userId: state.user.id, cancelReason: '用户取消订单' });
+            showUserToast('订单已取消');
+        }
+        await loadData();
+    } catch {
+        showUserToast(confirmDialog.action === 'receive' ? '确认收货失败' : '取消订单失败', 'warn');
+    }
 }
 
 function goMine() {

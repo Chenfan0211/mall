@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="page no-tab entry-page entry-select-page">
     <view class="entry-select-shell">
       <view class="entry-welcome">
@@ -116,7 +116,7 @@ async function loadStations() {
         }
     } catch (error) {
         resetStationsToFallback(state);
-        console.info('自提点接口不可用，已展示本地兜底数据');
+        console.info('自提点接口不可用，使用默认服务范围');
     } finally {
         loadingStations.value = false;
     }

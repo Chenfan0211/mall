@@ -11,7 +11,7 @@
     <view class="service-list">
       <view
         v-for="item in noticeProducts"
-        :key="item.productId"
+        :key="item.noticeId || item.productId"
         class="service-product-row"
         @click="openDetail(item.productId)"
       >
@@ -19,23 +19,13 @@
         <view class="service-product-main">
           <b>{{ item.productName }}</b>
           <span>到货提醒已开启<br />{{ state.station.name }} 有货后通知你</span>
-          <em>{{ productSpecText(item) }}</em>
+          <em>{{ productSpecText(item) }} · {{ formatTime(item.noticeTime) }}</em>
         </view>
-        <button class="service-action danger" @click.stop="cancelNotice(item.productId)">删除</button>
-      </view>
-
-      <view class="service-product-row invalid">
-        <view class="service-product-thumb" :style="serviceProductThumbStyle(shopImageAssets.list)" />
-        <view class="service-product-main">
-          <b>云南蓝莓 125g*4盒</b>
-          <span>当前商品已售罄<br />可在商品详情页开启提醒</span>
-          <em>售罄样例</em>
-        </view>
-        <button class="service-action used" disabled>已售罄</button>
+        <button class="service-action danger" @click.stop="cancelNotice(item)">删除</button>
       </view>
 
       <EmptyActionCard
-        v-if="noticeProducts.length === 0"
+        v-if="!loading && noticeProducts.length === 0"
         title="暂无商品通知"
         sub="订阅到货提醒后会显示在这里。"
         icon="铃"
@@ -49,32 +39,58 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { navigateUser, showUserToast, toggleNotice, useUserState } from '@/stores/userState';
-import { fallbackProducts, productSpecText, shopImageAssets } from '@/utils/userFallbackData';
+import { deleteProductNotice, pageProductNotices, type UserProductCardDTO } from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
+import { productSpecText, shopImageAssets, withProductImages } from '@/utils/userFallbackData';
 
 const state = useUserState();
-const noticeProducts = computed(() => {
-    const ids = Array.from(state.notices);
-    if (ids.length === 0) {
-        return [];
-    }
-    return ids.map((id) => fallbackProducts.find((item) => item.productId === id) || fallbackProducts[0]);
-});
+const noticeProducts = ref<UserProductCardDTO[]>([]);
+const loading = ref(false);
 
-function cancelNotice(productId: number) {
-    toggleNotice(productId);
-    showUserToast('已取消到货提醒');
+async function loadData() {
+    loading.value = true;
+    try {
+        const page = await pageProductNotices(
+            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
+            { silent: true }
+        );
+        noticeProducts.value = withProductImages(page?.list || []);
+    } catch (error) {
+        noticeProducts.value = [];
+        console.info('商品通知接口加载失败，已展示空通知', error);
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function cancelNotice(item: UserProductCardDTO) {
+    if (!item.noticeId) {
+        return;
+    }
+    try {
+        await deleteProductNotice(item.noticeId, { userId: state.user.id });
+        state.notices.delete(item.productId);
+        noticeProducts.value = noticeProducts.value.filter((row) => row.noticeId !== item.noticeId);
+        showUserToast('已取消到货提醒');
+    } catch (error) {
+        console.info('取消商品通知失败', error);
+        showUserToast('取消失败，请稍后重试', 'warn');
+    }
 }
 
 function serviceProductThumbStyle(url?: string) {
     return {
         backgroundImage: `url("${url || shopImageAssets.detail}")`
     };
+}
+
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function openDetail(productId: number) {
@@ -88,4 +104,8 @@ function goMine() {
 function goHome() {
     navigateUser('/pages/home/index', true);
 }
+
+onMounted(() => {
+    void loadData();
+});
 </script>

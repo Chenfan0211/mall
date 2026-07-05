@@ -6,6 +6,9 @@ import com.mall.api.user.dto.UserProductCardDTO;
 import com.mall.api.user.dto.UserProductDetailDTO;
 import com.mall.api.user.dto.UserProductPurchaseRecordDTO;
 import com.mall.api.user.dto.UserProductReviewStatsDTO;
+import com.mall.api.user.vo.UserArrivalNoticeVO;
+import com.mall.api.user.vo.UserCommentSubmitVO;
+import com.mall.api.user.vo.UserFavoriteVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
 
@@ -23,5 +26,25 @@ public interface UserProductService {
 
     PageResult<UserCommentDTO> pageComments(UserProductQueryVO query);
 
+    UserCommentDTO submitComment(UserCommentSubmitVO request);
+
     PageResult<UserProductPurchaseRecordDTO> pagePurchaseRecords(Long id, UserProductQueryVO query);
+
+    PageResult<UserProductCardDTO> pageFavorites(UserProductQueryVO query);
+
+    Boolean favoriteProduct(UserFavoriteVO request);
+
+    Boolean deleteFavorite(Long productId, UserProductQueryVO query);
+
+    PageResult<UserProductCardDTO> pageBrowseHistory(UserProductQueryVO query);
+
+    Boolean clearBrowseHistory(UserProductQueryVO query);
+
+    Boolean deleteBrowseHistory(Long productId, UserProductQueryVO query);
+
+    PageResult<UserProductCardDTO> pageArrivalNotices(UserProductQueryVO query);
+
+    Boolean subscribeArrivalNotice(Long productId, UserArrivalNoticeVO request);
+
+    Boolean deleteArrivalNotice(Long noticeId, UserProductQueryVO query);
 }

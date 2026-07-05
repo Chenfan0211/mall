@@ -8,6 +8,7 @@ public class UserProductDetailDTO {
     private ProductDTO product;
     private List<UserProductSkuDTO> skus;
     private Long favoriteFlag;
+    private Long arrivalNoticeFlag;
     private Long commentCount;
 
     public ProductDTO getProduct() {
@@ -32,6 +33,14 @@ public class UserProductDetailDTO {
 
     public void setFavoriteFlag(final Long favoriteFlag) {
         this.favoriteFlag = favoriteFlag;
+    }
+
+    public Long getArrivalNoticeFlag() {
+        return arrivalNoticeFlag;
+    }
+
+    public void setArrivalNoticeFlag(final Long arrivalNoticeFlag) {
+        this.arrivalNoticeFlag = arrivalNoticeFlag;
     }
 
     public Long getCommentCount() {

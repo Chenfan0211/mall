@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="order-detail-page shop-page" data-m-page="afterSaleApply">
     <view class="order-detail-hero">
       <view class="order-hero-img" :style="backgroundImageStyle(heroImage)" />
@@ -137,16 +137,25 @@
             图片凭证（最多6张）
             <view class="order-review-images after-sale-proof-grid">
               <button
-                v-for="item in proofSamples"
-                :key="item"
+                v-for="(item, index) in uploadedProofs"
+                :key="item.fileUrl"
                 type="button"
-                :style="backgroundImageStyle(item)"
-                disabled
+                class="proof-thumb"
+                :style="backgroundImageStyle(item.fileUrl)"
+                @click="removeProof(index)"
               >
-                <span>示例</span>
+                <span>删除</span>
               </button>
-              <button type="button" class="upload-btn" @click="showUploadTip">上传</button>
-              <span class="review-upload-tip">请上传清晰图片凭证。</span>
+              <button
+                v-if="uploadedProofs.length < 6"
+                type="button"
+                class="upload-btn"
+                :disabled="uploadingProof"
+                @click="addProof"
+              >
+                {{ uploadingProof ? '上传中...' : '上传' }}
+              </button>
+              <span class="review-upload-tip">请上传清晰图片凭证，已上传 {{ uploadedProofs.length }}/6 张。</span>
             </view>
           </label>
 
@@ -204,16 +213,35 @@
 import { computed, onMounted, ref } from 'vue';
 
 import UserToast from '@/components/UserToast.vue';
-import { findLocalOrder, navigateUser, showUserToast, type LocalOrder, type LocalOrderItem, useUserState } from '@/stores/userState';
+import {
+    applyAfterSale,
+    pageOrderItems,
+    pageOrders,
+    uploadUserImage,
+    type UserFileAssetDTO,
+    type UserOrderDTO,
+    type UserOrderItemDTO
+} from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
 const state = useUserState();
-const order = ref<LocalOrder>();
+type ApplyOrderItem = UserOrderItemDTO & {
+    image?: string;
+    refundableQty: number;
+};
+type ApplyOrder = UserOrderDTO & {
+    stationName?: string;
+    items: ApplyOrderItem[];
+};
+const order = ref<ApplyOrder>();
 const selectedItemIds = ref<number[]>([]);
 const afterSaleType = ref(1);
 const applyQty = ref('1');
 const refundAmount = ref('');
 const reason = ref('');
 const reasonType = ref('少件/缺货');
+const uploadedProofs = ref<UserFileAssetDTO[]>([]);
+const uploadingProof = ref(false);
 const typeTabs = [
     { label: '退货退款', value: 2, desc: '提交后等待审核处理' },
     { label: '仅退款', value: 1, desc: '少件缺货可直接退款' }
@@ -221,7 +249,6 @@ const typeTabs = [
 const reasonOptions = ['少件/缺货', '破损', '变质', '错发', '其他'];
 const progressNodes = ['审核中', '待退货', '退款中', '退款完成', '退款失败', '已驳回', '已撤销', '已关闭'];
 const fallbackOrderImage = '/static/user-home/shop-detail.jpg';
-const proofSamples = ['/static/user-home/shop-detail.jpg', '/static/user-home/shop-list.jpg', '/static/user-home/shop-category.jpg'];
 const selectedItems = computed(() => order.value?.items.filter((item) => selectedItemIds.value.includes(item.id)) || []);
 const heroImage = computed(() => selectedItems.value[0]?.image || order.value?.items[0]?.image || fallbackOrderImage);
 const maxRefundableQty = computed(() => selectedItems.value.reduce((sum, item) => sum + Number(item.refundableQty || item.qty || 0), 0));
@@ -239,15 +266,45 @@ const expectedRefundAmount = computed(() => {
 const stationAddress = computed(() => state.stations.find((item) => item.id === order.value?.stationId)?.address || state.station.address);
 const canSubmit = computed(() => selectedItemIds.value.length > 0 && Number(refundAmount.value || expectedRefundAmount.value) > 0 && !!reasonType.value);
 
-function loadOrder() {
+async function loadOrder() {
     const pages = getCurrentPages();
     const current = pages[pages.length - 1] as { options?: Record<string, string> };
     const id = Number(current.options?.orderId || current.options?.id || 0);
-    order.value = findLocalOrder(id);
+    if (!id) {
+        order.value = undefined;
+        return;
+    }
+    try {
+        const [ordersPage, itemsPage] = await Promise.all([
+            pageOrders({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true }),
+            pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id })
+        ]);
+        const currentOrder = (ordersPage?.list || []).find((item) => Number(item.id) === id);
+        if (!currentOrder) {
+            order.value = undefined;
+            return;
+        }
+        const station = state.stations.find((item) => Number(item.id) === Number(currentOrder.stationId));
+        order.value = {
+            ...currentOrder,
+            stationName: station?.name,
+            items: (itemsPage?.list || [])
+                .filter((item) => Number(item.orderId) === id)
+                .map((item) => ({
+                    ...item,
+                    image: item.mainImageUrl || fallbackOrderImage,
+                    refundableQty: Math.max(0, Number(item.qty || 0) - Number(item.refundedQty || 0))
+                }))
+                .filter((item) => item.refundableQty > 0)
+        };
+    } catch (error) {
+        order.value = undefined;
+        console.info('售后申请订单接口加载失败，页面展示空态', error);
+    }
     const first = order.value?.items[0];
     if (first) {
         selectedItemIds.value = [first.id];
-        refundAmount.value = first.salePrice;
+        refundAmount.value = String(first.salePrice || '0.00');
         applyQty.value = String(Math.max(1, Number(first.refundableQty || first.qty || 1)));
     }
 }
@@ -269,7 +326,7 @@ function backgroundImageStyle(url?: string) {
     };
 }
 
-function lineAmount(item: LocalOrderItem) {
+function lineAmount(item: ApplyOrderItem) {
     return (Number(item.salePrice || 0) * Number(item.qty || 1)).toFixed(2);
 }
 
@@ -283,26 +340,85 @@ function increaseQty() {
     refundAmount.value = expectedRefundAmount.value;
 }
 
-function showUploadTip() {
-    showUserToast('图片上传接口暂缺，当前展示凭证占位', 'warn');
+async function addProof() {
+    if (uploadedProofs.value.length >= 6 || uploadingProof.value) {
+        return;
+    }
+    try {
+        const filePaths = await chooseImage(6 - uploadedProofs.value.length);
+        uploadingProof.value = true;
+        for (const filePath of filePaths) {
+            const file = await uploadUserImage({
+                filePath,
+                userId: state.user.id,
+                bizType: 'USER_AFTERSALE_PROOF',
+                bizNo: selectedItems.value[0]?.id
+            });
+            uploadedProofs.value = [...uploadedProofs.value, file];
+        }
+        showUserToast('图片上传成功', 'success');
+    } catch (error) {
+        console.info('售后图片上传失败', error);
+        showUserToast(error instanceof Error ? error.message : '图片上传失败', 'warn');
+    } finally {
+        uploadingProof.value = false;
+    }
 }
 
-function submitApply() {
+function chooseImage(count: number) {
+    return new Promise<string[]>((resolve, reject) => {
+        uni.chooseImage({
+            count,
+            sizeType: ['compressed'],
+            sourceType: ['album', 'camera'],
+            success(result) {
+                resolve((result.tempFilePaths || []).map(String));
+            },
+            fail(error) {
+                reject(error);
+            }
+        });
+    });
+}
+
+function removeProof(index: number) {
+    uploadedProofs.value = uploadedProofs.value.filter((_, currentIndex) => currentIndex !== index);
+}
+
+async function submitApply() {
     if (!canSubmit.value) {
         showUserToast('请选择商品和售后原因', 'warn');
         return;
     }
-    showUserToast('售后申请接口暂缺，页面已保留申请状态', 'warn');
-    setTimeout(() => {
+    const first = selectedItems.value[0];
+    if (!first) {
+        return;
+    }
+    try {
+        await applyAfterSale({
+            userId: state.user.id,
+            orderItemId: first.id,
+            afterSaleType: afterSaleType.value,
+            applyQty: normalizedApplyQty.value,
+            refundAmount: refundAmount.value || expectedRefundAmount.value,
+            applyReason: `${reasonType.value}${reason.value.trim() ? `：${reason.value.trim()}` : ''}`,
+            proofFileJson: JSON.stringify(uploadedProofs.value.map((item) => item.fileUrl))
+        });
+        showUserToast('售后申请已提交');
         navigateUser('/pages/aftersale/index', true);
-    }, 600);
+    } catch (error) {
+        console.info('提交售后申请失败', error);
+        showUserToast('售后申请提交失败，请稍后重试', 'warn');
+    }
 }
 
 function goOrder() {
     navigateUser('/pages/order/index', true);
 }
 
-onMounted(loadOrder);
+onMounted(() => {
+    void loadOrder();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -859,6 +975,21 @@ onMounted(loadOrder);
 .after-sale-proof-grid .upload-btn {
   color: #e85d3f !important;
   background: #ffffff !important;
+}
+
+.after-sale-proof-grid .upload-btn[disabled] {
+  opacity: 0.58;
+}
+
+.after-sale-proof-grid .proof-thumb {
+  position: relative;
+  overflow: hidden;
+}
+
+.after-sale-proof-grid .proof-thumb span {
+  position: absolute;
+  right: 8rpx;
+  bottom: 8rpx;
 }
 
 .review-upload-tip {

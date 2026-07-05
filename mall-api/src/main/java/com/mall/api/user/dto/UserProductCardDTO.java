@@ -27,6 +27,10 @@ public class UserProductCardDTO {
     private BigDecimal maxSalePrice;
     private LocalDate deliveryDate;
     private LocalDateTime saleEndTime;
+    private LocalDateTime favoriteTime;
+    private LocalDateTime browseTime;
+    private LocalDateTime noticeTime;
+    private Long noticeId;
 
     public Long getPublishSkuId() {
         return publishSkuId;
@@ -194,5 +198,37 @@ public class UserProductCardDTO {
 
     public void setSaleEndTime(final LocalDateTime saleEndTime) {
         this.saleEndTime = saleEndTime;
+    }
+
+    public LocalDateTime getFavoriteTime() {
+        return favoriteTime;
+    }
+
+    public void setFavoriteTime(final LocalDateTime favoriteTime) {
+        this.favoriteTime = favoriteTime;
+    }
+
+    public LocalDateTime getBrowseTime() {
+        return browseTime;
+    }
+
+    public void setBrowseTime(final LocalDateTime browseTime) {
+        this.browseTime = browseTime;
+    }
+
+    public LocalDateTime getNoticeTime() {
+        return noticeTime;
+    }
+
+    public void setNoticeTime(final LocalDateTime noticeTime) {
+        this.noticeTime = noticeTime;
+    }
+
+    public Long getNoticeId() {
+        return noticeId;
+    }
+
+    public void setNoticeId(final Long noticeId) {
+        this.noticeId = noticeId;
     }
 }

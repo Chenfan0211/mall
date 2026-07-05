@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="page home-page shop-page" data-m-page="home">
     <view class="shop-header">
       <view class="status-bar">
@@ -190,7 +190,6 @@ import {
 } from '@/api/user';
 import {
     addProductToCart,
-    defaultReceiver,
     mapCartItem,
     navigateUser,
     showUserToast,
@@ -227,7 +226,7 @@ const sortOptions = [
     { value: 'price', label: '价格' }
 ] as const;
 
-const receiverName = computed(() => defaultReceiver()?.name || state.user.nickname);
+const receiverName = computed(() => state.user.nickname || '当前用户');
 const categoryAssetMap = computed(() => {
     const map = new Map<number, string>();
     (homeAssets.value?.categories || []).forEach((item) => {
@@ -374,7 +373,7 @@ async function loadData() {
     }
 
     if (hasRejected) {
-        console.info('用户端首页接口不可用，已展示本地兜底数据');
+        console.info('用户端首页接口不可用，页面展示空态');
     }
 }
 
@@ -537,12 +536,12 @@ async function addSelectedSkuToCart(
             showUserToast('成功加入购物车');
             return;
         } catch (error) {
-            console.info('购物车接口不可用，已使用本地购物车兜底', error);
+            console.info('购物车接口不可用，加入购物车失败', error);
+            showUserToast('加入购物车失败，请稍后重试', 'warn');
+            return;
         }
     }
-    for (let index = 0; index < quantity; index += 1) {
-        addProductToCart(cartSku, title, productId);
-    }
+    await addProductToCart(cartSku, title, productId);
 }
 
 function openProduct(productId: number) {

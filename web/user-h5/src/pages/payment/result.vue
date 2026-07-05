@@ -81,15 +81,18 @@
 import { computed, onMounted, ref } from 'vue';
 
 import UserTabBar from '@/components/UserTabBar.vue';
-import { defaultReceiver, findLocalOrder, navigateUser, useUserState, type LocalOrder } from '@/stores/userState';
-import { fallbackProductImages, fallbackProducts, productPickupText, productSpecText } from '@/utils/userFallbackData';
+import { pageOrders, pageProducts, pageReceivers, type UserOrderDTO, type UserPickupPersonDTO, type UserProductCardDTO } from '@/api/user';
+import { navigateUser, useUserState } from '@/stores/userState';
+import { fallbackProductImages, productPickupText, productSpecText, withProductImages } from '@/utils/userFallbackData';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 const state = useUserState();
 const status = ref('success');
 const amount = ref('');
 const orderId = ref(0);
-const order = ref<LocalOrder>();
+const order = ref<UserOrderDTO>();
+const recommendProducts = ref<UserProductCardDTO[]>([]);
+const receivers = ref<UserPickupPersonDTO[]>([]);
 
 const resultIcon = computed(() => {
     const map: Record<string, string> = {
@@ -120,11 +123,13 @@ const resultSub = computed(() => {
     return map[status.value] || '请返回订单列表查看最新状态。';
 });
 const displayAmount = computed(() => order.value?.payAmount || amount.value || '0.00');
-const displayOrderNo = computed(() => order.value?.orderNo || (orderId.value ? `本地演示订单 ${orderId.value}` : '本地演示订单'));
+const displayOrderNo = computed(() => order.value?.orderNo || (orderId.value ? String(orderId.value) : '暂无订单号'));
 const statusClass = computed(() => status.value);
-const pickupDate = computed(() => order.value?.items?.[0]?.expectedPickupDate || state.station.deliveryTime || '明日');
-const defaultReceiverName = computed(() => defaultReceiver()?.name || '默认提货人');
-const recommendProducts = computed(() => fallbackProducts.slice(0, 4));
+const pickupDate = computed(() => state.station.deliveryTime || '明日');
+const defaultReceiverName = computed(() => {
+    const item = receivers.value.find((row) => Number(row.defaultFlag) === 1) || receivers.value[0];
+    return item?.pickupName || '暂无提货人';
+});
 
 function goOrder() {
     navigateUser('/pages/order/index?status=all', true);
@@ -158,8 +163,58 @@ onMounted(() => {
     status.value = query.status || 'success';
     amount.value = query.amount || '';
     orderId.value = Number(query.orderId || query.id || 0);
-    order.value = findLocalOrder(orderId.value);
+    void loadOrder();
+    void loadReceivers();
+    void loadRecommendedProducts();
 });
+
+async function loadOrder() {
+    if (!orderId.value) {
+        order.value = undefined;
+        return;
+    }
+    try {
+        const page = await pageOrders({ pageNum: 1, pageSize: 20, userId: state.user.id }, { silent: true });
+        order.value = (page?.list || []).find((item) => Number(item.id) === Number(orderId.value));
+    } catch {
+        order.value = undefined;
+    }
+}
+
+async function loadRecommendedProducts() {
+    try {
+        const page = await pageProducts(
+            {
+                pageNum: 1,
+                pageSize: 4,
+                userId: state.user.id,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true
+            },
+            { silent: true }
+        );
+        recommendProducts.value = withProductImages(page?.list || []);
+    } catch {
+        recommendProducts.value = [];
+    }
+}
+
+async function loadReceivers() {
+    try {
+        const page = await pageReceivers({ pageNum: 1, pageSize: 20, userId: state.user.id, status: 1 }, { silent: true });
+        receivers.value = page?.list || [];
+        state.receivers = receivers.value.map((item) => ({
+            id: item.id,
+            name: item.pickupName,
+            mobile: item.pickupMobile,
+            defaultFlag: Number(item.defaultFlag) === 1
+        }));
+    } catch {
+        receivers.value = [];
+        state.receivers = [];
+    }
+}
 </script>
 
 <style lang="scss" scoped>

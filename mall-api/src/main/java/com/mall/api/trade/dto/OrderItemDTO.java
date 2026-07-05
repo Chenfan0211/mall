@@ -18,6 +18,7 @@ public class OrderItemDTO {
     private Long stationId;
     private String productName;
     private String skuName;
+    private String mainImageUrl;
     private BigDecimal salePrice;
     private Long qty;
     private Long pickedQty;
@@ -129,6 +130,14 @@ public class OrderItemDTO {
 
     public void setSkuName(final String skuName) {
         this.skuName = skuName;
+    }
+
+    public String getMainImageUrl() {
+        return mainImageUrl;
+    }
+
+    public void setMainImageUrl(final String mainImageUrl) {
+        this.mainImageUrl = mainImageUrl;
     }
 
     public BigDecimal getSalePrice() {

@@ -133,12 +133,21 @@ import { computed, onMounted, ref } from 'vue';
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserToast from '@/components/UserToast.vue';
-import { findLocalOrder, navigateUser, showUserToast, statusText, useUserState, type LocalOrder, type LocalOrderItem } from '@/stores/userState';
-import { fallbackProductImages, fallbackProducts } from '@/utils/userFallbackData';
+import {
+    confirmOrderReceipt,
+    listFulfillmentTracks,
+    pageOrderItems,
+    pageOrders,
+    type UserOrderDTO,
+    type UserOrderItemDTO,
+    type UserTrackDTO
+} from '@/api/user';
+import { navigateUser, showUserToast, statusText, useUserState } from '@/stores/userState';
+import { fallbackProductImages } from '@/utils/userFallbackData';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 const state = useUserState();
-const order = ref<LocalOrder>();
+const order = ref<(UserOrderDTO & { stationName?: string; items: UserOrderItemDTO[]; timeline: Array<{ title: string; content: string; time?: string }> })>();
 const confirmVisible = ref(false);
 
 const orderStatusTitle = computed(() => {
@@ -189,18 +198,50 @@ const statusClass = computed(() => {
 const canReviewOrder = computed(() => order.value?.tradeStatus === 50 && order.value?.fulfillStatus === 70);
 const canAfterSaleOrder = computed(() => order.value?.tradeStatus === 50 && order.value?.fulfillStatus === 70);
 
-function loadOrder() {
+async function loadOrder() {
     const query = currentRouteQuery();
     const id = Number(query.id || query.orderId || 0);
-    order.value = findLocalOrder(id) || state.localOrders[0];
+    if (!id) {
+        order.value = undefined;
+        return;
+    }
+    try {
+        const [ordersPage, itemsPage, tracks] = await Promise.all([
+            pageOrders({ pageNum: 1, pageSize: 20, userId: state.user.id }, { silent: true }),
+            pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id }),
+            listFulfillmentTracks(id, { userId: state.user.id })
+        ]);
+        const currentOrder = (ordersPage?.list || []).find((item) => Number(item.id) === id);
+        if (!currentOrder) {
+            order.value = undefined;
+            return;
+        }
+        const station = state.stations.find((item) => Number(item.id) === Number(currentOrder.stationId));
+        order.value = {
+            ...currentOrder,
+            stationName: station?.name || `自提点 ${currentOrder.stationId}`,
+            items: (itemsPage?.list || []).filter((item) => Number(item.orderId) === id),
+            timeline: normalizeTracks(tracks || [])
+        };
+    } catch {
+        order.value = undefined;
+    }
 }
 
-function lineAmount(item: LocalOrderItem) {
+function normalizeTracks(rows: UserTrackDTO[]) {
+    return rows.map((item) => ({
+        title: item.title,
+        content: item.content,
+        time: item.createTime
+    }));
+}
+
+function lineAmount(item: UserOrderItemDTO) {
     return (Number(item.salePrice || 0) * Number(item.qty || 1)).toFixed(2);
 }
 
-function orderItemImage(item: LocalOrderItem) {
-    return item.image || fallbackProducts.find((product) => product.productId === item.productId)?.mainImageUrl || fallbackProductImages[0];
+function orderItemImage(item: UserOrderItemDTO) {
+    return item.mainImageUrl || fallbackProductImages[0];
 }
 
 function backgroundImageStyle(url?: string) {
@@ -231,9 +272,18 @@ function confirmReceive() {
     confirmVisible.value = true;
 }
 
-function finishReceive() {
+async function finishReceive() {
     confirmVisible.value = false;
-    showUserToast('确认收货接口暂缺，已保留页面状态', 'warn');
+    if (!order.value) {
+        return;
+    }
+    try {
+        await confirmOrderReceipt(order.value.id, { userId: state.user.id });
+        showUserToast('已确认收货');
+        await loadOrder();
+    } catch {
+        showUserToast('确认收货失败，请稍后重试', 'warn');
+    }
 }
 
 function goReview() {
@@ -256,7 +306,9 @@ function goOrder() {
     navigateUser('/pages/order/index', true);
 }
 
-onMounted(loadOrder);
+onMounted(() => {
+    void loadOrder();
+});
 </script>
 
 <style lang="scss" scoped>

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.mall.api.aftersale.dto.AfterSaleDTO;
 import com.mall.api.aftersale.dto.AfterSaleItemDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserAfterSaleApplyVO;
 import com.mall.api.user.dto.UserReturnRecordDTO;
 import com.mall.api.user.vo.UserAfterSaleQueryVO;
@@ -37,6 +38,9 @@ public class UserAfterSaleServiceImpl extends UserReadSupport implements UserAft
 
     private static final Long AFTER_SALE_WAIT_AUDIT = 10L;
     private static final Long AFTER_SALE_PENDING = 10L;
+    private static final Long AFTER_SALE_WAIT_RETURN = 20L;
+    private static final Long AFTER_SALE_CANCELLED = 70L;
+    private static final Long AFTER_SALE_NONE = 0L;
     private static final Long TRADE_PAID = 20L;
     private static final Long TRADE_COMPLETED = 50L;
     private static final Long FULFILL_WAIT_PURCHASE = 20L;
@@ -119,6 +123,7 @@ public class UserAfterSaleServiceImpl extends UserReadSupport implements UserAft
         final AfsAfterSale afterSale = buildAfterSale(order, request, now);
         afterSaleMapper.insert(afterSale);
         insertAfterSaleItem(afterSale, item, request, now);
+        insertReturnProofRecord(afterSale, item, request, now);
         item.setAfterSaleStatus(AFTER_SALE_PENDING);
         prepareUpdate(item, now);
         orderItemMapper.updateById(item);
@@ -133,12 +138,7 @@ public class UserAfterSaleServiceImpl extends UserReadSupport implements UserAft
     @Override
     public List<AfterSaleItemDTO> listAfterSaleItems(final Long afterSaleId, final Long userId) {
         loadUserAfterSale(afterSaleId, userId);
-        return afterSaleItemMapper.selectList(new LambdaQueryWrapper<AfsAfterSaleItem>()
-                        .eq(AfsAfterSaleItem::getAfterSaleId, afterSaleId)
-                        .orderByDesc(AfsAfterSaleItem::getId))
-                .stream()
-                .map(userConvert::toAfterSaleItemDTO)
-                .toList();
+        return afterSaleItemMapper.listAfterSaleItems(afterSaleId);
     }
 
     @Override
@@ -150,6 +150,37 @@ public class UserAfterSaleServiceImpl extends UserReadSupport implements UserAft
                 .stream()
                 .map(userConvert::toReturnRecordDTO)
                 .toList();
+    }
+
+    @Override
+    @Transactional
+    public Boolean cancelAfterSale(final Long id, final UserActionVO request) {
+        if (request == null || request.getUserId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
+        }
+        final AfsAfterSale afterSale = loadUserAfterSale(id, request.getUserId());
+        if (Objects.equals(afterSale.getStatus(), AFTER_SALE_CANCELLED)) {
+            return true;
+        }
+        if (!Objects.equals(afterSale.getStatus(), AFTER_SALE_WAIT_AUDIT)
+                && !Objects.equals(afterSale.getStatus(), AFTER_SALE_WAIT_RETURN)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前售后状态不能撤销");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        afterSale.setStatus(AFTER_SALE_CANCELLED);
+        prepareUpdate(afterSale, now);
+        afterSaleMapper.updateById(afterSale);
+        final List<AfsAfterSaleItem> items = afterSaleItemMapper.selectList(new LambdaQueryWrapper<AfsAfterSaleItem>()
+                .eq(AfsAfterSaleItem::getAfterSaleId, afterSale.getId()));
+        for (final AfsAfterSaleItem item : items) {
+            final OrdOrderItem orderItem = orderItemMapper.selectById(item.getOrderItemId());
+            if (orderItem != null) {
+                orderItem.setAfterSaleStatus(AFTER_SALE_NONE);
+                prepareUpdate(orderItem, now);
+                orderItemMapper.updateById(orderItem);
+            }
+        }
+        return true;
     }
 
     private UserAfterSaleQueryVO validateQuery(final UserAfterSaleQueryVO query) {
@@ -215,6 +246,28 @@ public class UserAfterSaleServiceImpl extends UserReadSupport implements UserAft
         afterSaleItem.setApprovedQty(0L);
         afterSaleItem.setRefundAmount(request.getRefundAmount());
         afterSaleItemMapper.insert(afterSaleItem);
+    }
+
+    private void insertReturnProofRecord(
+            final AfsAfterSale afterSale,
+            final OrdOrderItem item,
+            final UserAfterSaleApplyVO request,
+            final LocalDateTime now) {
+        if (!StringUtils.hasText(request.getProofFileJson()) || "[]".equals(request.getProofFileJson().trim())) {
+            return;
+        }
+        final AfsReturnRecord record = new AfsReturnRecord();
+        prepareCreate(record, IdWorker.getId(), now);
+        record.setReturnNo("RET" + now.format(NO_TIME_FORMATTER) + IdWorker.getIdStr());
+        record.setAfterSaleId(afterSale.getId());
+        record.setOrderItemId(item.getId());
+        record.setSkuId(item.getSkuId());
+        record.setStationId(afterSale.getStationId());
+        record.setWarehouseId(item.getWarehouseId());
+        record.setReturnQty(request.getApplyQty());
+        record.setReturnStatus(10L);
+        record.setProofFileJson(request.getProofFileJson());
+        returnRecordMapper.insert(record);
     }
 
     private String buildNo(final LocalDateTime now) {

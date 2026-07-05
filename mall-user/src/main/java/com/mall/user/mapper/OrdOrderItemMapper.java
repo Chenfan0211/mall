@@ -1,6 +1,7 @@
 package com.mall.user.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.mall.api.trade.dto.OrderItemDTO;
 import com.mall.api.user.dto.UserProductPurchaseRecordDTO;
 import com.mall.user.entity.OrdOrderItem;
 import java.time.LocalDateTime;
@@ -11,6 +12,83 @@ import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface OrdOrderItemMapper extends BaseMapper<OrdOrderItem> {
+
+    @Select("""
+            <script>
+            SELECT
+              oi.id,
+              oi.order_id AS orderId,
+              oi.order_no AS orderNo,
+              oi.order_item_no AS orderItemNo,
+              oi.period_id AS periodId,
+              oi.product_id AS productId,
+              oi.sku_id AS skuId,
+              oi.supplier_id AS supplierId,
+              oi.warehouse_id AS warehouseId,
+              oi.city_id AS cityId,
+              oi.station_id AS stationId,
+              oi.product_name AS productName,
+              oi.sku_name AS skuName,
+              p.main_image_url AS mainImageUrl,
+              oi.sale_price AS salePrice,
+              oi.qty,
+              oi.picked_qty AS pickedQty,
+              oi.refunded_qty AS refundedQty,
+              oi.item_amount AS itemAmount,
+              oi.fulfill_status AS fulfillStatus,
+              oi.after_sale_status AS afterSaleStatus,
+              oi.expected_pickup_date AS expectedPickupDate
+            FROM ord_order_item oi
+            LEFT JOIN prd_product p ON p.id = oi.product_id AND p.is_deleted = 0
+            WHERE oi.is_deleted = 0
+              AND oi.order_id IN
+              <foreach collection="orderIds" item="orderId" open="(" separator="," close=")">
+                #{orderId}
+              </foreach>
+              <if test="keyword != null and keyword != ''">
+                AND (
+                  oi.order_no LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.order_item_no LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.product_name LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.sku_name LIKE CONCAT('%', #{keyword}, '%')
+                )
+              </if>
+              <if test="fulfillStatus != null">AND oi.fulfill_status = #{fulfillStatus}</if>
+            ORDER BY oi.id DESC
+            LIMIT #{offset}, #{pageSize}
+            </script>
+            """)
+    List<OrderItemDTO> listUserOrderItems(
+            @Param("orderIds") List<Long> orderIds,
+            @Param("keyword") String keyword,
+            @Param("fulfillStatus") Long fulfillStatus,
+            @Param("offset") Long offset,
+            @Param("pageSize") Long pageSize);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*)
+            FROM ord_order_item oi
+            WHERE oi.is_deleted = 0
+              AND oi.order_id IN
+              <foreach collection="orderIds" item="orderId" open="(" separator="," close=")">
+                #{orderId}
+              </foreach>
+              <if test="keyword != null and keyword != ''">
+                AND (
+                  oi.order_no LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.order_item_no LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.product_name LIKE CONCAT('%', #{keyword}, '%')
+                  OR oi.sku_name LIKE CONCAT('%', #{keyword}, '%')
+                )
+              </if>
+              <if test="fulfillStatus != null">AND oi.fulfill_status = #{fulfillStatus}</if>
+            </script>
+            """)
+    Long countUserOrderItems(
+            @Param("orderIds") List<Long> orderIds,
+            @Param("keyword") String keyword,
+            @Param("fulfillStatus") Long fulfillStatus);
 
     @Select("""
             <script>

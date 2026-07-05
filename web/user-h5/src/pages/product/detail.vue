@@ -20,8 +20,8 @@
         </swiper-item>
       </swiper>
       <button class="detail-back" @click="goBack">‹</button>
-      <button class="price-alert-btn" :class="{ subscribed: state.notices.has(productId) }" @click="noticeMe">
-        {{ state.notices.has(productId) ? '已订阅到货' : '到货提醒' }}
+      <button class="price-alert-btn" :class="{ subscribed: arrivalNoticeActive }" @click="noticeMe">
+        {{ arrivalNoticeActive ? '已订阅到货' : '到货提醒' }}
       </button>
       <view v-if="detailImages.length > 1" class="detail-dots">
         <span v-for="(image, index) in detailImages" :key="image" :class="{ active: heroImageIndex === index }"></span>
@@ -169,6 +169,8 @@ import {
     getProductReviewStats,
     pageProductPurchaseRecords,
     pageComments,
+    pageProducts,
+    subscribeArrivalNotice,
     type UserCommentDTO,
     type UserProductCardDTO,
     type UserProductDetailDTO,
@@ -179,16 +181,13 @@ import {
     addProductToCart,
     navigateUser,
     showUserToast,
-    toggleNotice,
     useUserState
 } from '@/stores/userState';
 import {
-    buildFallbackDetail,
     fallbackProductImages,
-    fallbackProducts,
-    LEGACY_PRODUCT_ID,
     productPickupText,
-    productSpecText
+    productSpecText,
+    withProductImages
 } from '@/utils/userFallbackData';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
@@ -199,6 +198,7 @@ const reviewStats = ref<UserProductReviewStatsDTO>(zeroReviewStats());
 const previewComments = ref<UserCommentDTO[]>([]);
 const purchaseRecords = ref<UserProductPurchaseRecordDTO[]>([]);
 const selectedPublishSkuId = ref<number | undefined>();
+const arrivalNoticeActive = ref(false);
 const heroImageIndex = ref(0);
 const heroPointerStartX = ref<number | undefined>();
 let heroAutoTimer: ReturnType<typeof setInterval> | undefined;
@@ -211,11 +211,8 @@ const previewComment = computed(() => previewComments.value[0]);
 const previewReviewImages = computed(() => (previewComment.value ? reviewImages(previewComment.value) : []));
 const reviewPreviewImage = computed(() => previewReviewImages.value[0] || fallbackProductImages[1] || detailImage.value);
 const reviewTags = computed(() => (reviewStats.value.tags || []).filter((item) => Number(item.count || 0) > 0));
-const selectedSkuSoldQty = computed(() => {
-    const product = fallbackProducts.find((item) => item.publishSkuId === selectedPublishSkuId.value || item.productId === productId.value);
-    return Number(product?.soldQty || 86);
-});
-const recommendProducts = computed(() => fallbackProducts.filter((item) => item.productId !== productId.value).slice(0, 4));
+const selectedSkuSoldQty = computed(() => Number(reviewStats.value.recentSoldQty || 0));
+const recommendProducts = ref<UserProductCardDTO[]>([]);
 
 function zeroReviewStats(): UserProductReviewStatsDTO {
     return {
@@ -300,34 +297,71 @@ function normalizePointerClientX(event: TouchEvent | MouseEvent) {
 
 async function loadDetail() {
     if (!productId.value) {
-        detail.value = buildFallbackDetail(fallbackProducts[0]?.productId || LEGACY_PRODUCT_ID);
-        await resetHeroCarousel();
-        selectedPublishSkuId.value = detail.value.skus?.[0]?.publishSkuId;
-        await loadReviewStats(detail.value.product?.id || LEGACY_PRODUCT_ID);
-        await loadPreviewComments(detail.value.product?.id || LEGACY_PRODUCT_ID);
-        await loadPurchaseRecords(detail.value.product?.id || LEGACY_PRODUCT_ID);
+        await loadFirstAvailableProduct();
         return;
     }
     try {
         detail.value = await getProductDetail(productId.value, { cityId: state.city.id, stationId: state.station.id }, { silent: true });
         if (!detail.value?.product || !detail.value.skus?.length) {
-            detail.value = buildFallbackDetail(productId.value);
+            clearDetailState();
+            return;
         }
         await resetHeroCarousel();
         selectedPublishSkuId.value = detail.value.skus?.find((item) => item.availableQty > 0)?.publishSkuId || detail.value.skus?.[0]?.publishSkuId;
         if (detail.value.favoriteFlag === 1) {
             state.favorites.add(productId.value);
         }
+        arrivalNoticeActive.value = detail.value.arrivalNoticeFlag === 1;
+        if (arrivalNoticeActive.value) {
+            state.notices.add(productId.value);
+        } else {
+            state.notices.delete(productId.value);
+        }
     } catch {
-        detail.value = buildFallbackDetail(productId.value);
-        await resetHeroCarousel();
-        selectedPublishSkuId.value = detail.value.skus?.find((item) => item.availableQty > 0)?.publishSkuId || detail.value.skus?.[0]?.publishSkuId;
-        console.info('用户端商品详情接口不可用，已展示本地兜底详情');
+        clearDetailState();
+        console.info('用户端商品详情接口不可用，详情页展示空状态');
+        return;
     }
     const realProductId = detail.value?.product?.id || productId.value;
     await loadReviewStats(realProductId);
     await loadPreviewComments(realProductId);
     await loadPurchaseRecords(realProductId);
+    await loadRecommendProducts(realProductId);
+}
+
+async function loadFirstAvailableProduct() {
+    try {
+        const page = await pageProducts(
+            {
+                pageNum: 1,
+                pageSize: 1,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true
+            },
+            { silent: true }
+        );
+        const first = page?.list?.[0];
+        if (!first?.productId) {
+            clearDetailState();
+            return;
+        }
+        productId.value = Number(first.productId);
+        await loadDetail();
+    } catch {
+        clearDetailState();
+    }
+}
+
+function clearDetailState() {
+    detail.value = undefined;
+    selectedPublishSkuId.value = undefined;
+    arrivalNoticeActive.value = false;
+    reviewStats.value = zeroReviewStats();
+    previewComments.value = [];
+    purchaseRecords.value = [];
+    recommendProducts.value = [];
+    void resetHeroCarousel();
 }
 
 async function loadReviewStats(id: number) {
@@ -396,6 +430,26 @@ async function loadPurchaseRecords(id: number) {
     } catch {
         purchaseRecords.value = [];
         console.info('用户端商品购买记录接口不可用，已隐藏购买记录');
+    }
+}
+
+async function loadRecommendProducts(currentProductId: number) {
+    try {
+        const page = await pageProducts(
+            {
+                pageNum: 1,
+                pageSize: 6,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true
+            },
+            { silent: true }
+        );
+        recommendProducts.value = withProductImages(page?.list || [])
+            .filter((item) => Number(item.productId) !== Number(currentProductId))
+            .slice(0, 4);
+    } catch {
+        recommendProducts.value = [];
     }
 }
 
@@ -517,11 +571,34 @@ function backgroundImageStyle(url?: string) {
     };
 }
 
-function noticeMe() {
+async function noticeMe() {
     if (!productId.value) {
         return;
     }
-    toggleNotice(productId.value);
+    if (!state.authenticated) {
+        state.afterLoginUrl = `/pages/product/detail?id=${productId.value}`;
+        showUserToast('请先登录，登录后才能订阅到货提醒', 'warn');
+        navigateUser('/pages/login/index');
+        return;
+    }
+    if (arrivalNoticeActive.value) {
+        showUserToast('到货提醒已开启');
+        return;
+    }
+    try {
+        await subscribeArrivalNotice(productId.value, {
+            userId: state.user.id,
+            cityId: state.city.id,
+            stationId: state.station.id,
+            skuId: selectedSku.value?.skuId
+        });
+        arrivalNoticeActive.value = true;
+        state.notices.add(productId.value);
+        showUserToast('到货提醒已开启');
+    } catch (error) {
+        console.info('订阅到货提醒失败', error);
+        showUserToast('订阅失败，请稍后重试', 'warn');
+    }
 }
 
 function reviewImages(item: UserCommentDTO) {
@@ -587,7 +664,7 @@ function goBack() {
 
 onMounted(() => {
     const query = currentRouteQuery();
-    productId.value = Number(query.id || query.productId || fallbackProducts[0]?.productId || LEGACY_PRODUCT_ID);
+    productId.value = Number(query.id || query.productId || 0);
     void loadDetail();
 });
 

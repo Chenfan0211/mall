@@ -8,13 +8,13 @@
       <view class="cart-title-row">
         <view>
           <b>购物车</b>
-          <span>{{ state.authenticated ? '确认本次团期商品' : '登录后查看购物车' }}</span>
+          <span>{{ hasUserContext ? '确认本次团期商品' : '登录后查看购物车' }}</span>
         </view>
         <view class="mini-pill">••• ◎</view>
       </view>
     </view>
 
-    <view v-if="!state.authenticated" class="cart-login-guard">
+    <view v-if="!hasUserContext" class="cart-login-guard">
       <view class="empty-action-card" data-empty-icon="车">
         <b>登录后查看购物车</b>
         <span>购物车和结算需要先登录。</span>
@@ -22,7 +22,7 @@
       </view>
     </view>
 
-    <view class="cart-page-list" :class="{ preview: !state.authenticated }">
+    <view class="cart-page-list" :class="{ preview: !hasUserContext }">
       <view class="cart-summary-card cart-station-card">
         <view class="cart-station-main">
           <b>自提点 {{ state.station.name }}</b>
@@ -153,7 +153,7 @@
       />
     </view>
 
-    <view class="cart-settle" :class="{ preview: !state.authenticated }">
+    <view class="cart-settle" :class="{ preview: !hasUserContext }">
       <button class="settle-btn select-all" data-cart-select-all @click="toggleAll">全选</button>
       <view class="cart-total-box">
         <span class="cart-total-label">合计金额</span>
@@ -193,12 +193,21 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { pageCartItems, type UserCartItemDTO, type UserProductCardDTO } from '@/api/user';
 import {
-    addProductToCart,
+    addCartItem,
+    deleteCartItem,
+    pageCartItems,
+    pageProducts,
+    selectCartItems,
+    updateCartItem,
+    type UserCartItemDTO,
+    type UserProductCardDTO
+} from '@/api/user';
+import {
     cartTotal,
     clearInvalidCartItems,
     invalidCartItems,
+    mapCartItem,
     navigateUser,
     removeCartItem,
     removeCartItemOrAsk,
@@ -210,11 +219,10 @@ import {
     useUserState
 } from '@/stores/userState';
 import {
-    buildFallbackCartItems,
     fallbackProductImages,
-    fallbackProducts,
     productPickupText,
-    productSpecText
+    productSpecText,
+    withProductImages
 } from '@/utils/userFallbackData';
 
 const state = useUserState();
@@ -225,22 +233,14 @@ const deleteDialog = reactive({
 const clearDialogVisible = ref(false);
 const touchStartX = ref(0);
 const swipedItemId = ref(0);
-const previewCartItems = buildFallbackCartItems();
-const cartItemsForView = computed(() => (state.authenticated ? state.cartItems : previewCartItems));
+const recommendProducts = ref<UserProductCardDTO[]>([]);
+const hasUserContext = computed(() => Boolean(state.user.id));
+const cartItemsForView = computed(() => (hasUserContext.value ? state.cartItems : []));
 const validCartItems = computed(() => cartItemsForView.value.filter((item) => item.valid));
-const invalidItems = computed(() => state.authenticated ? invalidCartItems(state) : cartItemsForView.value.filter((item) => !item.valid));
-const selectedItems = computed(() => state.authenticated ? selectedCartItems(state) : validCartItems.value.filter((item) => item.selected));
+const invalidItems = computed(() => (hasUserContext.value ? invalidCartItems(state) : cartItemsForView.value.filter((item) => !item.valid)));
+const selectedItems = computed(() => (hasUserContext.value ? selectedCartItems(state) : validCartItems.value.filter((item) => item.selected)));
 const allSelected = computed(() => validCartItems.value.length > 0 && validCartItems.value.every((item) => item.selected));
-const totalAmount = computed(() => {
-    if (state.authenticated) {
-        return cartTotal(state);
-    }
-    return selectedItems.value.reduce((sum, item) => sum + Number(item.price || 0) * item.qty, 0).toFixed(2);
-});
-const recommendProducts = computed(() => {
-    const existingIds = new Set(cartItemsForView.value.map((item) => item.productId));
-    return fallbackProducts.filter((item) => !existingIds.has(item.productId) && Number(item.availableQty || 0) > 0).slice(0, 4);
-});
+const totalAmount = computed(() => cartTotal(state));
 const settleTip = computed(() => {
     if (cartItemsForView.value.length === 0) {
         return '添加商品后可结算';
@@ -252,7 +252,7 @@ const settleTip = computed(() => {
 });
 
 function requireLoginForCartAction() {
-    if (state.authenticated) {
+    if (hasUserContext.value) {
         return false;
     }
     state.afterLoginUrl = '/pages/cart/index';
@@ -261,10 +261,11 @@ function requireLoginForCartAction() {
 }
 
 async function loadData() {
-    if (!state.authenticated) {
+    if (!hasUserContext.value) {
+        state.cartItems = [];
+        recommendProducts.value = [];
         return;
     }
-    applyFallbackCart();
     try {
         const page = await pageCartItems(
             {
@@ -276,19 +277,28 @@ async function loadData() {
             },
             { silent: true }
         );
-        if (page.list?.length) {
-            syncCartFromApi((page.list || []) as UserCartItemDTO[]);
-        }
+        syncCartFromApi((page?.list || []) as UserCartItemDTO[]);
     } catch {
-        console.info('用户端购物车接口不可用，已展示本地购物车兜底数据');
+        state.cartItems = [];
+        console.info('用户端购物车接口不可用，购物车展示空状态');
     }
-}
-
-function applyFallbackCart() {
-    if (state.cartItems.length > 0) {
-        return;
+    try {
+        const page = await pageProducts(
+            {
+                pageNum: 1,
+                pageSize: 4,
+                userId: state.user.id,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true
+            },
+            { silent: true }
+        );
+        const existingIds = new Set(state.cartItems.map((item) => item.productId));
+        recommendProducts.value = withProductImages(page?.list || []).filter((item) => !existingIds.has(item.productId));
+    } catch {
+        recommendProducts.value = [];
     }
-    state.cartItems = buildFallbackCartItems();
 }
 
 function checkout() {
@@ -302,27 +312,65 @@ function checkout() {
     navigateUser('/pages/checkout/index');
 }
 
-function toggleItem(id: number) {
+async function toggleItem(id: number) {
     if (requireLoginForCartAction()) {
         return;
     }
+    const item = state.cartItems.find((row) => row.id === id);
+    if (!item || !item.valid) {
+        return;
+    }
+    const nextSelected = !item.selected;
     toggleCartItem(state, id);
+    try {
+        const updated = await updateCartItem(id, { userId: state.user.id, selectedFlag: nextSelected ? 1 : 0 });
+        const index = state.cartItems.findIndex((row) => row.id === id);
+        if (index >= 0) {
+            state.cartItems.splice(index, 1, mapCartItem(updated));
+        }
+    } catch {
+        toggleCartItem(state, id);
+        showUserToast('购物车选择状态更新失败', 'warn');
+    }
 }
 
-function toggleAll() {
+async function toggleAll() {
     if (requireLoginForCartAction()) {
         return;
     }
-    toggleSelectAllCartItems(state, !allSelected.value);
+    const nextSelected = !allSelected.value;
+    toggleSelectAllCartItems(state, nextSelected);
+    try {
+        await selectCartItems({
+            userId: state.user.id,
+            cityId: state.city.id,
+            stationId: state.station.id,
+            selectedFlag: nextSelected ? 1 : 0
+        });
+    } catch {
+        toggleSelectAllCartItems(state, !nextSelected);
+        showUserToast('全选状态更新失败', 'warn');
+    }
 }
 
-function changeQty(id: number, qty: number) {
+async function changeQty(id: number, qty: number) {
     if (requireLoginForCartAction()) {
         return;
     }
     const result = removeCartItemOrAsk(state, id, qty);
     if (result.requiresConfirm) {
         askDelete(id);
+        return;
+    }
+    try {
+        const updated = await updateCartItem(id, { userId: state.user.id, qty });
+        const index = state.cartItems.findIndex((item) => item.id === id);
+        if (index >= 0) {
+            state.cartItems.splice(index, 1, mapCartItem(updated));
+        }
+    } catch {
+        void loadData();
+        showUserToast('数量更新失败，请稍后重试', 'warn');
     }
 }
 
@@ -354,11 +402,17 @@ function askDelete(id: number) {
     deleteDialog.visible = true;
 }
 
-function confirmDelete() {
-    removeCartItem(state, deleteDialog.id);
-    swipedItemId.value = 0;
+async function confirmDelete() {
+    const id = deleteDialog.id;
     deleteDialog.visible = false;
-    showUserToast('商品已删除');
+    try {
+        await deleteCartItem(id, { userId: state.user.id });
+        removeCartItem(state, id);
+        swipedItemId.value = 0;
+        showUserToast('商品已删除');
+    } catch {
+        showUserToast('删除失败，请稍后重试', 'warn');
+    }
 }
 
 function askClearValid() {
@@ -372,10 +426,17 @@ function askClearValid() {
     clearDialogVisible.value = true;
 }
 
-function confirmClearValid() {
-    state.cartItems = state.cartItems.filter((item) => !item.valid);
+async function confirmClearValid() {
+    const ids = validCartItems.value.map((item) => item.id);
     clearDialogVisible.value = false;
-    showUserToast('已清空可选商品');
+    try {
+        await Promise.all(ids.map((id) => deleteCartItem(id, { userId: state.user.id })));
+        state.cartItems = state.cartItems.filter((item) => !ids.includes(item.id));
+        showUserToast('已清空可选商品');
+    } catch {
+        void loadData();
+        showUserToast('清空失败，请稍后重试', 'warn');
+    }
 }
 
 function clearInvalid() {
@@ -414,11 +475,31 @@ function pickupDateText(value?: string) {
     return productPickupText(value || state.station.deliveryTime);
 }
 
-function addRecommend(item: UserProductCardDTO) {
+async function addRecommend(item: UserProductCardDTO) {
     if (requireLoginForCartAction()) {
         return;
     }
-    addProductToCart(item, item.productName, item.productId);
+    try {
+        const apiItem = await addCartItem({
+            userId: state.user.id,
+            cityId: state.city.id,
+            stationId: state.station.id,
+            periodId: item.periodId,
+            productId: item.productId,
+            skuId: item.skuId,
+            qty: 1
+        });
+        const nextItem = mapCartItem(apiItem);
+        const index = state.cartItems.findIndex((row) => row.id === nextItem.id);
+        if (index >= 0) {
+            state.cartItems.splice(index, 1, nextItem);
+        } else {
+            state.cartItems.unshift(nextItem);
+        }
+        showUserToast('成功加入购物车');
+    } catch {
+        showUserToast('加入购物车失败，请稍后重试', 'warn');
+    }
 }
 
 onMounted(() => {

@@ -10,13 +10,13 @@
 
     <view class="service-list">
       <view class="pay-result-actions">
-        <button @click="clearAll">清理失效收藏</button>
+        <button @click="reload">刷新收藏</button>
         <button @click="goHome">去首页逛逛</button>
       </view>
 
       <view
         v-for="item in products"
-        :key="item.publishSkuId"
+        :key="item.productId"
         class="service-product-row"
         :class="{ invalid: isSoldout(item) }"
         @click="openDetail(item.productId)"
@@ -24,16 +24,16 @@
         <view class="service-product-thumb" :style="serviceProductThumbStyle(item.mainImageUrl)" />
         <view class="service-product-main">
           <b>{{ item.productName }}</b>
-          <span>{{ productSpecText(item) }}<br />¥{{ item.salePrice }}{{ isSoldout(item) ? ' · 已失效' : '' }}</span>
-          <em>{{ isSoldout(item) ? '商品已售罄或下架' : `收藏时间 ${favoriteTime}` }}</em>
+          <span>{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }}{{ isSoldout(item) ? ' · 已售罄' : '' }}</span>
+          <em>{{ isSoldout(item) ? '商品已售罄或下架' : `收藏时间 ${formatTime(item.favoriteTime)}` }}</em>
         </view>
         <button class="service-action" :class="{ used: isSoldout(item) }" @click.stop="isSoldout(item) ? removeFavorite(item.productId) : openDetail(item.productId)">
-          {{ isSoldout(item) ? '已失效' : '去看看' }}
+          {{ isSoldout(item) ? '移除' : '去看看' }}
         </button>
       </view>
 
       <EmptyActionCard
-        v-if="products.length === 0"
+        v-if="!loading && products.length === 0"
         title="暂无收藏商品"
         sub="收藏商品后会显示在这里。"
         icon="藏"
@@ -42,15 +42,6 @@
       />
     </view>
 
-    <ConfirmDialog
-      :visible="clearVisible"
-      title="清空收藏"
-      content="确认清空当前本地收藏列表？"
-      confirm-text="清空"
-      danger
-      @cancel="clearVisible = false"
-      @confirm="confirmClear"
-    />
     <UserToast />
     <UserTabBar active="mine" />
   </view>
@@ -59,31 +50,35 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 
-import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { pageProducts, type UserProductCardDTO } from '@/api/user';
-import { navigateUser, showUserToast, toggleFavorite, useUserState } from '@/stores/userState';
-import { fallbackProductImages, fallbackProducts, isSoldout, productSpecText, withProductImages } from '@/utils/userFallbackData';
+import { deleteFavorite, pageFavorites, type UserProductCardDTO } from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
+import { fallbackProductImages, isSoldout, productSpecText, withProductImages } from '@/utils/userFallbackData';
 
 const state = useUserState();
 const products = ref<UserProductCardDTO[]>([]);
-const clearVisible = ref(false);
-const favoriteTime = '2026-06-19 10:00';
+const loading = ref(false);
 
 async function loadData() {
+    loading.value = true;
     try {
-        const page = await pageProducts(
-            { pageNum: 1, pageSize: 20, cityId: state.city.id, stationId: state.station.id },
+        const page = await pageFavorites(
+            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
             { silent: true }
         );
-        const rows = page?.list?.length ? withProductImages(page.list) : fallbackProducts;
-        products.value = state.favorites.size > 0 ? rows.filter((item) => state.favorites.has(item.productId)) : rows.slice(0, 4);
-    } catch {
-        products.value = fallbackProducts.slice(0, 4);
-        console.info('用户端收藏页商品接口不可用，已展示本地兜底收藏');
+        products.value = withProductImages(page?.list || []);
+    } catch (error) {
+        products.value = [];
+        console.info('收藏接口加载失败，已展示空收藏', error);
+    } finally {
+        loading.value = false;
     }
+}
+
+function reload() {
+    void loadData();
 }
 
 function openDetail(productId: number) {
@@ -96,22 +91,24 @@ function serviceProductThumbStyle(url?: string) {
     };
 }
 
-function removeFavorite(productId: number) {
-    if (state.favorites.has(productId)) {
-        toggleFavorite(productId);
+function displayPrice(item: UserProductCardDTO) {
+    return item.minSalePrice || item.salePrice;
+}
+
+async function removeFavorite(productId: number) {
+    try {
+        await deleteFavorite(productId, { userId: state.user.id, stationId: state.station.id });
+        products.value = products.value.filter((item) => item.productId !== productId);
+        state.favorites.delete(productId);
+        showUserToast('已移除收藏');
+    } catch (error) {
+        console.info('取消收藏失败', error);
+        showUserToast('取消收藏失败，请稍后重试', 'warn');
     }
-    products.value = products.value.filter((item) => item.productId !== productId);
 }
 
-function clearAll() {
-    clearVisible.value = true;
-}
-
-function confirmClear() {
-    state.favorites.clear();
-    products.value = [];
-    clearVisible.value = false;
-    showUserToast('收藏已清空');
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function goMine() {

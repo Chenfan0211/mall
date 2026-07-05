@@ -26,25 +26,25 @@
         v-for="item in filteredMessages"
         :key="item.id"
         class="message-item"
-        :class="{ unread: !item.read }"
+        :class="{ unread: item.readStatus !== 1 }"
         @click="openMessage(item)"
       >
         <view class="message-row-top">
-          <em>{{ item.category }}</em>
-          <span>{{ item.createTime }}</span>
+          <em>{{ displayCategory(item) }}</em>
+          <span>{{ formatTime(item.createTime) }}</span>
         </view>
         <b>{{ item.title }}</b>
-        <span>{{ item.content }}</span>
+        <span>{{ item.bizNo ? `业务单号 ${item.bizNo}` : '系统通知' }}</span>
         <view class="message-actions-row">
-          <span>{{ item.bizUrl ? '查看详情' : '仅记录通知' }}</span>
-          <button @click.stop="markRead(item)">{{ item.read ? '已读' : '标记已读' }}</button>
+          <span>{{ item.bizNo ? '查看详情' : '仅记录通知' }}</span>
+          <button @click.stop="markRead(item)">{{ item.readStatus === 1 ? '已读' : '标记已读' }}</button>
         </view>
       </view>
 
       <EmptyActionCard
-        v-if="filteredMessages.length === 0"
+        v-if="!loading && filteredMessages.length === 0"
         title="暂无该类消息"
-        sub="切换其他分类查看订单、售后或系统消息。"
+        sub="订单、售后和系统消息会从后端接口同步展示。"
         icon="信"
         button-text="去首页逛逛"
         @action="goHome"
@@ -56,52 +56,105 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { markAllMessagesRead, markMessageRead, navigateUser, showUserToast, useUserState, type LocalMessage } from '@/stores/userState';
+import {
+    markAllMessagesReadApi,
+    markMessageReadApi,
+    pageMessages,
+    type UserMessageDTO
+} from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
 const state = useUserState();
 const activeCategory = ref('全部');
 const categories = ['全部', '订单', '售后', '系统'];
+const messages = ref<UserMessageDTO[]>([]);
+const loading = ref(false);
 const filteredMessages = computed(() =>
     activeCategory.value === '全部'
-        ? state.localMessages
-        : state.localMessages.filter((item) => displayCategory(item) === activeCategory.value)
+        ? messages.value
+        : messages.value.filter((item) => displayCategory(item) === activeCategory.value)
 );
-const unreadCount = computed(() => filteredMessages.value.filter((item) => !item.read).length);
+const unreadCount = computed(() => filteredMessages.value.filter((item) => item.readStatus !== 1).length);
 
-function displayCategory(item: LocalMessage) {
-    return item.category === '提货' ? '订单' : item.category;
+function displayCategory(item: UserMessageDTO) {
+    const type = String(item.bizType || '').toUpperCase();
+    if (type.includes('ORDER') || type.includes('PICKUP')) {
+        return '订单';
+    }
+    if (type.includes('AFTER')) {
+        return '售后';
+    }
+    return '系统';
 }
 
-function openMessage(item: LocalMessage) {
-    markMessageRead(item.id);
-    if (item.bizUrl) {
-        navigateUser(item.bizUrl);
+async function loadMessages() {
+    loading.value = true;
+    try {
+        const page = await pageMessages({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true });
+        messages.value = page?.list || [];
+    } catch (error) {
+        messages.value = [];
+        console.info('消息接口加载失败，页面展示空态', error);
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function openMessage(item: UserMessageDTO) {
+    await markRead(item, false);
+    const category = displayCategory(item);
+    if (category === '订单' && item.bizNo) {
+        navigateUser(`/pages/order/detail?id=${item.bizNo}`);
+        return;
+    }
+    if (category === '售后' && item.bizNo) {
+        navigateUser(`/pages/aftersale/detail?id=${item.bizNo}`);
         return;
     }
     showUserToast('消息已标记为已读');
 }
 
-function markRead(item: LocalMessage) {
-    markMessageRead(item.id);
-    showUserToast(item.read ? '消息已读' : '消息已标记为已读');
+async function markRead(item: UserMessageDTO, toast = true) {
+    if (item.readStatus === 1) {
+        if (toast) {
+            showUserToast('消息已读');
+        }
+        return;
+    }
+    try {
+        await markMessageReadApi(item.id, { userId: state.user.id });
+        item.readStatus = 1;
+        if (toast) {
+            showUserToast('消息已标记为已读');
+        }
+    } catch {
+        if (toast) {
+            showUserToast('标记已读失败', 'warn');
+        }
+    }
 }
 
-function readAll() {
-    if (activeCategory.value === '订单') {
-        state.localMessages.forEach((item) => {
-            if (displayCategory(item) === '订单') {
-                item.read = true;
+async function readAll() {
+    try {
+        await markAllMessagesReadApi({ userId: state.user.id });
+        messages.value.forEach((item) => {
+            if (activeCategory.value === '全部' || displayCategory(item) === activeCategory.value) {
+                item.readStatus = 1;
             }
         });
-    } else {
-        markAllMessagesRead(activeCategory.value);
+        showUserToast('消息已全部标记为已读');
+    } catch {
+        showUserToast('全部已读失败', 'warn');
     }
-    showUserToast('消息已全部标记为已读');
+}
+
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function goMine() {
@@ -111,4 +164,8 @@ function goMine() {
 function goHome() {
     navigateUser('/pages/home/index', true);
 }
+
+onMounted(() => {
+    void loadMessages();
+});
 </script>

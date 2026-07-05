@@ -11,6 +11,7 @@ import com.mall.user.entity.MsgRecord;
 import com.mall.user.mapper.MsgRecordMapper;
 import com.mall.user.service.UserMessageService;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,6 +70,25 @@ public class UserMessageServiceImpl extends UserReadSupport implements UserMessa
         prepareUpdate(message, now);
         msgRecordMapper.updateById(message);
         return userConvert.toMessageDTO(message);
+    }
+
+    @Override
+    @Transactional
+    public Boolean markAllMessagesRead(final Long userId) {
+        if (userId == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final List<MsgRecord> messages = msgRecordMapper.selectList(new LambdaQueryWrapper<MsgRecord>()
+                .eq(MsgRecord::getReceiverType, MSG_RECEIVER_USER)
+                .eq(MsgRecord::getReceiverId, userId)
+                .ne(MsgRecord::getReadStatus, MSG_READ));
+        for (final MsgRecord message : messages) {
+            message.setReadStatus(MSG_READ);
+            prepareUpdate(message, now);
+            msgRecordMapper.updateById(message);
+        }
+        return Boolean.TRUE;
     }
 
     private UserMessageQueryVO validateQuery(final UserMessageQueryVO query) {

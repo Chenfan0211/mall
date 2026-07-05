@@ -11,4 +11,6 @@ public interface UserMessageService {
     UserMessageDTO getMessage(Long id, Long userId);
 
     UserMessageDTO markMessageRead(Long id, Long userId);
+
+    Boolean markAllMessagesRead(Long userId);
 }

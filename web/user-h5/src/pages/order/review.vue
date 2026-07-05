@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="order-detail-page shop-page order-review-page" data-m-page="orderReview">
     <view class="order-detail-hero">
       <view class="order-hero-img" :style="backgroundImageStyle(heroImage)" />
@@ -16,27 +16,27 @@
     </view>
 
     <view class="order-detail-body">
-      <view v-if="order" class="order-info-card">
+      <view v-if="orderItems.length" class="order-info-card">
         <h3>选择评价商品</h3>
         <view
-          v-for="item in order.items"
+          v-for="item in orderItems"
           :key="item.id"
           class="review-pick-row"
           :class="{ active: activeItemId === item.id }"
           @click="activeItemId = item.id"
         >
-          <view class="review-pick-thumb" :style="backgroundImageStyle(item.image)" />
+          <view class="review-pick-thumb" :style="backgroundImageStyle(item.mainImageUrl)" />
           <view>
             <b>{{ item.productName }}</b>
-            <span>{{ item.skuName }} · ×{{ item.qty }}</span>
+            <span>{{ item.skuName }} · x{{ item.qty }}</span>
           </view>
         </view>
       </view>
 
       <EmptyActionCard
         v-else
-        title="未找到订单"
-        sub="请从订单详情进入评价。"
+        title="未找到订单商品"
+        sub="请从订单详情进入评价，或稍后刷新订单数据。"
         icon="单"
         button-text="看订单"
         @action="goOrder"
@@ -59,13 +59,16 @@
         <textarea v-model="content" maxlength="200" placeholder="说说商品新鲜度、包装和提货体验" />
         <view class="review-image-row">
           <view
-            v-for="item in images"
-            :key="item"
-            class="review-image"
-            :style="backgroundImageStyle(item)"
-            @click="previewImage(item)"
-          />
-          <button class="plain small" @click="addImage">上传图片</button>
+            v-for="(item, index) in uploadedImages"
+            :key="item.fileUrl"
+            class="review-upload-thumb"
+            :style="backgroundImageStyle(item.fileUrl)"
+          >
+            <button type="button" @click.stop="removeImage(index)">×</button>
+          </view>
+          <button v-if="uploadedImages.length < 6" class="plain small upload-image-btn" :disabled="uploading" @click="addImage">
+            {{ uploading ? '上传中...' : '上传图片' }}
+          </button>
         </view>
       </view>
 
@@ -84,26 +87,39 @@ import { computed, onMounted, ref } from 'vue';
 
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserToast from '@/components/UserToast.vue';
-import { findLocalOrder, navigateUser, showUserToast, type LocalOrder } from '@/stores/userState';
+import { pageOrderItems, submitComment, uploadUserImage, type UserFileAssetDTO, type UserOrderItemDTO } from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
-const order = ref<LocalOrder>();
+const state = useUserState();
+const orderItems = ref<UserOrderItemDTO[]>([]);
 const activeItemId = ref<number>();
 const score = ref(5);
 const content = ref('');
 const selectedTags = ref<string[]>([]);
-const images = ref<string[]>([]);
+const uploadedImages = ref<UserFileAssetDTO[]>([]);
+const uploading = ref(false);
 const fallbackOrderImage = '/static/user-home/shop-detail.jpg';
 const tags = ['新鲜', '包装好', '提货方便', '分量足', '有破损', '不新鲜'];
 const canSubmit = computed(() => Boolean(activeItemId.value && content.value.trim().length >= 4));
-const activeItem = computed(() => order.value?.items.find((item) => item.id === activeItemId.value) || order.value?.items[0]);
-const heroImage = computed(() => activeItem.value?.image || fallbackOrderImage);
+const activeItem = computed(() => orderItems.value.find((item) => item.id === activeItemId.value) || orderItems.value[0]);
+const heroImage = computed(() => activeItem.value?.mainImageUrl || fallbackOrderImage);
 
-function loadOrder() {
+async function loadOrder() {
     const pages = getCurrentPages();
     const current = pages[pages.length - 1] as { options?: Record<string, string> };
     const id = Number(current.options?.id || current.options?.orderId || 0);
-    order.value = findLocalOrder(id);
-    activeItemId.value = order.value?.items[0]?.id;
+    if (!id) {
+        orderItems.value = [];
+        return;
+    }
+    try {
+        const page = await pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id });
+        orderItems.value = (page?.list || []).filter((item) => Number(item.orderId) === id);
+        activeItemId.value = orderItems.value[0]?.id;
+    } catch (error) {
+        orderItems.value = [];
+        console.info('订单评价商品接口加载失败，页面展示空态', error);
+    }
 }
 
 function toggleTag(tag: string) {
@@ -118,37 +134,74 @@ function backgroundImageStyle(url?: string) {
     };
 }
 
-function addImage() {
-    if (images.value.length >= 3) {
-        showUserToast('最多上传 3 张图片', 'warn');
+async function addImage() {
+    if (uploadedImages.value.length >= 6 || uploading.value) {
         return;
     }
-    const samples = [
-        activeItem.value?.image || fallbackOrderImage,
-        '/static/user-home/shop-list.jpg',
-        '/static/user-home/shop-category.jpg'
-    ];
-    images.value.push(samples[images.value.length] || fallbackOrderImage);
-    showUserToast('图片上传接口暂缺，已添加演示图片');
+    try {
+        const chooseResult = await chooseImage(6 - uploadedImages.value.length);
+        uploading.value = true;
+        for (const filePath of chooseResult) {
+            const file = await uploadUserImage({
+                filePath,
+                userId: state.user.id,
+                bizType: 'USER_REVIEW_IMAGE',
+                bizNo: activeItem.value?.id
+            });
+            uploadedImages.value = [...uploadedImages.value, file];
+        }
+        showUserToast('图片上传成功', 'success');
+    } catch (error) {
+        console.info('评价图片上传失败', error);
+        showUserToast(error instanceof Error ? error.message : '图片上传失败', 'warn');
+    } finally {
+        uploading.value = false;
+    }
 }
 
-function previewImage(image: string) {
-    showUserToast(`预览 ${image}`);
+function chooseImage(count: number) {
+    return new Promise<string[]>((resolve, reject) => {
+        uni.chooseImage({
+            count,
+            sizeType: ['compressed'],
+            sourceType: ['album', 'camera'],
+            success(result) {
+                resolve((result.tempFilePaths || []).map(String));
+            },
+            fail(error) {
+                reject(error);
+            }
+        });
+    });
 }
 
-function submitReview() {
+function removeImage(index: number) {
+    uploadedImages.value = uploadedImages.value.filter((_, currentIndex) => currentIndex !== index);
+}
+
+async function submitReview() {
     if (!canSubmit.value) {
         showUserToast('请填写至少 4 个字的评价内容', 'warn');
         return;
     }
-    showUserToast(score.value <= 2 ? '评价已提交，低评分将同步给运营跟进' : '评价已提交');
-    setTimeout(() => {
-        uni.navigateBack({
-            fail() {
-                navigateUser('/pages/order/index', true);
-            }
+    if (!activeItem.value) {
+        showUserToast('请选择评价商品', 'warn');
+        return;
+    }
+    try {
+        await submitComment({
+            userId: state.user.id,
+            orderItemId: activeItem.value.id,
+            score: score.value,
+            content: content.value.trim(),
+            imageJson: JSON.stringify(uploadedImages.value.map((item) => item.fileUrl))
         });
-    }, 500);
+        showUserToast('评价已提交', 'success');
+        goOrder();
+    } catch (error) {
+        console.info('评价提交失败', error);
+        showUserToast('评价提交失败，请稍后重试', 'warn');
+    }
 }
 
 function goBack() {
@@ -163,7 +216,9 @@ function goOrder() {
     navigateUser('/pages/order/index', true);
 }
 
-onMounted(loadOrder);
+onMounted(() => {
+    void loadOrder();
+});
 </script>
 
 <style lang="scss" scoped>
@@ -307,13 +362,6 @@ onMounted(loadOrder);
   font-weight: 900;
 }
 
-.order-info-card p {
-  margin: 0;
-  color: #8c6a58;
-  font-size: 26rpx;
-  line-height: 1.45;
-}
-
 .review-pick-row {
   display: grid;
   grid-template-columns: 90rpx minmax(0, 1fr);
@@ -332,17 +380,10 @@ onMounted(loadOrder);
 }
 
 .review-pick-thumb {
-  display: grid;
   width: 86rpx;
   height: 86rpx;
-  place-items: center;
-  color: #7c1d12;
-  background: linear-gradient(135deg, #fff4c7, #f05a37);
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
+  background: #fff1e9 center / cover no-repeat;
   border-radius: 18rpx;
-  font-weight: 900;
 }
 
 .review-pick-row b,
@@ -387,20 +428,36 @@ onMounted(loadOrder);
   gap: 12rpx;
 }
 
-.review-image {
+.review-upload-thumb {
+  position: relative;
+  width: 112rpx;
+  height: 112rpx;
+  background: #fff1e9 center / cover no-repeat;
+  border: 1rpx solid #f0dfd6;
+  border-radius: 20rpx;
+}
+
+.review-upload-thumb button {
+  position: absolute;
+  top: -12rpx;
+  right: -12rpx;
   display: grid;
-  width: 104rpx;
-  height: 104rpx;
+  width: 42rpx;
+  min-width: 42rpx;
+  height: 42rpx;
+  min-height: 42rpx;
+  padding: 0;
+  color: #ffffff !important;
+  background: rgba(23, 32, 51, 0.72) !important;
+  border-radius: 50% !important;
+  box-shadow: none;
+  font-size: 30rpx;
+  line-height: 1;
   place-items: center;
-  color: #c2412d;
-  background: #fff1e9;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  border: 1rpx solid #f2d6c4;
-  border-radius: 18rpx;
-  font-size: 26rpx;
-  font-weight: 900;
+}
+
+.upload-image-btn[disabled] {
+  opacity: 0.58;
 }
 
 .detail-action-row {

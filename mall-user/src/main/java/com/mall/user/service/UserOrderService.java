@@ -4,6 +4,7 @@ import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.api.trade.dto.OrderItemDTO;
 import com.mall.api.payment.dto.PaymentTradeDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserOrderCancelVO;
 import com.mall.api.user.vo.UserOrderQueryVO;
 import com.mall.api.user.vo.UserOrderSubmitVO;
@@ -20,6 +21,10 @@ public interface UserOrderService {
     OrderDTO getOrder(Long id, Long userId);
 
     OrderDTO cancelWaitPayOrder(Long id, UserOrderCancelVO request);
+
+    Boolean confirmOrderReceipt(Long id, UserActionVO request);
+
+    Boolean reorder(Long id, UserActionVO request);
 
     PageResult<OrderItemDTO> pageOrderItems(UserOrderQueryVO query);
 

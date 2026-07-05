@@ -4,6 +4,7 @@ import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.api.trade.dto.OrderItemDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserOrderCancelVO;
 import com.mall.api.user.vo.UserOrderQueryVO;
 import com.mall.api.user.vo.UserOrderSubmitVO;
@@ -53,6 +54,20 @@ public class UserOrderController {
             @PathVariable final Long id,
             @Valid @RequestBody final UserOrderCancelVO request) {
         return Result.success(userOrderService.cancelWaitPayOrder(id, request));
+    }
+
+    @PostMapping("/{id}/receipt")
+    public Result<Boolean> confirmOrderReceipt(
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserActionVO request) {
+        return Result.success(userOrderService.confirmOrderReceipt(id, request));
+    }
+
+    @PostMapping("/{id}/reorder")
+    public Result<Boolean> reorder(
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserActionVO request) {
+        return Result.success(userOrderService.reorder(id, request));
     }
 
     @GetMapping("/items")

@@ -4,7 +4,7 @@
       <view class="order-nav">
         <button class="order-back" @click="goMine">‹</button>
         <b>我的评论</b>
-        <span>{{ state.localReviews.length }}条</span>
+        <span>{{ reviews.length }}条</span>
       </view>
     </view>
 
@@ -16,22 +16,22 @@
       </view>
 
       <view v-for="item in filteredReviews" :key="item.id" class="service-product-row review-service-row" @click="openProduct(item.productId)">
-        <view class="service-product-thumb review-score-thumb" :style="reviewThumbStyle(item.productId)">
+        <view class="service-product-thumb review-score-thumb" :style="reviewThumbStyle()">
           <span>{{ item.score }}分</span>
         </view>
         <view class="service-product-main">
-          <b>{{ item.productName }}</b>
-          <span>{{ item.skuName }}<br />{{ item.createTime }}</span>
+          <b>{{ item.commentNo || `评论 ${item.id}` }}</b>
+          <span>商品ID {{ item.productId }}<br />{{ formatTime(item.createTime) }}</span>
           <p>{{ item.content }}</p>
-          <em>{{ item.score >= 5 ? '好评' : '低评分跟进' }}</em>
+          <em>{{ Number(item.score) >= 4 ? '好评' : '待跟进' }}</em>
         </view>
-        <button class="service-action danger" @click.stop="deleteReview(item.id)">删除</button>
+        <button class="service-action" @click.stop="openProduct(item.productId)">查看商品</button>
       </view>
 
       <EmptyActionCard
-        v-if="filteredReviews.length === 0"
+        v-if="!loading && filteredReviews.length === 0"
         title="暂无评论信息"
-        sub="完成订单评价后会在这里展示。"
+        sub="完成订单评价后会从后端评论接口展示在这里。"
         icon="评"
         button-text="去首页逛逛"
         @action="goHome"
@@ -43,47 +43,59 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
-import { findFallbackProduct } from '@/utils/userFallbackData';
+import { pageComments, type UserCommentDTO } from '@/api/user';
+import { navigateUser, useUserState } from '@/stores/userState';
+import { fallbackProductImages } from '@/utils/userFallbackData';
 
 const state = useUserState();
 const activeFilter = ref('all');
+const reviews = ref<UserCommentDTO[]>([]);
+const loading = ref(false);
 const filters = [
     { label: '全部', value: 'all' },
-    { label: '5分好评', value: 'good' },
-    { label: '低评分', value: 'low' }
+    { label: '好评', value: 'good' },
+    { label: '待跟进', value: 'low' }
 ];
 const filteredReviews = computed(() => {
     if (activeFilter.value === 'good') {
-        return state.localReviews.filter((item) => item.score >= 5);
+        return reviews.value.filter((item) => Number(item.score) >= 4);
     }
     if (activeFilter.value === 'low') {
-        return state.localReviews.filter((item) => item.score <= 2);
+        return reviews.value.filter((item) => Number(item.score) < 4);
     }
-    return state.localReviews;
+    return reviews.value;
 });
+
+async function loadReviews() {
+    loading.value = true;
+    try {
+        const page = await pageComments({ pageNum: 1, pageSize: 50, userId: state.user.id, sortField: 'latest', sortOrder: 'desc' }, { silent: true });
+        reviews.value = page?.list || [];
+    } catch (error) {
+        reviews.value = [];
+        console.info('我的评论接口加载失败，页面展示空态', error);
+    } finally {
+        loading.value = false;
+    }
+}
 
 function openProduct(productId: number) {
     navigateUser(`/pages/product/detail?id=${productId}`);
 }
 
-function deleteReview(id: number) {
-    const index = state.localReviews.findIndex((item) => item.id === id);
-    if (index >= 0) {
-        state.localReviews.splice(index, 1);
-        showUserToast('已删除本地评价记录');
-    }
+function reviewThumbStyle() {
+    return {
+        backgroundImage: `url("${fallbackProductImages[0]}")`
+    };
 }
 
-function reviewThumbStyle(productId: number) {
-    return {
-        backgroundImage: `url("${findFallbackProduct(productId).mainImageUrl}")`
-    };
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function goHome() {
@@ -93,6 +105,10 @@ function goHome() {
 function goMine() {
     navigateUser('/pages/mine/index', true);
 }
+
+onMounted(() => {
+    void loadReviews();
+});
 </script>
 
 <style lang="scss" scoped>

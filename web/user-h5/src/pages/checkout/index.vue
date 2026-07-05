@@ -113,30 +113,47 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 
 import UserToast from '@/components/UserToast.vue';
-import { submitOrder } from '@/api/user';
+import { pageCartItems, pageReceivers, submitOrder, type UserPickupPersonDTO } from '@/api/user';
 import {
     cartTotal,
-    defaultReceiver,
     navigateUser,
     selectedCartItems,
     showUserToast,
+    syncCartFromApi,
     useUserState
 } from '@/stores/userState';
 
 const state = useUserState();
 const remark = ref('');
 const submitting = ref(false);
+const cartLoading = ref(false);
+const receivers = ref<UserPickupPersonDTO[]>([]);
+const receiverLoading = ref(false);
 const cartItems = computed(() => selectedCartItems(state));
-const receiver = computed(() => defaultReceiver());
+const receiver = computed(() => {
+    const item = receivers.value.find((row) => Number(row.defaultFlag) === 1) || receivers.value[0];
+    return item
+        ? {
+            name: item.pickupName,
+            mobile: item.pickupMobile
+        }
+        : undefined;
+});
 const totalAmount = computed(() => cartTotal(state));
 const totalQty = computed(() => cartItems.value.reduce((sum, item) => sum + item.qty, 0));
 const firstPickupDate = computed(() => cartItems.value.find((item) => item.pickupDate)?.pickupDate || state.station.deliveryTime || '明日');
 const fallbackCheckoutImage = '/static/user-home/shop-detail.jpg';
-const checkoutBlocked = computed(() => !state.mobileAuthorized || state.station.status !== 1 || cartItems.value.length === 0 || !receiver.value);
+const checkoutBlocked = computed(() => cartLoading.value || receiverLoading.value || !state.mobileAuthorized || state.station.status !== 1 || cartItems.value.length === 0 || !receiver.value);
 const checkoutDisabledReason = computed(() => {
+    if (cartLoading.value) {
+        return '正在加载购物车商品。';
+    }
+    if (receiverLoading.value) {
+        return '正在加载提货人信息。';
+    }
     if (cartItems.value.length === 0) {
         return '不可提交原因：暂无可结算商品。';
     }
@@ -151,6 +168,48 @@ const checkoutDisabledReason = computed(() => {
     }
     return '当前可提交；提交后锁定库存，支付超时自动释放。';
 });
+
+async function loadReceivers() {
+    receiverLoading.value = true;
+    try {
+        const page = await pageReceivers({ pageNum: 1, pageSize: 20, userId: state.user.id, status: 1 }, { silent: true });
+        receivers.value = page?.list || [];
+        state.receivers = receivers.value.map((item) => ({
+            id: item.id,
+            name: item.pickupName,
+            mobile: item.pickupMobile,
+            defaultFlag: Number(item.defaultFlag) === 1
+        }));
+    } catch {
+        receivers.value = [];
+        state.receivers = [];
+        console.info('提货人接口加载失败，结算页展示空提货人状态');
+    } finally {
+        receiverLoading.value = false;
+    }
+}
+
+async function loadCartItems() {
+    cartLoading.value = true;
+    try {
+        const page = await pageCartItems(
+            {
+                pageNum: 1,
+                pageSize: 100,
+                userId: state.user.id,
+                cityId: state.city.id,
+                stationId: state.station.id
+            },
+            { silent: true }
+        );
+        syncCartFromApi(page?.list || []);
+    } catch {
+        syncCartFromApi([]);
+        console.info('购物车接口加载失败，结算页展示空商品状态');
+    } finally {
+        cartLoading.value = false;
+    }
+}
 
 async function pay() {
     if (submitting.value) {
@@ -187,8 +246,7 @@ async function pay() {
         });
         navigateUser(`/pages/payment/index?orderId=${order.id}`);
     } catch {
-        showUserToast('提交订单接口暂不可用，已进入支付演示页', 'warn');
-        navigateUser(`/pages/payment/index?amount=${totalAmount.value}`);
+        showUserToast('提交订单失败，请稍后重试', 'warn');
     } finally {
         submitting.value = false;
     }
@@ -219,6 +277,11 @@ function backgroundImageStyle(url?: string) {
         backgroundImage: `url("${url || fallbackCheckoutImage}")`
     };
 }
+
+onMounted(() => {
+    void loadCartItems();
+    void loadReceivers();
+});
 </script>
 
 <style lang="scss" scoped>

@@ -73,6 +73,10 @@ function buildRequestCandidates(url: string) {
     return urls;
 }
 
+export function buildUserApiRequestUrl(url: string) {
+    return buildRequestCandidates(url)[0];
+}
+
 export function request<T>(url: string, options: MallRequestOptions = {}): Promise<T> {
     const token = getToken();
     const { silent, body, ...requestOptions } = options;

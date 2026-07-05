@@ -55,10 +55,10 @@
       <view class="order-info-card">
         <h3>售后商品</h3>
         <view v-for="item in items" :key="item.id" class="detail-product">
-          <view class="order-thumb" :style="backgroundImageStyle(afterSaleProduct(item).image)" />
+          <view class="order-thumb" :style="backgroundImageStyle(item.mainImageUrl)" />
           <view class="order-product-main">
-            <view class="order-product-date-row">SKU：<span>{{ afterSaleProduct(item).skuName }}</span></view>
-            <h4>{{ afterSaleProduct(item).productName }}</h4>
+            <view class="order-product-date-row">SKU：<span>{{ item.skuName || '-' }}</span></view>
+            <h4>{{ item.productName || '-' }}</h4>
             <p>申请 {{ item.applyQty }} 件 / 通过 {{ item.approvedQty }} 件</p>
             <view class="detail-price-line">
               <span class="order-product-price-qty"><b>¥{{ item.refundAmount }}</b></span>
@@ -154,12 +154,12 @@ import {
     getAfterSale,
     listAfterSaleItems,
     listReturnRecords,
+    cancelAfterSale as cancelAfterSaleApi,
     type UserAfterSaleDTO,
     type UserAfterSaleItemDTO,
     type UserReturnRecordDTO
 } from '@/api/user';
-import { navigateUser, showUserToast, statusText, useUserState, type LocalOrderItem } from '@/stores/userState';
-import { findFallbackProduct } from '@/utils/userFallbackData';
+import { navigateUser, showUserToast, statusText, useUserState } from '@/stores/userState';
 
 const state = useUserState();
 const afterSaleId = ref(0);
@@ -231,31 +231,11 @@ const goodsAmount = computed(() => {
 const stationName = computed(() => state.stations.find((item) => item.id === detail.value?.stationId)?.name || state.station.name);
 const stationAddress = computed(() => state.stations.find((item) => item.id === detail.value?.stationId)?.address || state.station.address);
 const fallbackOrderImage = '/static/user-home/shop-detail.jpg';
-const heroImage = computed(() => (items.value[0] ? afterSaleProduct(items.value[0]).image : fallbackOrderImage));
+const heroImage = computed(() => items.value[0]?.mainImageUrl || fallbackOrderImage);
 
 function backgroundImageStyle(url?: string) {
     return {
         backgroundImage: `url("${url || fallbackOrderImage}")`
-    };
-}
-
-function afterSaleProduct(item: UserAfterSaleItemDTO) {
-    const localItem = state.localOrders
-        .flatMap((order) => order.items)
-        .find((orderItem: LocalOrderItem) => orderItem.id === item.orderItemId);
-    if (localItem) {
-        const fallback = findFallbackProduct(localItem.productId);
-        return {
-            productName: localItem.productName,
-            skuName: localItem.skuName,
-            image: localItem.image || fallback.mainImageUrl
-        };
-    }
-    const fallback = findFallbackProduct(item.skuId);
-    return {
-        productName: fallback.productName,
-        skuName: fallback.skuName,
-        image: fallback.mainImageUrl
     };
 }
 
@@ -268,41 +248,25 @@ async function loadDetail() {
         items.value = await listAfterSaleItems(afterSaleId.value, { userId: state.user.id }, { silent: true });
         returns.value = await listReturnRecords(afterSaleId.value, { userId: state.user.id }, { silent: true });
     } catch {
-        detail.value = {
-            id: afterSaleId.value,
-            afterSaleNo: 'SH202606270001',
-            orderId: 880004,
-            orderNo: 'DD202606250009',
-            userId: state.user.id,
-            cityId: state.city.id,
-            stationId: state.station.id,
-            afterSaleType: 1,
-            status: 10,
-            applyReason: '商品破损',
-            refundAmount: '19.90',
-            responsibilityType: 1,
-            createTime: '2026-06-26 20:15:00'
-        };
-        items.value = [
-            {
-                id: 1,
-                afterSaleId: afterSaleId.value,
-                orderItemId: 990005,
-                skuId: 610005,
-                supplierId: 1,
-                applyQty: 1,
-                approvedQty: 0,
-                refundAmount: '19.90'
-            }
-        ];
+        detail.value = undefined;
+        items.value = [];
         returns.value = [];
-        console.info('用户端售后详情接口不可用，已展示本地状态');
+        console.info('用户端售后详情接口不可用，售后详情展示空状态');
     }
 }
 
-function cancelAfterSale() {
+async function cancelAfterSale() {
     cancelVisible.value = false;
-    showUserToast('撤销售后接口暂缺，已保留页面状态', 'warn');
+    if (!detail.value) {
+        return;
+    }
+    try {
+        await cancelAfterSaleApi(detail.value.id, { userId: state.user.id });
+        showUserToast('售后已撤销');
+        await loadDetail();
+    } catch {
+        showUserToast('撤销售后失败，请稍后重试', 'warn');
+    }
 }
 
 function goOrder() {

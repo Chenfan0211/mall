@@ -1,6 +1,11 @@
-import { computed, reactive } from 'vue';
+﻿import { computed, reactive } from 'vue';
 
-import { buildFallbackCartItems } from '@/utils/userFallbackData';
+import {
+    addCartItem,
+    deleteFavorite,
+    favoriteProduct,
+    subscribeArrivalNotice
+} from '@/api/user';
 
 export const USER_MAIN_TABS = [
     { key: 'home', label: '首页', icon: '⌂', url: '/pages/home/index' },
@@ -64,64 +69,6 @@ export interface ReceiverState {
     name: string;
     mobile: string;
     defaultFlag: boolean;
-}
-
-export interface LocalOrderItem {
-    id: number;
-    productId: number;
-    productName: string;
-    skuName: string;
-    image?: string;
-    salePrice: string;
-    qty: number;
-    refundableQty: number;
-    afterSaleStatus: number;
-    expectedPickupDate: string;
-}
-
-export interface LocalOrder {
-    id: number;
-    orderNo: string;
-    stationId: number;
-    stationName: string;
-    pickupName: string;
-    pickupMobile: string;
-    tradeStatus: number;
-    payStatus: number;
-    fulfillStatus: number;
-    totalAmount: string;
-    payAmount: string;
-    createTime: string;
-    remark?: string;
-    items: LocalOrderItem[];
-    timeline: Array<{
-        title: string;
-        content: string;
-        time: string;
-    }>;
-}
-
-export interface LocalReview {
-    id: number;
-    orderNo: string;
-    productId: number;
-    productName: string;
-    skuName: string;
-    score: number;
-    content: string;
-    images: string[];
-    status: number;
-    createTime: string;
-}
-
-export interface LocalMessage {
-    id: number;
-    category: string;
-    title: string;
-    content: string;
-    read: boolean;
-    bizUrl?: string;
-    createTime: string;
 }
 
 export interface UserCartItemDTO {
@@ -194,9 +141,6 @@ export interface UserState {
     stations: StationState[];
     receivers: ReceiverState[];
     cartItems: CartViewItem[];
-    localOrders: LocalOrder[];
-    localReviews: LocalReview[];
-    localMessages: LocalMessage[];
     favorites: Set<number>;
     notices: Set<number>;
     searchHistory: string[];
@@ -537,205 +481,11 @@ export function createDefaultUserState(): UserState {
         cities: DEFAULT_CITIES.map((item) => ({ ...item })),
         station: { ...initialScope.station },
         stations: DEFAULT_STATIONS.map((item) => ({ ...item })),
-        receivers: [
-            { id: 740101, name: '默认提货人', mobile: '13800004101', defaultFlag: true },
-            { id: 740102, name: '备用提货人', mobile: '13800004102', defaultFlag: false }
-        ],
+        receivers: [],
         cartItems: [],
-        localOrders: [
-            {
-                id: 880001,
-                orderNo: 'DD202606270001',
-                stationId: 720001,
-                stationName: '海珠测试自提点',
-                pickupName: '默认提货人',
-                pickupMobile: '13800004101',
-                tradeStatus: 10,
-                payStatus: 10,
-                fulfillStatus: 10,
-                totalAmount: '58.80',
-                payAmount: '58.80',
-                createTime: '2026-06-27 10:06:18',
-                remark: '晚一点到店提货',
-                items: [
-                    {
-                        id: 990001,
-                        productId: 610001,
-                        productName: '赣南鲜橙家庭装',
-                        skuName: '5斤装',
-                        salePrice: '29.90',
-                        qty: 1,
-                        refundableQty: 1,
-                        afterSaleStatus: 0,
-                        expectedPickupDate: '2026-06-28'
-                    },
-                    {
-                        id: 990002,
-                        productId: 610002,
-                        productName: '云南蓝莓大果',
-                        skuName: '2盒装',
-                        salePrice: '28.90',
-                        qty: 1,
-                        refundableQty: 1,
-                        afterSaleStatus: 0,
-                        expectedPickupDate: '2026-06-28'
-                    }
-                ],
-                timeline: [
-                    { title: '提交订单', content: '订单已创建，等待微信支付', time: '2026-06-27 10:06:18' },
-                    { title: '库存锁定', content: '已锁定当前自提点可售库存 15 分钟', time: '2026-06-27 10:06:18' }
-                ]
-            },
-            {
-                id: 880002,
-                orderNo: 'DD202606270002',
-                stationId: 720001,
-                stationName: '海珠测试自提点',
-                pickupName: '默认提货人',
-                pickupMobile: '13800004101',
-                tradeStatus: 20,
-                payStatus: 30,
-                fulfillStatus: 60,
-                totalAmount: '36.90',
-                payAmount: '36.90',
-                createTime: '2026-06-27 09:22:10',
-                items: [
-                    {
-                        id: 990003,
-                        productId: 610003,
-                        productName: '安心鲜鸡蛋',
-                        skuName: '30枚',
-                        salePrice: '36.90',
-                        qty: 1,
-                        refundableQty: 1,
-                        afterSaleStatus: 0,
-                        expectedPickupDate: '2026-06-28'
-                    }
-                ],
-                timeline: [
-                    { title: '支付成功', content: '微信支付已完成', time: '2026-06-27 09:23:02' },
-                    { title: '商品到店', content: '商品已到自提点，等待提货', time: '2026-06-27 16:20:00' }
-                ]
-            },
-            {
-                id: 880003,
-                orderNo: 'DD202606260018',
-                stationId: 720002,
-                stationName: '天河体育西店',
-                pickupName: '备用提货人',
-                pickupMobile: '13800004102',
-                tradeStatus: 50,
-                payStatus: 30,
-                fulfillStatus: 70,
-                totalAmount: '42.80',
-                payAmount: '42.80',
-                createTime: '2026-06-26 18:12:44',
-                items: [
-                    {
-                        id: 990004,
-                        productId: 610004,
-                        productName: '早餐牛奶组合',
-                        skuName: '牛奶+吐司',
-                        salePrice: '42.80',
-                        qty: 1,
-                        refundableQty: 1,
-                        afterSaleStatus: 0,
-                        expectedPickupDate: '2026-06-27'
-                    }
-                ],
-                timeline: [
-                    { title: '订单完成', content: '用户已确认收货，可评价或申请售后', time: '2026-06-27 19:02:00' }
-                ]
-            },
-            {
-                id: 880004,
-                orderNo: 'DD202606250009',
-                stationId: 720001,
-                stationName: '海珠测试自提点',
-                pickupName: '默认提货人',
-                pickupMobile: '13800004101',
-                tradeStatus: 40,
-                payStatus: 40,
-                fulfillStatus: 70,
-                totalAmount: '19.90',
-                payAmount: '19.90',
-                createTime: '2026-06-25 12:14:30',
-                items: [
-                    {
-                        id: 990005,
-                        productId: 610005,
-                        productName: '小番茄盒装',
-                        skuName: '500g',
-                        salePrice: '19.90',
-                        qty: 1,
-                        refundableQty: 1,
-                        afterSaleStatus: 10,
-                        expectedPickupDate: '2026-06-26'
-                    }
-                ],
-                timeline: [
-                    { title: '提交售后', content: '商品破损，售后待审核', time: '2026-06-26 20:15:00' }
-                ]
-            }
-        ],
-        localReviews: [
-            {
-                id: 770001,
-                orderNo: 'DD202606260018',
-                productId: 610004,
-                productName: '早餐牛奶组合',
-                skuName: '牛奶+吐司',
-                score: 5,
-                content: '提货方便，吐司很新鲜。',
-                images: [],
-                status: 1,
-                createTime: '2026-06-27 20:18:00'
-            },
-            {
-                id: 770002,
-                orderNo: 'DD202606240009',
-                productId: 610006,
-                productName: '脆甜香梨',
-                skuName: '3斤装',
-                score: 2,
-                content: '有一颗磕碰，已申请售后。',
-                images: [],
-                status: 1,
-                createTime: '2026-06-25 21:03:00'
-            }
-        ],
-        localMessages: [
-            {
-                id: 660001,
-                category: '订单',
-                title: '订单待支付',
-                content: 'DD202606270001 将在 15 分钟后关闭，请尽快完成支付。',
-                read: false,
-                bizUrl: '/pages/order/detail?id=880001',
-                createTime: '2026-06-27 10:06:18'
-            },
-            {
-                id: 660002,
-                category: '提货',
-                title: '商品已到自提点',
-                content: 'DD202606270002 已到海珠测试自提点，可到店提货。',
-                read: false,
-                bizUrl: '/pages/order/detail?id=880002',
-                createTime: '2026-06-27 16:20:00'
-            },
-            {
-                id: 660003,
-                category: '售后',
-                title: '售后申请已提交',
-                content: '小番茄盒装售后申请已进入审核。',
-                read: true,
-                bizUrl: '/pages/aftersale/detail?id=1',
-                createTime: '2026-06-26 20:15:00'
-            }
-        ],
         favorites: new Set<number>(),
         notices: new Set<number>(),
-        searchHistory: ['蓝莓', '苹果', '早餐组合'],
+        searchHistory: [],
         toast: {
             visible: false,
             text: '',
@@ -870,9 +620,6 @@ export function goUserTab(key: string) {
 export function loginUser(authorizeMobile = true) {
     userState.authenticated = true;
     userState.mobileAuthorized = authorizeMobile;
-    if (userState.cartItems.length === 0) {
-        userState.cartItems = buildFallbackCartItems();
-    }
     showUserToast(authorizeMobile ? '已登录并授权手机号' : '已登录，手机号授权失败后可浏览但不能下单');
 }
 
@@ -924,7 +671,7 @@ export function syncStationsFromApi(state: UserState, stationDtos: UserStationDT
         return {
             synced: false,
             fallback: true,
-            message: '接口暂无自提点数据，已展示本地兜底数据'
+            message: '接口暂无自提点数据，使用默认服务范围'
         };
     }
 
@@ -973,7 +720,7 @@ export function resetStationsToFallback(state: UserState) {
     return {
         synced: false,
         fallback: true,
-        message: '接口不可用，已展示本地兜底数据'
+        message: '接口不可用，使用默认服务范围'
     };
 }
 
@@ -1143,42 +890,44 @@ export function syncCartFromApi(items: UserCartItemDTO[]) {
     userState.cartItems = items.map(mapCartItem);
 }
 
-export function addProductToCart(product: UserProductCardDTO | UserProductSkuDTO, title?: string, productId?: number) {
-    const publishSkuId = 'publishSkuId' in product ? product.publishSkuId : undefined;
-    const skuId = 'skuId' in product ? product.skuId : undefined;
-    const existing = userState.cartItems.find((item) => item.publishSkuId === publishSkuId && publishSkuId !== undefined);
-    const stock = Number('availableQty' in product ? product.availableQty : 99);
-    const limit = Number('limitQty' in product ? product.limitQty : 99);
-    if (stock <= 0) {
-        showUserToast('请先登录，登录后才能订阅到货提醒', 'warn');
+export async function addProductToCart(product: UserProductCardDTO | UserProductSkuDTO, _title?: string, productId?: number) {
+    if (!userState.authenticated) {
+        showUserToast('请先登录，登录后可加入购物车', 'warn');
         return undefined;
     }
-    if (existing) {
-        updateCartItemQty(userState, existing.id, existing.qty + 1);
-        showUserToast('已更新购物车数量');
-        return existing;
+    const stock = Number('availableQty' in product ? product.availableQty : 0);
+    if (stock <= 0) {
+        showUserToast('商品已售罄，可开启到货提醒', 'warn');
+        return undefined;
     }
-    const localId = Date.now();
-    const item: CartViewItem = {
-        id: localId,
-        productId,
-        periodId: 'periodId' in product ? product.periodId : undefined,
-        skuId,
-        publishSkuId,
-        title: title || ('productName' in product ? product.productName : '购物车商品'),
-        spec: product.skuName || product.saleSpecText,
-        image: 'mainImageUrl' in product ? product.mainImageUrl : undefined,
-        price: product.salePrice,
-        qty: 1,
-        selected: true,
-        valid: true,
-        stock,
-        limit,
-        pickupDate: product.deliveryDate
-    };
-    userState.cartItems.unshift(item);
-    showUserToast('成功加入购物车');
-    return item;
+    const resolvedProductId = productId || ('productId' in product ? product.productId : undefined);
+    if (!resolvedProductId || !product.periodId || !product.skuId) {
+        showUserToast('商品规格数据不完整，暂不能加入购物车', 'warn');
+        return undefined;
+    }
+    try {
+        const apiItem = await addCartItem({
+            userId: userState.user.id,
+            cityId: userState.city.id,
+            stationId: userState.station.id,
+            periodId: product.periodId,
+            productId: resolvedProductId,
+            skuId: product.skuId,
+            qty: 1
+        });
+        const nextItem = mapCartItem(apiItem);
+        const existingIndex = userState.cartItems.findIndex((item) => item.id === nextItem.id);
+        if (existingIndex >= 0) {
+            userState.cartItems.splice(existingIndex, 1, nextItem);
+        } else {
+            userState.cartItems.unshift(nextItem);
+        }
+        showUserToast('成功加入购物车');
+        return nextItem;
+    } catch {
+        showUserToast('加入购物车失败，请稍后重试', 'warn');
+        return undefined;
+    }
 }
 
 export function toggleCartItem(state: UserState, id: number) {
@@ -1232,30 +981,57 @@ export function toggleSelectAllCartItems(state: UserState, selected: boolean) {
     });
 }
 
-export function toggleFavorite(productId: number) {
-    if (userState.favorites.has(productId)) {
-        userState.favorites.delete(productId);
-        showUserToast('已取消收藏');
+export async function toggleFavorite(productId: number) {
+    if (!userState.authenticated) {
+        userState.afterLoginUrl = '/pages/home/index';
+        showUserToast('请先登录，登录后可收藏商品', 'warn');
+        navigateUser('/pages/login/index');
         return false;
     }
-    userState.favorites.add(productId);
-    showUserToast('已加入我的收藏');
-    return true;
+    try {
+        if (userState.favorites.has(productId)) {
+            await deleteFavorite(productId, { userId: userState.user.id });
+            userState.favorites.delete(productId);
+            showUserToast('已取消收藏');
+            return false;
+        }
+        await favoriteProduct({
+            userId: userState.user.id,
+            cityId: userState.city.id,
+            stationId: userState.station.id,
+            productId
+        });
+        userState.favorites.add(productId);
+        showUserToast('已加入我的收藏');
+        return true;
+    } catch {
+        showUserToast('收藏操作失败，请稍后重试', 'warn');
+        return userState.favorites.has(productId);
+    }
 }
 
-export function toggleNotice(productId: number) {
+export async function toggleNotice(productId: number) {
     if (!userState.authenticated) {
         showUserToast('请先登录，登录后才能订阅到货提醒', 'warn');
         return false;
     }
     if (userState.notices.has(productId)) {
-        userState.notices.delete(productId);
-        showUserToast('已取消到货提醒');
+        showUserToast('到货提醒已开启');
+        return true;
+    }
+    try {
+        await subscribeArrivalNotice(productId, {
+            userId: userState.user.id,
+            cityId: userState.city.id,
+            stationId: userState.station.id
+        });
+        userState.notices.add(productId);
+        showUserToast('到货提醒已开启');
+        return true;
+    } catch {
+        showUserToast('到货提醒开启失败，请稍后重试', 'warn');
         return false;
     }
-    userState.notices.add(productId);
-    showUserToast('到货提醒已开启');
-    return true;
 }
 
 export function rememberSearchKeyword(keyword: string) {
@@ -1264,64 +1040,6 @@ export function rememberSearchKeyword(keyword: string) {
         return;
     }
     userState.searchHistory = [value, ...userState.searchHistory.filter((item) => item !== value)].slice(0, 8);
-}
-
-export function defaultReceiver() {
-    return userState.receivers.find((item) => item.defaultFlag) || userState.receivers[0];
-}
-
-export function addReceiver(state: UserState, name: string, mobile: string) {
-    const receiver: ReceiverState = {
-        id: Date.now(),
-        name,
-        mobile,
-        defaultFlag: state.receivers.length === 0
-    };
-    state.receivers.push(receiver);
-    return receiver;
-}
-
-export function updateReceiver(state: UserState, id: number, name: string, mobile: string) {
-    const receiver = state.receivers.find((item) => item.id === id);
-    if (!receiver) {
-        return undefined;
-    }
-    receiver.name = name;
-    receiver.mobile = mobile;
-    return receiver;
-}
-
-export function removeReceiver(state: UserState, id: number) {
-    const target = state.receivers.find((item) => item.id === id);
-    state.receivers = state.receivers.filter((item) => item.id !== id);
-    if (target?.defaultFlag && state.receivers.length > 0) {
-        state.receivers[0].defaultFlag = true;
-    }
-}
-
-export function setDefaultReceiver(state: UserState, id: number) {
-    state.receivers.forEach((item) => {
-        item.defaultFlag = item.id === id;
-    });
-}
-
-export function findLocalOrder(id?: number, orderNo?: string) {
-    return userState.localOrders.find((item) => item.id === id || item.orderNo === orderNo);
-}
-
-export function markMessageRead(id: number) {
-    const item = userState.localMessages.find((row) => row.id === id);
-    if (item) {
-        item.read = true;
-    }
-}
-
-export function markAllMessagesRead(category?: string) {
-    userState.localMessages.forEach((item) => {
-        if (!category || category === '全部' || item.category === category) {
-            item.read = true;
-        }
-    });
 }
 
 export function showUserToast(text: string, type: 'success' | 'warn' | 'loading' = 'success') {

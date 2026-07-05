@@ -75,28 +75,12 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { pageAfterSales, type UserAfterSaleDTO } from '@/api/user';
+import { cancelAfterSale, pageAfterSales, type UserAfterSaleDTO } from '@/api/user';
 import { navigateUser, showUserToast, statusText, useUserState } from '@/stores/userState';
 
 const state = useUserState();
 const status = ref<number | undefined>();
-const afterSales = ref<UserAfterSaleDTO[]>([
-    {
-        id: 1,
-        afterSaleNo: 'SH202606270001',
-        orderId: 880004,
-        orderNo: 'DD202606250009',
-        userId: state.user.id,
-        cityId: state.city.id,
-        stationId: state.station.id,
-        afterSaleType: 1,
-        status: 10,
-        applyReason: '商品破损',
-        refundAmount: '19.90',
-        responsibilityType: 1,
-        createTime: '2026-06-26 20:15:00'
-    }
-]);
+const afterSales = ref<UserAfterSaleDTO[]>([]);
 const statusTabs = [
     { label: '全部', value: undefined },
     { label: '待审核', value: 10 },
@@ -121,11 +105,10 @@ async function loadAfterSales() {
             },
             { silent: true }
         );
-        if (page?.list?.length) {
-            afterSales.value = page.list;
-        }
+        afterSales.value = page?.list || [];
     } catch {
-        console.info('用户端售后接口不可用，已展示本地售后状态');
+        afterSales.value = [];
+        console.info('用户端售后接口不可用，售后页展示空状态');
     }
 }
 
@@ -147,9 +130,15 @@ function askCancel(id: number) {
     cancelDialog.visible = true;
 }
 
-function confirmCancel() {
+async function confirmCancel() {
     cancelDialog.visible = false;
-    showUserToast('撤销售后接口暂缺，已保留页面状态', 'warn');
+    try {
+        await cancelAfterSale(cancelDialog.id, { userId: state.user.id });
+        showUserToast('售后已撤销');
+        await loadAfterSales();
+    } catch {
+        showUserToast('撤销售后失败，请稍后重试', 'warn');
+    }
 }
 
 function goMine() {

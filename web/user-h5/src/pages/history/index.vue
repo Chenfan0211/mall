@@ -15,25 +15,25 @@
       </view>
 
       <view v-if="products.length > 0" class="history-date-group">
-        <view class="history-date-title">今天<span>{{ products.length }}条</span></view>
+        <view class="history-date-title">最近浏览<span>{{ products.length }}条</span></view>
         <view
           v-for="item in products"
-          :key="item.publishSkuId"
+          :key="`${item.productId}-${item.browseTime}`"
           class="service-product-row"
           @click="openDetail(item.productId)"
         >
           <view class="service-product-thumb" :style="serviceProductThumbStyle(item.mainImageUrl)" />
           <view class="service-product-main">
             <b>{{ item.productName }}</b>
-            <span>{{ productSpecText(item) }}<br />¥{{ item.salePrice }} · 库存 {{ item.availableQty }}</span>
-            <em>最近浏览 {{ historyTime }}</em>
+            <span>{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }} · 库存 {{ item.availableQty }}</span>
+            <em>最近浏览 {{ formatTime(item.browseTime) }}</em>
           </view>
           <button class="service-action" @click.stop="openDetail(item.productId)">再次查看</button>
         </view>
       </view>
 
       <EmptyActionCard
-        v-if="products.length === 0"
+        v-if="!loading && products.length === 0"
         title="暂无浏览历史"
         sub="最近浏览的商品会显示在这里。"
         icon="史"
@@ -63,25 +63,28 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { pageProducts, type UserProductCardDTO } from '@/api/user';
+import { clearBrowseHistory, pageBrowseHistory, type UserProductCardDTO } from '@/api/user';
 import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
-import { fallbackProductImages, fallbackProducts, productSpecText, withProductImages } from '@/utils/userFallbackData';
+import { fallbackProductImages, productSpecText, withProductImages } from '@/utils/userFallbackData';
 
 const state = useUserState();
 const products = ref<UserProductCardDTO[]>([]);
+const loading = ref(false);
 const clearVisible = ref(false);
-const historyTime = '2026-06-19 10:20';
 
 async function loadData() {
+    loading.value = true;
     try {
-        const page = await pageProducts(
-            { pageNum: 1, pageSize: 8, cityId: state.city.id, stationId: state.station.id },
+        const page = await pageBrowseHistory(
+            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
             { silent: true }
         );
-        products.value = page?.list?.length ? withProductImages(page.list).slice(0, 6) : fallbackProducts.slice(0, 6);
-    } catch {
-        products.value = fallbackProducts.slice(0, 6);
-        console.info('用户端浏览历史接口不可用，已展示本地浏览记录');
+        products.value = withProductImages(page?.list || []);
+    } catch (error) {
+        products.value = [];
+        console.info('浏览历史接口加载失败，已展示空历史', error);
+    } finally {
+        loading.value = false;
     }
 }
 
@@ -95,10 +98,25 @@ function serviceProductThumbStyle(url?: string) {
     };
 }
 
-function confirmClear() {
-    products.value = [];
-    clearVisible.value = false;
-    showUserToast('浏览历史已清空');
+function displayPrice(item: UserProductCardDTO) {
+    return item.minSalePrice || item.salePrice;
+}
+
+async function confirmClear() {
+    try {
+        await clearBrowseHistory({ userId: state.user.id, stationId: state.station.id });
+        products.value = [];
+        showUserToast('浏览历史已清空');
+    } catch (error) {
+        console.info('清空浏览历史失败', error);
+        showUserToast('清空失败，请稍后重试', 'warn');
+    } finally {
+        clearVisible.value = false;
+    }
+}
+
+function formatTime(value?: string) {
+    return value ? value.replace('T', ' ').slice(0, 16) : '--';
 }
 
 function goMine() {

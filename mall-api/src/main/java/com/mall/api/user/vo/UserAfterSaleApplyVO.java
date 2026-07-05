@@ -27,6 +27,7 @@ public class UserAfterSaleApplyVO {
 
     @NotBlank(message = "申请原因不能为空")
     private String applyReason;
+    private String proofFileJson;
 
     public Long getUserId() {
         return userId;
@@ -74,5 +75,13 @@ public class UserAfterSaleApplyVO {
 
     public void setApplyReason(final String applyReason) {
         this.applyReason = applyReason;
+    }
+
+    public String getProofFileJson() {
+        return proofFileJson;
+    }
+
+    public void setProofFileJson(final String proofFileJson) {
+        this.proofFileJson = proofFileJson;
     }
 }

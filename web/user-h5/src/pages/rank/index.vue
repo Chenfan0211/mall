@@ -89,7 +89,6 @@ import { pageProducts, type UserProductCardDTO } from '@/api/user';
 import { addProductToCart, navigateUser, showUserToast, toggleFavorite, toggleNotice, useUserState } from '@/stores/userState';
 import {
     fallbackProductImages,
-    fallbackProducts,
     isSoldout,
     productOldPrice,
     productPickupText,
@@ -132,13 +131,22 @@ const sortedProducts = computed(() => {
 async function loadData() {
     try {
         const page = await pageProducts(
-            { pageNum: 1, pageSize: 20, cityId: state.city.id, stationId: state.station.id },
+            {
+                pageNum: 1,
+                pageSize: 20,
+                userId: state.user.id,
+                cityId: state.city.id,
+                stationId: state.station.id,
+                mergeSku: true,
+                sortField: 'sales',
+                sortOrder: 'desc'
+            },
             { silent: true }
         );
-        products.value = page?.list?.length ? withProductImages(page.list) : fallbackProducts;
+        products.value = withProductImages(page?.list || []);
     } catch {
-        products.value = fallbackProducts;
-        console.info('用户端榜单接口不可用，已展示本地兜底商品');
+        products.value = [];
+        console.info('用户端榜单接口不可用，榜单页展示空状态');
     }
 }
 

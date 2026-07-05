@@ -47,3 +47,8 @@
 | 2026-07-01 | 初始化/修正 | prd_category, prd_product | codex | 补齐用户端 H5 前台二级类目数据，并将 H5 演示商品归类到二级类目，支持分类页一级汇总和二级筛选联调 |
 | 2026-07-01 | 初始化/修正 | sys_file_asset, prd_product, prd_sku, sale_publish_period, sale_publish_sku | codex | 补齐用户端 H5 运营活动页活动图和可售商品数据，支持 HOME_MAIN、ORCHARD_DIRECT、TODAY_NEW、BREAKFAST_BAKERY 活动列表联调 |
 | 2026-07-01 | 初始化/修正 | prd_product, prd_sku, sale_publish_period, sale_publish_sku | codex | 补齐用户端 H5 旧详情商品 ID 610001 的可售多规格数据，兼容历史兜底商品和直接访问详情接口 |
+| 2026-07-04 | 建表/初始化 | usr_product_arrival_notice, usr_station_apply, usr_user_favorite, usr_browse_history | codex | 补齐用户端 H5 截图对齐所需收藏、浏览历史、商品通知、提货人、团长申请和账号安全服务页接口数据，新增到货提醒与团长申请表 |
+| 2026-07-05 | 初始化/修正 | ord_cart, ord_order, ord_order_item, ord_fulfillment_track, pay_trade, afs_after_sale, afs_after_sale_item, afs_return_record, usr_comment, msg_record | codex | 补齐用户端 H5 去假数据后的联调测试数据，覆盖购物车、订单、支付、售后、评价和消息页面真实接口展示 |
+| 2026-07-05 | 修正 | prd_product, prd_sku, ord_order, ord_order_item, afs_after_sale, afs_return_record, usr_comment, msg_record | codex | 规范用户端 H5 历史演示数据展示文案和图片路径，避免接口返回页面覆盖/测试/mock 等前端假数据痕迹 |
+| 2026-07-05 | 修正 | usr_pickup_person, ord_order | codex | 规范用户端 H5 提货人接口和订单快照中的默认/测试文案，避免结算页、支付结果页展示演示提货人 |
+| 2026-07-05 | 接口/修正 | sys_file_asset | codex | 修复用户端 H5 乱码文案，新增订单评价和售后申请图片上传接口，上传图片复用 sys_file_asset 记录文件元数据 |

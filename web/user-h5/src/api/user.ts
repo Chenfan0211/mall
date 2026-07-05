@@ -1,4 +1,4 @@
-import { request } from '@/utils/request';
+import { buildUserApiRequestUrl, getToken, request } from '@/utils/request';
 
 export interface PageResult<T> {
     total: number;
@@ -97,6 +97,10 @@ export interface UserProductCardDTO {
     maxSalePrice?: string | number;
     deliveryDate?: string;
     saleEndTime?: string;
+    favoriteTime?: string;
+    browseTime?: string;
+    noticeTime?: string;
+    noticeId?: number;
 }
 
 export interface UserProductSkuDTO {
@@ -119,11 +123,13 @@ export interface UserProductDetailDTO {
         productNo: string;
         productName: string;
         mainImageUrl?: string;
+        imageJson?: string;
         auditStatus: number;
         saleStatus: number;
     };
     skus: UserProductSkuDTO[];
     favoriteFlag: number;
+    arrivalNoticeFlag?: number;
     commentCount: number;
 }
 
@@ -201,6 +207,7 @@ export interface UserOrderItemDTO {
     orderItemNo: string;
     productName: string;
     skuName: string;
+    mainImageUrl?: string;
     salePrice: string;
     qty: number;
     pickedQty: number;
@@ -261,6 +268,9 @@ export interface UserAfterSaleItemDTO {
     orderItemId: number;
     skuId: number;
     supplierId: number;
+    productName?: string;
+    skuName?: string;
+    mainImageUrl?: string;
     applyQty: number;
     approvedQty: number;
     refundAmount: string;
@@ -280,10 +290,64 @@ export interface UserReturnRecordDTO {
     createTime?: string;
 }
 
+export interface UserPickupPersonDTO {
+    id: number;
+    userId: number;
+    pickupName: string;
+    pickupMobile: string;
+    defaultFlag: number;
+    status: number;
+    createTime?: string;
+}
+
+export interface UserStationApplyDTO {
+    id: number;
+    applyNo: string;
+    userId: number;
+    cityId: number;
+    stationId?: number;
+    applyType: number;
+    contactName: string;
+    contactMobile: string;
+    storeName: string;
+    storeAddress: string;
+    applyReason?: string;
+    status: number;
+    rejectReason?: string;
+    auditTime?: string;
+    createTime?: string;
+}
+
+export interface UserAccountSecurityDTO {
+    userId: number;
+    nickname?: string;
+    mobile?: string;
+    uncompletedOrderCount: number;
+    processingAfterSaleCount: number;
+    canCancel: boolean;
+    blockReason?: string;
+}
+
+export interface UserFileAssetDTO {
+    fileAssetId: number;
+    fileNo: string;
+    fileName: string;
+    fileUrl: string;
+    fileSize: number;
+    fileType: string;
+}
+
 type QueryValue = string | number | boolean | undefined;
-type PayloadValue = string | number | number[] | undefined;
+type PayloadValue = string | string[] | number | number[] | boolean | undefined;
 type ApiOptions = {
     silent?: boolean;
+};
+
+type UploadImageOptions = {
+    filePath: string;
+    userId: number;
+    bizType: 'USER_REVIEW_IMAGE' | 'USER_AFTERSALE_PROOF';
+    bizNo?: string | number;
 };
 
 function buildSearch(query: Record<string, QueryValue>) {
@@ -340,6 +404,162 @@ export function pageProductPurchaseRecords(id: number, query: Record<string, Que
 
 export function pageComments(query: Record<string, QueryValue>, options: ApiOptions = {}) {
     return request<PageResult<UserCommentDTO>>(`/user/products/comments?${buildSearch(query)}`, options);
+}
+
+export function submitComment(payload: Record<string, PayloadValue>) {
+    return request<UserCommentDTO>('/user/products/comments', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function uploadUserImage(options: UploadImageOptions) {
+    return new Promise<UserFileAssetDTO>((resolve, reject) => {
+        const token = getToken();
+        uni.uploadFile({
+            url: buildUserApiRequestUrl('/user/files/images'),
+            filePath: options.filePath,
+            name: 'file',
+            formData: {
+                userId: String(options.userId),
+                bizType: options.bizType,
+                ...(options.bizNo !== undefined ? { bizNo: String(options.bizNo) } : {})
+            },
+            header: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
+            success(response) {
+                try {
+                    const result = JSON.parse(response.data || '{}') as {
+                        code?: string | number;
+                        message?: string;
+                        data?: UserFileAssetDTO;
+                    };
+                    if (response.statusCode < 200 || response.statusCode >= 300) {
+                        reject(new Error(result.message || `HTTP ${response.statusCode}`));
+                        return;
+                    }
+                    if (String(result.code) !== '0' || !result.data) {
+                        reject(new Error(result.message || '图片上传失败'));
+                        return;
+                    }
+                    resolve(result.data);
+                } catch {
+                    reject(new Error('图片上传返回格式错误'));
+                }
+            },
+            fail(error) {
+                reject(error);
+            }
+        });
+    });
+}
+
+export function pageFavorites(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<PageResult<UserProductCardDTO>>(`/user/favorites?${buildSearch(query)}`, options);
+}
+
+export function favoriteProduct(payload: Record<string, PayloadValue>) {
+    return request<boolean>('/user/favorites', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function deleteFavorite(productId: number, query: Record<string, QueryValue>) {
+    return request<boolean>(`/user/favorites/${productId}?${buildSearch(query)}`, {
+        method: 'DELETE'
+    });
+}
+
+export function pageBrowseHistory(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<PageResult<UserProductCardDTO>>(`/user/browse-history?${buildSearch(query)}`, options);
+}
+
+export function clearBrowseHistory(query: Record<string, QueryValue>) {
+    return request<boolean>(`/user/browse-history?${buildSearch(query)}`, {
+        method: 'DELETE'
+    });
+}
+
+export function deleteBrowseHistory(productId: number, query: Record<string, QueryValue>) {
+    return request<boolean>(`/user/browse-history/${productId}?${buildSearch(query)}`, {
+        method: 'DELETE'
+    });
+}
+
+export function pageProductNotices(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<PageResult<UserProductCardDTO>>(`/user/product-notices?${buildSearch(query)}`, options);
+}
+
+export function subscribeArrivalNotice(productId: number, payload: Record<string, PayloadValue>) {
+    return request<boolean>(`/user/products/${productId}/arrival-notices`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function deleteProductNotice(noticeId: number, query: Record<string, QueryValue>) {
+    return request<boolean>(`/user/product-notices/${noticeId}?${buildSearch(query)}`, {
+        method: 'DELETE'
+    });
+}
+
+export function pageReceivers(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<PageResult<UserPickupPersonDTO>>(`/user/receivers?${buildSearch(query)}`, options);
+}
+
+export function createReceiver(payload: Record<string, PayloadValue>) {
+    return request<UserPickupPersonDTO>('/user/receivers', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function updateReceiverApi(id: number, payload: Record<string, PayloadValue>) {
+    return request<UserPickupPersonDTO>(`/user/receivers/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function deleteReceiverApi(id: number, query: Record<string, QueryValue>) {
+    return request<boolean>(`/user/receivers/${id}?${buildSearch(query)}`, {
+        method: 'DELETE'
+    });
+}
+
+export function setDefaultReceiverApi(id: number, payload: Record<string, PayloadValue>) {
+    return request<boolean>(`/user/receivers/${id}/default`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function pageStationApplies(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<PageResult<UserStationApplyDTO>>(`/user/station-applies?${buildSearch(query)}`, options);
+}
+
+export function getLatestStationApply(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<UserStationApplyDTO | null>(`/user/station-applies/latest?${buildSearch(query)}`, options);
+}
+
+export function submitStationApply(payload: Record<string, PayloadValue>) {
+    return request<UserStationApplyDTO>('/user/station-applies', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+}
+
+export function getAccountSecuritySummary(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<UserAccountSecurityDTO>(`/user/account/security-summary?${buildSearch(query)}`, options);
+}
+
+export function cancelAccount(payload: Record<string, PayloadValue>) {
+    return request<boolean>('/user/account/cancel', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
 }
 
 export function pageCartItems(query: Record<string, QueryValue>, options: ApiOptions = {}) {

@@ -6206,6 +6206,526 @@ WHERE product_no IN (
 );
 
 SET FOREIGN_KEY_CHECKS = 1;
+-- ============================
+-- 用户端 H5 图片上传接口说明
+-- 模块：用户端文件
+-- 操作类型：配置说明
+-- 涉及表：sys_file_asset
+-- 日期：2026-07-05
+-- 操作人：codex
+-- 用途说明：订单评价和售后申请图片上传复用 sys_file_asset 记录文件元数据，不新增文件表。
+-- 配置说明：mall-user 使用 mall.user.upload.root 指定本地图片落盘目录，默认 uploads/user-h5。
+-- 业务类型：USER_REVIEW_IMAGE=订单评价图片，USER_AFTERSALE_PROOF=售后凭证图片。
+
+-- ---------------------------------------------------------------------
+-- 用户端 H5 去假数据联调：提货人展示文案规范化
+-- 日期：2026-07-05
+-- 用途：规范提货人接口和订单快照中的默认/测试文案，避免用户端展示演示痕迹。
+-- ---------------------------------------------------------------------
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+UPDATE usr_pickup_person
+SET pickup_name = CASE id
+        WHEN 740101 THEN '陈小雨'
+        WHEN 740102 THEN '李明'
+        ELSE pickup_name
+    END,
+    pickup_mobile = CASE id
+        WHEN 740101 THEN '13800004101'
+        WHEN 740102 THEN '13800004102'
+        ELSE pickup_mobile
+    END,
+    default_flag = CASE id
+        WHEN 740101 THEN 1
+        WHEN 740102 THEN 0
+        ELSE default_flag
+    END,
+    status = 1,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (740101, 740102);
+
+UPDATE ord_order
+SET pickup_name = CASE
+        WHEN id IN (761001, 761002, 761004, 761005, 795001, 795004, 795011, 806100, 806101, 806102, 806103, 806104, 806105, 806106, 806107, 806108, 806109, 819410, 819411, 819412, 819413) THEN '陈小雨'
+        ELSE pickup_name
+    END,
+    pickup_mobile = CASE
+        WHEN id IN (761001, 761002, 761004, 761005, 795001, 795004, 795011, 806100, 806101, 806102, 806103, 806104, 806105, 806106, 806107, 806108, 806109, 819410, 819411, 819412, 819413) THEN '13800004101'
+        ELSE pickup_mobile
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (761001, 761002, 761004, 761005, 795001, 795004, 795011, 806100, 806101, 806102, 806103, 806104, 806105, 806106, 806107, 806108, 806109, 819410, 819411, 819412, 819413);
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 用户端 H5 去假数据联调：历史演示数据规范化
+-- 日期：2026-07-05
+-- 说明：规范早期页面覆盖/测试种子数据的展示文案和图片，避免用户端接口返回前端假数据痕迹。
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+UPDATE prd_product
+SET product_name = CASE id
+        WHEN 751001 THEN '高山红富士苹果'
+        WHEN 751002 THEN '精选香蕉组合'
+        WHEN 751003 THEN '高原鲜白菜'
+        WHEN 751004 THEN '深海冷冻鳕鱼'
+        WHEN 806020 THEN '赣南鲜橙家庭装'
+        WHEN 806021 THEN '阳光玫瑰葡萄'
+        WHEN 806022 THEN '海南蜜瓜单果装'
+        ELSE product_name
+    END,
+    main_image_url = CASE id
+        WHEN 751001 THEN '/static/user-home/shop-home.jpg'
+        WHEN 751002 THEN '/static/user-home/shop-list.jpg'
+        WHEN 751003 THEN '/static/user-home/shop-category.jpg'
+        WHEN 751004 THEN '/static/user-home/shop-seafood.jpg'
+        WHEN 806020 THEN '/static/user-home/shop-home.jpg'
+        WHEN 806021 THEN '/static/user-home/shop-list.jpg'
+        WHEN 806022 THEN '/static/user-home/shop-bakery.jpg'
+        ELSE main_image_url
+    END,
+    image_json = CASE id
+        WHEN 751001 THEN JSON_ARRAY('/static/user-home/shop-home.jpg')
+        WHEN 751002 THEN JSON_ARRAY('/static/user-home/shop-list.jpg')
+        WHEN 751003 THEN JSON_ARRAY('/static/user-home/shop-category.jpg')
+        WHEN 751004 THEN JSON_ARRAY('/static/user-home/shop-seafood.jpg')
+        WHEN 806020 THEN JSON_ARRAY('/static/user-home/shop-home.jpg')
+        WHEN 806021 THEN JSON_ARRAY('/static/user-home/shop-list.jpg')
+        WHEN 806022 THEN JSON_ARRAY('/static/user-home/shop-bakery.jpg')
+        ELSE image_json
+    END,
+    audit_status = CASE id
+        WHEN 751002 THEN 20
+        WHEN 806021 THEN 20
+        ELSE audit_status
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (751001, 751002, 751003, 751004, 806020, 806021, 806022);
+
+UPDATE prd_sku
+SET sku_name = CASE id
+        WHEN 752001 THEN '苹果1kg装'
+        WHEN 752002 THEN '香蕉2kg装'
+        WHEN 752003 THEN '白菜1颗装'
+        WHEN 752004 THEN '鳕鱼500g装'
+        WHEN 806030 THEN '鲜橙3kg装'
+        WHEN 806031 THEN '葡萄1kg装'
+        WHEN 806032 THEN '蜜瓜1个装'
+        ELSE sku_name
+    END,
+    sale_spec_text = CASE id
+        WHEN 752001 THEN '苹果1kg装/袋'
+        WHEN 752002 THEN '香蕉2kg装/袋'
+        WHEN 752003 THEN '白菜1颗装/颗'
+        WHEN 752004 THEN '鳕鱼500g装/袋'
+        WHEN 806030 THEN '鲜橙3kg装/箱'
+        WHEN 806031 THEN '葡萄1kg装/盒'
+        WHEN 806032 THEN '蜜瓜1个装/个'
+        ELSE sale_spec_text
+    END,
+    base_unit = CASE id
+        WHEN 752001 THEN '袋'
+        WHEN 752002 THEN '袋'
+        WHEN 752003 THEN '颗'
+        WHEN 752004 THEN '袋'
+        WHEN 806030 THEN '箱'
+        WHEN 806031 THEN '盒'
+        WHEN 806032 THEN '个'
+        ELSE base_unit
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (752001, 752002, 752003, 752004, 806030, 806031, 806032);
+
+UPDATE ord_order
+SET pickup_name = '联调提货人',
+    pickup_mobile = '13800004101',
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id BETWEEN 806100 AND 806109;
+
+UPDATE ord_order_item
+SET product_name = CASE product_id
+        WHEN 751001 THEN '高山红富士苹果'
+        WHEN 751002 THEN '精选香蕉组合'
+        WHEN 806020 THEN '赣南鲜橙家庭装'
+        WHEN 806021 THEN '阳光玫瑰葡萄'
+        WHEN 806022 THEN '海南蜜瓜单果装'
+        ELSE product_name
+    END,
+    sku_name = CASE sku_id
+        WHEN 752001 THEN '苹果1kg装'
+        WHEN 752002 THEN '香蕉2kg装'
+        WHEN 806030 THEN '鲜橙3kg装'
+        WHEN 806031 THEN '葡萄1kg装'
+        WHEN 806032 THEN '蜜瓜1个装'
+        ELSE sku_name
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE product_id IN (751001, 751002, 806020, 806021, 806022)
+   OR sku_id IN (752001, 752002, 806030, 806031, 806032);
+
+UPDATE afs_after_sale
+SET apply_reason = CASE id
+        WHEN 806230 THEN '商品包装破损，申请退款'
+        WHEN 806231 THEN '商品口感异常，申请退货退款'
+        WHEN 806232 THEN '商品缺件，等待退款'
+        WHEN 806233 THEN '退款已完成'
+        WHEN 806234 THEN '退款渠道处理失败'
+        WHEN 806235 THEN '凭证不足，售后驳回'
+        WHEN 806236 THEN '用户主动撤销售后'
+        ELSE apply_reason
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id BETWEEN 806230 AND 806236;
+
+UPDATE afs_return_record
+SET proof_file_json = CASE id
+        WHEN 806260 THEN JSON_ARRAY('/static/user-home/shop-detail.jpg')
+        WHEN 806261 THEN JSON_ARRAY('/static/user-home/shop-detail2.jpg')
+        WHEN 806262 THEN JSON_ARRAY('/static/user-home/shop-order.jpg')
+        ELSE proof_file_json
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (806260, 806261, 806262);
+
+UPDATE usr_comment
+SET content = CASE id
+        WHEN 806280 THEN '鲜橙很甜，包装完整，提货顺利。'
+        WHEN 806281 THEN '包装完整，分量足，家里人都喜欢。'
+        WHEN 806282 THEN '本条为隐藏评价，仅用于状态联调。'
+        WHEN 806283 THEN '本条为删除评价，仅用于状态联调。'
+        ELSE content
+    END,
+    image_json = CASE id
+        WHEN 806280 THEN JSON_ARRAY('/static/user-home/shop-home.jpg')
+        WHEN 806281 THEN JSON_ARRAY('/static/user-home/shop-detail.jpg')
+        ELSE image_json
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (806280, 806281, 806282, 806283);
+
+UPDATE msg_record
+SET title = CASE id
+        WHEN 806690 THEN '订单即将关闭'
+        WHEN 806691 THEN '商品已到自提点'
+        WHEN 806692 THEN '订单已完成'
+        WHEN 806693 THEN '消息发送失败提醒'
+        ELSE title
+    END,
+    content = CASE id
+        WHEN 806690 THEN '订单 ORD_PAGE_WAIT_PAY 即将关闭，请尽快完成支付。'
+        WHEN 806691 THEN '订单 ORD_PAGE_WAIT_PICKUP_FIXED 已到自提点，请及时提货。'
+        WHEN 806692 THEN '订单 ORD_PAGE_PICKED_FIXED 已完成，欢迎评价商品。'
+        WHEN 806693 THEN '公众号消息发送失败，请检查用户订阅状态。'
+        ELSE content
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (806690, 806691, 806692, 806693);
+
+UPDATE msg_record
+SET title = CASE id
+        WHEN 819490 THEN '订单待支付'
+        WHEN 819491 THEN '商品已到自提点'
+        WHEN 819492 THEN '售后申请待审核'
+        ELSE title
+    END,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819490, 819491, 819492);
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ---------------------------------------------------------------------
+-- 用户端 H5 去假数据联调测试数据
+-- 日期：2026-07-05
+-- 用途：保证商品、购物车、订单、支付、售后、评价、消息等页面均从后端接口获取真实记录。
+-- ---------------------------------------------------------------------
+SET FOREIGN_KEY_CHECKS = 0;
+
+INSERT IGNORE INTO ord_cart
+(id, user_id, city_id, station_id, period_id, product_id, sku_id, qty, selected_flag, valid_status, create_time, update_time, is_deleted)
+VALUES
+(819400, 740001, 440100, 720001, 819170, 610001, 819160, 2, 1, 1, DATE_SUB(NOW(), INTERVAL 40 MINUTE), NOW(), 0),
+(819401, 740001, 440100, 720001, 819170, 610001, 819161, 1, 0, 1, DATE_SUB(NOW(), INTERVAL 35 MINUTE), NOW(), 0);
+
+UPDATE ord_cart
+SET city_id = 440100,
+    station_id = 720001,
+    period_id = 819170,
+    product_id = 610001,
+    valid_status = 1,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819400, 819401);
+
+UPDATE ord_cart
+SET city_id = 440100,
+    product_id = 610001,
+    qty = 2,
+    selected_flag = 1,
+    valid_status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE user_id = 740001
+  AND station_id = 720001
+  AND period_id = 819170
+  AND sku_id = 819160;
+
+UPDATE ord_cart
+SET city_id = 440100,
+    product_id = 610001,
+    qty = 1,
+    selected_flag = 0,
+    valid_status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE user_id = 740001
+  AND station_id = 720001
+  AND period_id = 819170
+  AND sku_id = 819161;
+
+INSERT IGNORE INTO ord_order
+(id, order_no, user_id, region_id, city_id, station_id, leader_id, pickup_name, pickup_mobile, total_amount, pay_amount, trade_status, pay_status, fulfill_status, expire_time, pay_time, complete_time, cancel_reason, idempotent_key, create_time, update_time, is_deleted)
+VALUES
+(819410, 'ORD_H5_REAL_WAIT_PAY', 740001, 440000, 440100, 720001, 730001, '测试提货人', '13800004101', 29.9000, 29.9000, 10, 10, 10, DATE_ADD(NOW(), INTERVAL 12 MINUTE), NULL, NULL, NULL, 'idem_h5_real_wait_pay', DATE_SUB(NOW(), INTERVAL 10 MINUTE), NOW(), 0),
+(819411, 'ORD_H5_REAL_PAID', 740001, 440000, 440100, 720001, 730001, '测试提货人', '13800004101', 39.9000, 39.9000, 20, 30, 30, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 110 MINUTE), NULL, NULL, 'idem_h5_real_paid', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), 0),
+(819412, 'ORD_H5_REAL_PICKUP', 740001, 440000, 440100, 720001, 730001, '测试提货人', '13800004101', 29.9000, 29.9000, 20, 30, 60, DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 23 HOUR), NULL, NULL, 'idem_h5_real_pickup', DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0),
+(819413, 'ORD_H5_REAL_DONE', 740001, 440000, 440100, 720001, 730001, '测试提货人', '13800004101', 69.8000, 69.8000, 50, 30, 70, DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), NULL, 'idem_h5_real_done', DATE_SUB(NOW(), INTERVAL 5 DAY), NOW(), 0);
+
+UPDATE ord_order
+SET user_id = 740001,
+    city_id = 440100,
+    station_id = 720001,
+    pickup_name = '测试提货人',
+    pickup_mobile = '13800004101',
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819410, 819411, 819412, 819413);
+
+INSERT IGNORE INTO ord_order_item
+(id, order_id, order_no, order_item_no, period_id, product_id, sku_id, supplier_id, warehouse_id, city_id, station_id, product_name, sku_name, sale_price, qty, picked_qty, refunded_qty, item_amount, fulfill_status, after_sale_status, expected_pickup_date, create_time, update_time, is_deleted)
+VALUES
+(819420, 819410, 'ORD_H5_REAL_WAIT_PAY', 'ITEM_H5_REAL_WAIT_PAY_1', 819170, 610001, 819160, 710001, 50001, 440100, 720001, '四川爱媛果冻橙 5斤装', '5斤装', 29.9000, 1, 0, 0, 29.9000, 10, 0, DATE_ADD(CURDATE(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 10 MINUTE), NOW(), 0),
+(819421, 819411, 'ORD_H5_REAL_PAID', 'ITEM_H5_REAL_PAID_1', 819170, 610001, 819161, 710001, 50001, 440100, 720001, '四川爱媛果冻橙 5斤装', '5斤装 加量装', 39.9000, 1, 0, 0, 39.9000, 30, 0, DATE_ADD(CURDATE(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), 0),
+(819422, 819412, 'ORD_H5_REAL_PICKUP', 'ITEM_H5_REAL_PICKUP_1', 819170, 610001, 819160, 710001, 50001, 440100, 720001, '四川爱媛果冻橙 5斤装', '5斤装', 29.9000, 1, 0, 0, 29.9000, 60, 0, CURDATE(), DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0),
+(819423, 819413, 'ORD_H5_REAL_DONE', 'ITEM_H5_REAL_DONE_1', 819170, 610001, 819160, 710001, 50001, 440100, 720001, '四川爱媛果冻橙 5斤装', '5斤装', 29.9000, 1, 1, 0, 29.9000, 70, 0, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), NOW(), 0),
+(819424, 819413, 'ORD_H5_REAL_DONE', 'ITEM_H5_REAL_DONE_2', 819170, 610001, 819161, 710001, 50001, 440100, 720001, '四川爱媛果冻橙 5斤装', '5斤装 加量装', 39.9000, 1, 1, 1, 39.9000, 70, 10, DATE_SUB(CURDATE(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), NOW(), 0);
+
+UPDATE ord_order_item
+SET product_id = 610001,
+    city_id = 440100,
+    station_id = 720001,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819420, 819421, 819422, 819423, 819424);
+
+INSERT IGNORE INTO ord_fulfillment_track
+(id, track_no, order_id, order_item_id, node_type, node_name, biz_no, status, remark, city_id, station_id, warehouse_id, create_time, update_time, is_deleted)
+VALUES
+(819430, 'TRACK_H5_REAL_WAIT_PAY', 819410, 819420, 1, '已提交订单', 'ORD_H5_REAL_WAIT_PAY', 10, '等待用户支付', 440100, 720001, NULL, DATE_SUB(NOW(), INTERVAL 10 MINUTE), NOW(), 0),
+(819431, 'TRACK_H5_REAL_PAID', 819411, 819421, 2, '支付成功', 'ORD_H5_REAL_PAID', 30, '订单已支付，等待备货', 440100, 720001, NULL, DATE_SUB(NOW(), INTERVAL 110 MINUTE), NOW(), 0),
+(819432, 'TRACK_H5_REAL_PICKUP', 819412, 819422, 6, '商品到店', 'ORD_H5_REAL_PICKUP', 60, '商品已到自提点，等待提货', 440100, 720001, 50001, DATE_SUB(NOW(), INTERVAL 6 HOUR), NOW(), 0),
+(819433, 'TRACK_H5_REAL_DONE', 819413, 819423, 7, '订单完成', 'ORD_H5_REAL_DONE', 70, '用户已完成提货', 440100, 720001, 50001, DATE_SUB(NOW(), INTERVAL 4 DAY), NOW(), 0);
+
+INSERT IGNORE INTO pay_trade
+(id, pay_no, order_id, order_no, channel_type, pay_amount, trade_status, channel_trade_no, pay_time, idempotent_key, create_time, update_time, is_deleted)
+VALUES
+(819440, 'PAY_H5_REAL_WAIT', 819410, 'ORD_H5_REAL_WAIT_PAY', 1, 29.9000, 10, NULL, NULL, 'idem_pay_h5_real_wait', DATE_SUB(NOW(), INTERVAL 10 MINUTE), NOW(), 0),
+(819441, 'PAY_H5_REAL_PAID', 819411, 'ORD_H5_REAL_PAID', 1, 39.9000, 30, 'WX_H5_REAL_PAID', DATE_SUB(NOW(), INTERVAL 110 MINUTE), 'idem_pay_h5_real_paid', DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), 0),
+(819442, 'PAY_H5_REAL_DONE', 819413, 'ORD_H5_REAL_DONE', 1, 69.8000, 30, 'WX_H5_REAL_DONE', DATE_SUB(NOW(), INTERVAL 5 DAY), 'idem_pay_h5_real_done', DATE_SUB(NOW(), INTERVAL 5 DAY), NOW(), 0);
+
+INSERT IGNORE INTO afs_after_sale
+(id, after_sale_no, order_id, order_no, user_id, city_id, station_id, after_sale_type, status, apply_reason, refund_amount, responsibility_type, create_time, update_time, is_deleted)
+VALUES
+(819450, 'AFS_H5_REAL_WAIT', 819413, 'ORD_H5_REAL_DONE', 740001, 440100, 720001, 1, 10, '包装破损，申请退款', 39.9000, 2, DATE_SUB(NOW(), INTERVAL 2 DAY), NOW(), 0),
+(819451, 'AFS_H5_REAL_RETURN', 819413, 'ORD_H5_REAL_DONE', 740001, 440100, 720001, 2, 20, '商品变质，等待退货', 29.9000, 2, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);
+
+UPDATE afs_after_sale
+SET user_id = 740001,
+    city_id = 440100,
+    station_id = 720001,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819450, 819451);
+
+INSERT IGNORE INTO afs_after_sale_item
+(id, after_sale_id, order_item_id, sku_id, supplier_id, apply_qty, approved_qty, refund_amount, create_time, update_time, is_deleted)
+VALUES
+(819460, 819450, 819424, 819161, 710001, 1, 0, 39.9000, DATE_SUB(NOW(), INTERVAL 2 DAY), NOW(), 0),
+(819461, 819451, 819423, 819160, 710001, 1, 1, 29.9000, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);
+
+INSERT IGNORE INTO afs_return_record
+(id, return_no, after_sale_id, order_item_id, sku_id, station_id, warehouse_id, return_qty, return_status, proof_file_json, create_time, update_time, is_deleted)
+VALUES
+(819470, 'RET_H5_REAL_WAIT', 819451, 819423, 819160, 720001, 50001, 1, 10, JSON_ARRAY('/static/user-home/shop-detail.jpg'), DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);
+
+INSERT IGNORE INTO usr_comment
+(id, comment_no, user_id, order_id, order_item_id, product_id, sku_id, station_id, score, content, image_json, responsibility_type, status, city_id, create_time, update_time, is_deleted)
+VALUES
+(819480, 'CMT_H5_REAL_GOOD_610001', 740001, 819413, 819423, 610001, 819160, 720001, 5, '新鲜色泽好，果冻橙水分足，提货方便。', JSON_ARRAY('/static/user-home/shop-detail.jpg'), 1, 1, 440100, DATE_SUB(NOW(), INTERVAL 3 DAY), NOW(), 0),
+(819481, 'CMT_H5_REAL_PACKAGE_610001', 740001, 819413, 819424, 610001, 819161, 720001, 4, '包装完整，分量足，家庭装比较划算。', NULL, 1, 1, 440100, DATE_SUB(NOW(), INTERVAL 2 DAY), NOW(), 0),
+(819482, 'CMT_H5_REAL_OTHER_USER_610001', 740002, 819413, 819423, 610001, 819160, 720001, 5, '提货方便，橙子很新鲜。', JSON_ARRAY('/static/user-home/shop-detail2.jpg'), 1, 1, 440100, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);
+
+UPDATE usr_comment
+SET product_id = 610001,
+    city_id = 440100,
+    station_id = 720001,
+    status = 1,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819480, 819481, 819482);
+
+INSERT IGNORE INTO msg_record
+(id, msg_no, template_code, receiver_type, receiver_id, channel_type, title, content, biz_type, biz_no, read_status, send_status, fail_reason, create_time, update_time, is_deleted)
+VALUES
+(819490, 'MSG_H5_REAL_WAIT_PAY', 'TPL_ORDER_PAY_REMIND', 1, 740001, 2, '订单待支付', 'ORD_H5_REAL_WAIT_PAY 即将关闭，请尽快完成支付。', 'ORDER', '819410', 0, 20, NULL, DATE_SUB(NOW(), INTERVAL 8 MINUTE), NOW(), 0),
+(819491, 'MSG_H5_REAL_PICKUP', 'TPL_ORDER_PICKUP', 1, 740001, 2, '商品已到自提点', 'ORD_H5_REAL_PICKUP 已到海珠测试自提点。', 'ORDER', '819412', 0, 20, NULL, DATE_SUB(NOW(), INTERVAL 6 HOUR), NOW(), 0),
+(819492, 'MSG_H5_REAL_AFTER_SALE', 'TPL_AFTERSALE_PROGRESS', 1, 740001, 2, '售后申请待审核', 'AFS_H5_REAL_WAIT 已提交，等待运营审核。', 'AFTER_SALE', '819450', 1, 20, NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0);
+
+UPDATE msg_record
+SET receiver_type = 1,
+    receiver_id = 740001,
+    send_status = 20,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id IN (819490, 819491, 819492);
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- 用户端 H5 截图对齐：服务页接口补齐
+-- 日期：2026-07-04
+-- 说明：补齐商品到货提醒、团长申请表，并提供收藏/浏览/通知/申请页面真实接口演示数据。
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE TABLE IF NOT EXISTS usr_product_arrival_notice (
+  id BIGINT NOT NULL COMMENT '主键',
+  user_id BIGINT NOT NULL COMMENT '用户ID',
+  city_id BIGINT DEFAULT NULL COMMENT '城市ID',
+  station_id BIGINT DEFAULT NULL COMMENT '自提点ID',
+  product_id BIGINT NOT NULL COMMENT '商品ID',
+  sku_id BIGINT DEFAULT NULL COMMENT 'SKU ID',
+  status BIGINT NOT NULL DEFAULT 1 COMMENT '状态 1订阅 2取消 3已通知',
+  notify_time DATETIME DEFAULT NULL COMMENT '通知时间',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usr_arrival_notice_user_product (user_id, station_id, product_id, sku_id),
+  KEY idx_usr_arrival_notice_user (user_id, status, create_time),
+  KEY idx_usr_arrival_notice_product (product_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户商品到货提醒表';
+
+CREATE TABLE IF NOT EXISTS usr_station_apply (
+  id BIGINT NOT NULL COMMENT '主键',
+  apply_no VARCHAR(64) NOT NULL COMMENT '申请单号',
+  user_id BIGINT NOT NULL COMMENT '用户ID',
+  city_id BIGINT NOT NULL COMMENT '城市ID',
+  station_id BIGINT DEFAULT NULL COMMENT '自提点ID',
+  apply_type BIGINT NOT NULL COMMENT '申请类型 1团长身份 2自提点服务',
+  contact_name VARCHAR(64) NOT NULL COMMENT '联系人',
+  contact_mobile VARCHAR(32) NOT NULL COMMENT '联系人手机号',
+  store_name VARCHAR(128) NOT NULL COMMENT '门店名称',
+  store_address VARCHAR(255) NOT NULL COMMENT '门店地址',
+  apply_reason VARCHAR(500) DEFAULT NULL COMMENT '申请原因',
+  status BIGINT NOT NULL DEFAULT 10 COMMENT '状态 10待审核 20通过 30驳回 40取消',
+  reject_reason VARCHAR(500) DEFAULT NULL COMMENT '驳回原因',
+  audit_time DATETIME DEFAULT NULL COMMENT '审核时间',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usr_station_apply_no (apply_no),
+  KEY idx_usr_station_apply_user (user_id, status, create_time),
+  KEY idx_usr_station_apply_city (city_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户团长/自提点申请表';
+
+INSERT IGNORE INTO usr_product_arrival_notice
+(id, user_id, city_id, station_id, product_id, sku_id, status, notify_time, create_time, update_time, is_deleted)
+VALUES
+(819300, 740001, 440100, 720001, 610001, 819160, 1, NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0),
+(819301, 740001, 440100, 720001, 806020, 806030, 1, NULL, DATE_SUB(NOW(), INTERVAL 2 DAY), NOW(), 0);
+
+UPDATE usr_product_arrival_notice
+SET city_id = 440100,
+    station_id = 720001,
+    status = 1,
+    notify_time = NULL,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id IN (819300, 819301);
+
+INSERT IGNORE INTO usr_station_apply
+(id, apply_no, user_id, city_id, station_id, apply_type, contact_name, contact_mobile, store_name, store_address, apply_reason, status, reject_reason, audit_time, create_time, update_time, is_deleted)
+VALUES
+(819320, 'AP_H5_WAIT_001', 740001, 440100, 720001, 1, '测试用户正常', '13800004001', '海珠社区便民服务点', '广州市海珠区测试路1号', '有固定营业时间，可承担社区团购自提服务。', 10, NULL, NULL, DATE_SUB(NOW(), INTERVAL 1 DAY), NOW(), 0),
+(819321, 'AP_H5_PASS_001', 740001, 440100, 720001, 2, '测试用户正常', '13800004001', '海珠测试自提点', '广州市海珠区测试路1号', '历史通过记录。', 20, NULL, DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), NOW(), 0),
+(819322, 'AP_H5_REJECT_001', 740001, 440100, NULL, 2, '测试用户正常', '13800004001', '资料不完整门店', '广州市海珠区测试路', '驳回样例。', 30, '门店地址不够完整，请补充门牌号。', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), NOW(), 0);
+
+UPDATE usr_station_apply
+SET user_id = 740001,
+    city_id = 440100,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id IN (819320, 819321, 819322);
+
+INSERT IGNORE INTO usr_user_favorite
+(id, user_id, product_id, sku_id, station_id, status, create_time, update_time, is_deleted)
+VALUES
+(819340, 740001, 610001, 819160, 720001, 1, DATE_SUB(NOW(), INTERVAL 3 HOUR), NOW(), 0),
+(819341, 740001, 806020, 806030, 720001, 1, DATE_SUB(NOW(), INTERVAL 5 HOUR), NOW(), 0);
+
+UPDATE usr_user_favorite
+SET user_id = 740001,
+    station_id = 720001,
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id IN (819340, 819341);
+
+UPDATE usr_user_favorite
+SET station_id = 720001,
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE user_id = 740001
+  AND product_id = 610001
+  AND sku_id = 819160;
+
+UPDATE usr_user_favorite
+SET station_id = 720001,
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE user_id = 740001
+  AND product_id = 806020
+  AND sku_id = 806030;
+
+INSERT IGNORE INTO usr_browse_history
+(id, user_id, product_id, sku_id, station_id, browse_time, create_time, update_time, is_deleted)
+VALUES
+(819350, 740001, 610001, 819160, 720001, DATE_SUB(NOW(), INTERVAL 20 MINUTE), NOW(), NOW(), 0),
+(819351, 740001, 806020, 806030, 720001, DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW(), 0);
+
+UPDATE usr_browse_history
+SET user_id = 740001,
+    station_id = 720001,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id IN (819350, 819351);
+
+SET FOREIGN_KEY_CHECKS = 1;
 
 -- 用户端 H5 兼容旧商品详情 ID 610001 增量脚本
 -- 日期：2026-07-01

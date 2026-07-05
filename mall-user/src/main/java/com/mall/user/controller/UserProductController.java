@@ -6,6 +6,8 @@ import com.mall.api.user.dto.UserProductCardDTO;
 import com.mall.api.user.dto.UserProductDetailDTO;
 import com.mall.api.user.dto.UserProductPurchaseRecordDTO;
 import com.mall.api.user.dto.UserProductReviewStatsDTO;
+import com.mall.api.user.vo.UserArrivalNoticeVO;
+import com.mall.api.user.vo.UserCommentSubmitVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
@@ -14,6 +16,8 @@ import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -62,5 +66,17 @@ public class UserProductController {
     @GetMapping("/comments")
     public Result<PageResult<UserCommentDTO>> pageComments(@Valid final UserProductQueryVO query) {
         return Result.success(userProductService.pageComments(query));
+    }
+
+    @PostMapping("/comments")
+    public Result<UserCommentDTO> submitComment(@Valid @RequestBody final UserCommentSubmitVO request) {
+        return Result.success(userProductService.submitComment(request));
+    }
+
+    @PostMapping("/{id}/arrival-notices")
+    public Result<Boolean> subscribeArrivalNotice(
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserArrivalNoticeVO request) {
+        return Result.success(userProductService.subscribeArrivalNotice(id, request));
     }
 }

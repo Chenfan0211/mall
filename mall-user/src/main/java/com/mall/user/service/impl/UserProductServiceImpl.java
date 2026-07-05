@@ -9,11 +9,16 @@ import com.mall.api.user.dto.UserProductDetailDTO;
 import com.mall.api.user.dto.UserProductPurchaseRecordDTO;
 import com.mall.api.user.dto.UserProductReviewStatsDTO;
 import com.mall.api.user.dto.UserProductSkuDTO;
+import com.mall.api.user.vo.UserArrivalNoticeVO;
+import com.mall.api.user.vo.UserCommentSubmitVO;
+import com.mall.api.user.vo.UserFavoriteVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.CommonErrorCode;
 import com.mall.user.convert.UserConvert;
+import com.mall.user.entity.OrdOrder;
+import com.mall.user.entity.OrdOrderItem;
 import com.mall.user.entity.PrdCategory;
 import com.mall.user.entity.PrdProduct;
 import com.mall.user.entity.PrdSku;
@@ -22,8 +27,10 @@ import com.mall.user.entity.SalePublishSku;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.entity.UsrBrowseHistory;
 import com.mall.user.entity.UsrComment;
+import com.mall.user.entity.UsrProductArrivalNotice;
 import com.mall.user.entity.UsrUserFavorite;
 import com.mall.user.mapper.OrdOrderItemMapper;
+import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
@@ -32,11 +39,13 @@ import com.mall.user.mapper.SalePublishSkuMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
 import com.mall.user.mapper.UsrBrowseHistoryMapper;
 import com.mall.user.mapper.UsrCommentMapper;
+import com.mall.user.mapper.UsrProductArrivalNoticeMapper;
 import com.mall.user.mapper.UsrUserFavoriteMapper;
 import com.mall.user.service.UserProductService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Collections;
@@ -61,6 +70,9 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     private static final Long PRODUCT_AUDIT_PASS = 20L;
     private static final Long PERIOD_ONLINE = 20L;
     private static final Long FAVORITE_ACTIVE = 1L;
+    private static final Long FAVORITE_CANCEL = 2L;
+    private static final Long NOTICE_ACTIVE = 1L;
+    private static final Long NOTICE_CANCEL = 2L;
     private static final Long COMMENT_SHOW = 1L;
     private static final String BIZ_CATEGORY_ICON = "USER_CATEGORY_ICON";
     private static final Set<String> ACTIVITY_CODES = Set.of(
@@ -77,8 +89,10 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     private final SalePublishSkuMapper publishSkuMapper;
     private final UsrUserFavoriteMapper favoriteMapper;
     private final UsrBrowseHistoryMapper browseHistoryMapper;
+    private final UsrProductArrivalNoticeMapper arrivalNoticeMapper;
     private final UsrCommentMapper commentMapper;
     private final OrdOrderItemMapper orderItemMapper;
+    private final OrdOrderMapper orderMapper;
     private final UserConvert userConvert;
 
     public UserProductServiceImpl(
@@ -90,8 +104,10 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             final SalePublishSkuMapper publishSkuMapper,
             final UsrUserFavoriteMapper favoriteMapper,
             final UsrBrowseHistoryMapper browseHistoryMapper,
+            final UsrProductArrivalNoticeMapper arrivalNoticeMapper,
             final UsrCommentMapper commentMapper,
             final OrdOrderItemMapper orderItemMapper,
+            final OrdOrderMapper orderMapper,
             final UserConvert userConvert) {
         this.categoryMapper = categoryMapper;
         this.fileAssetMapper = fileAssetMapper;
@@ -101,8 +117,10 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         this.publishSkuMapper = publishSkuMapper;
         this.favoriteMapper = favoriteMapper;
         this.browseHistoryMapper = browseHistoryMapper;
+        this.arrivalNoticeMapper = arrivalNoticeMapper;
         this.commentMapper = commentMapper;
         this.orderItemMapper = orderItemMapper;
+        this.orderMapper = orderMapper;
         this.userConvert = userConvert;
     }
 
@@ -263,6 +281,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         detail.setProduct(userConvert.toProductDTO(product));
         detail.setSkus(listProductSkus(safeQuery));
         detail.setFavoriteFlag(countFavorite(id, safeQuery.getUserId()) > 0L ? 1L : 0L);
+        detail.setArrivalNoticeFlag(countArrivalNotice(id, safeQuery) > 0L ? 1L : 0L);
         detail.setCommentCount(commentMapper.selectCount(new LambdaQueryWrapper<UsrComment>()
                 .eq(UsrComment::getProductId, id)
                 .eq(UsrComment::getStatus, COMMENT_SHOW)));
@@ -314,6 +333,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     public PageResult<UserCommentDTO> pageComments(final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
         final LambdaQueryWrapper<UsrComment> wrapper = new LambdaQueryWrapper<UsrComment>()
+                .eq(safeQuery.getUserId() != null, UsrComment::getUserId, safeQuery.getUserId())
                 .eq(safeQuery.getProductId() != null, UsrComment::getProductId, safeQuery.getProductId())
                 .eq(safeQuery.getStationId() != null, UsrComment::getStationId, safeQuery.getStationId())
                 .eq(safeQuery.getCityId() != null, UsrComment::getCityId, safeQuery.getCityId())
@@ -326,6 +346,52 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         }
         wrapper.orderByDesc(UsrComment::getId);
         return toPage(safeQuery, commentMapper, wrapper, userConvert::toCommentDTO);
+    }
+
+    @Override
+    @Transactional
+    public UserCommentDTO submitComment(final UserCommentSubmitVO request) {
+        if (request == null || request.getUserId() == null || request.getOrderItemId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和订单商品ID不能为空");
+        }
+        final OrdOrderItem orderItem = orderItemMapper.selectById(request.getOrderItemId());
+        if (orderItem == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "订单商品不存在");
+        }
+        final OrdOrder order = orderMapper.selectById(orderItem.getOrderId());
+        if (order == null || !request.getUserId().equals(order.getUserId())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能评价其他用户的订单商品");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final UsrComment existing = commentMapper.selectOne(new LambdaQueryWrapper<UsrComment>()
+                .eq(UsrComment::getUserId, request.getUserId())
+                .eq(UsrComment::getOrderItemId, request.getOrderItemId())
+                .eq(UsrComment::getStatus, COMMENT_SHOW));
+        final UsrComment comment = existing == null ? new UsrComment() : existing;
+        if (existing == null) {
+            prepareCreate(comment, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
+            comment.setCommentNo(buildCommentNo(now));
+            comment.setUserId(request.getUserId());
+            comment.setOrderId(order.getId());
+            comment.setOrderItemId(orderItem.getId());
+            comment.setProductId(orderItem.getProductId());
+            comment.setSkuId(orderItem.getSkuId());
+            comment.setStationId(orderItem.getStationId());
+            comment.setCityId(orderItem.getCityId());
+            comment.setResponsibilityType(1L);
+            comment.setStatus(COMMENT_SHOW);
+        } else {
+            prepareUpdate(comment, now);
+        }
+        comment.setScore(request.getScore());
+        comment.setContent(request.getContent().trim());
+        comment.setImageJson(StringUtils.hasText(request.getImageJson()) ? request.getImageJson() : null);
+        if (existing == null) {
+            commentMapper.insert(comment);
+        } else {
+            commentMapper.updateById(comment);
+        }
+        return userConvert.toCommentDTO(comment);
     }
 
     @Override
@@ -347,6 +413,207 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .peek(item -> item.setUserName(maskUserName(item.getUserName())))
                 .toList();
         return PageResult.of(total, list);
+    }
+
+    @Override
+    public PageResult<UserProductCardDTO> pageFavorites(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        final Page<UsrUserFavorite> page = favoriteMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
+                new LambdaQueryWrapper<UsrUserFavorite>()
+                        .eq(UsrUserFavorite::getUserId, safeQuery.getUserId())
+                        .eq(safeQuery.getStationId() != null, UsrUserFavorite::getStationId, safeQuery.getStationId())
+                        .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE)
+                        .orderByDesc(UsrUserFavorite::getId));
+        final List<UserProductCardDTO> list = pageProductCardsByProductIds(
+                safeQuery,
+                page.getRecords().stream().map(UsrUserFavorite::getProductId).toList());
+        final Map<Long, UsrUserFavorite> favoriteMap = page.getRecords().stream()
+                .collect(Collectors.toMap(UsrUserFavorite::getProductId, Function.identity(), (left, right) -> left));
+        list.forEach(item -> {
+            final UsrUserFavorite favorite = favoriteMap.get(item.getProductId());
+            if (favorite != null) {
+                item.setFavoriteTime(favorite.getCreateTime());
+            }
+        });
+        return PageResult.of(page.getTotal(), list);
+    }
+
+    @Override
+    @Transactional
+    public Boolean favoriteProduct(final UserFavoriteVO request) {
+        if (request == null || request.getUserId() == null || request.getProductId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和商品ID不能为空");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final UsrUserFavorite existing = favoriteMapper.selectOne(new LambdaQueryWrapper<UsrUserFavorite>()
+                .eq(UsrUserFavorite::getUserId, request.getUserId())
+                .eq(UsrUserFavorite::getProductId, request.getProductId())
+                .eq(request.getSkuId() != null, UsrUserFavorite::getSkuId, request.getSkuId())
+                .isNull(request.getSkuId() == null, UsrUserFavorite::getSkuId));
+        if (existing != null) {
+            existing.setStationId(request.getStationId());
+            existing.setStatus(FAVORITE_ACTIVE);
+            prepareUpdate(existing, now);
+            favoriteMapper.updateById(existing);
+            return true;
+        }
+        final UsrUserFavorite favorite = new UsrUserFavorite();
+        prepareCreate(favorite, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
+        favorite.setUserId(request.getUserId());
+        favorite.setProductId(request.getProductId());
+        favorite.setSkuId(request.getSkuId());
+        favorite.setStationId(request.getStationId());
+        favorite.setStatus(FAVORITE_ACTIVE);
+        favoriteMapper.insert(favorite);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public Boolean deleteFavorite(final Long productId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        if (productId == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        favoriteMapper.selectList(new LambdaQueryWrapper<UsrUserFavorite>()
+                        .eq(UsrUserFavorite::getUserId, safeQuery.getUserId())
+                        .eq(UsrUserFavorite::getProductId, productId)
+                        .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE))
+                .forEach(item -> {
+                    item.setStatus(FAVORITE_CANCEL);
+                    prepareUpdate(item, now);
+                    favoriteMapper.updateById(item);
+                });
+        return true;
+    }
+
+    @Override
+    public PageResult<UserProductCardDTO> pageBrowseHistory(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        final Page<UsrBrowseHistory> page = browseHistoryMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
+                new LambdaQueryWrapper<UsrBrowseHistory>()
+                        .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                        .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId())
+                        .orderByDesc(UsrBrowseHistory::getBrowseTime)
+                        .orderByDesc(UsrBrowseHistory::getId));
+        final List<UserProductCardDTO> list = pageProductCardsByProductIds(
+                safeQuery,
+                page.getRecords().stream().map(UsrBrowseHistory::getProductId).toList());
+        final Map<Long, UsrBrowseHistory> historyMap = page.getRecords().stream()
+                .collect(Collectors.toMap(UsrBrowseHistory::getProductId, Function.identity(), (left, right) -> left));
+        list.forEach(item -> {
+            final UsrBrowseHistory history = historyMap.get(item.getProductId());
+            if (history != null) {
+                item.setBrowseTime(history.getBrowseTime());
+            }
+        });
+        return PageResult.of(page.getTotal(), list);
+    }
+
+    @Override
+    @Transactional
+    public Boolean clearBrowseHistory(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        browseHistoryMapper.delete(new LambdaQueryWrapper<UsrBrowseHistory>()
+                .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId()));
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public Boolean deleteBrowseHistory(final Long productId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        if (productId == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
+        }
+        browseHistoryMapper.delete(new LambdaQueryWrapper<UsrBrowseHistory>()
+                .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                .eq(UsrBrowseHistory::getProductId, productId)
+                .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId()));
+        return true;
+    }
+
+    @Override
+    public PageResult<UserProductCardDTO> pageArrivalNotices(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        final Page<UsrProductArrivalNotice> page = arrivalNoticeMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
+                new LambdaQueryWrapper<UsrProductArrivalNotice>()
+                        .eq(UsrProductArrivalNotice::getUserId, safeQuery.getUserId())
+                        .eq(safeQuery.getCityId() != null, UsrProductArrivalNotice::getCityId, safeQuery.getCityId())
+                        .eq(safeQuery.getStationId() != null, UsrProductArrivalNotice::getStationId, safeQuery.getStationId())
+                        .eq(UsrProductArrivalNotice::getStatus, NOTICE_ACTIVE)
+                        .orderByDesc(UsrProductArrivalNotice::getId));
+        final List<UserProductCardDTO> list = pageProductCardsByProductIds(
+                safeQuery,
+                page.getRecords().stream().map(UsrProductArrivalNotice::getProductId).toList());
+        final Map<Long, UsrProductArrivalNotice> noticeMap = page.getRecords().stream()
+                .collect(Collectors.toMap(UsrProductArrivalNotice::getProductId, Function.identity(), (left, right) -> left));
+        list.forEach(item -> {
+            final UsrProductArrivalNotice notice = noticeMap.get(item.getProductId());
+            if (notice != null) {
+                item.setNoticeId(notice.getId());
+                item.setNoticeTime(notice.getCreateTime());
+            }
+        });
+        return PageResult.of(page.getTotal(), list);
+    }
+
+    @Override
+    @Transactional
+    public Boolean subscribeArrivalNotice(final Long productId, final UserArrivalNoticeVO request) {
+        if (productId == null || request == null || request.getUserId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和商品ID不能为空");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final UsrProductArrivalNotice existing = arrivalNoticeMapper.selectOne(new LambdaQueryWrapper<UsrProductArrivalNotice>()
+                .eq(UsrProductArrivalNotice::getUserId, request.getUserId())
+                .eq(UsrProductArrivalNotice::getProductId, productId)
+                .eq(request.getStationId() != null, UsrProductArrivalNotice::getStationId, request.getStationId())
+                .isNull(request.getStationId() == null, UsrProductArrivalNotice::getStationId)
+                .eq(request.getSkuId() != null, UsrProductArrivalNotice::getSkuId, request.getSkuId())
+                .isNull(request.getSkuId() == null, UsrProductArrivalNotice::getSkuId));
+        if (existing != null) {
+            existing.setCityId(request.getCityId());
+            existing.setStationId(request.getStationId());
+            existing.setSkuId(request.getSkuId());
+            existing.setStatus(NOTICE_ACTIVE);
+            existing.setNotifyTime(null);
+            prepareUpdate(existing, now);
+            arrivalNoticeMapper.updateById(existing);
+            return true;
+        }
+        final UsrProductArrivalNotice notice = new UsrProductArrivalNotice();
+        prepareCreate(notice, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
+        notice.setUserId(request.getUserId());
+        notice.setCityId(request.getCityId());
+        notice.setStationId(request.getStationId());
+        notice.setProductId(productId);
+        notice.setSkuId(request.getSkuId());
+        notice.setStatus(NOTICE_ACTIVE);
+        arrivalNoticeMapper.insert(notice);
+        return true;
+    }
+
+    @Override
+    @Transactional
+    public Boolean deleteArrivalNotice(final Long noticeId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(query);
+        if (noticeId == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "通知ID不能为空");
+        }
+        final UsrProductArrivalNotice notice = arrivalNoticeMapper.selectById(noticeId);
+        if (notice == null) {
+            return true;
+        }
+        if (!safeQuery.getUserId().equals(notice.getUserId())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能操作其他用户的商品通知");
+        }
+        notice.setStatus(NOTICE_CANCEL);
+        prepareUpdate(notice, LocalDateTime.now());
+        arrivalNoticeMapper.updateById(notice);
+        return true;
     }
 
     private List<SalePublishPeriod> listOnlinePeriods(final UserProductQueryVO query) {
@@ -378,6 +645,14 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return query == null ? new UserProductQueryVO() : query;
     }
 
+    private UserProductQueryVO requireUserQuery(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = safeQuery(query);
+        if (safeQuery.getUserId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
+        }
+        return safeQuery;
+    }
+
     private UserProductQueryVO copyQuery(final UserProductQueryVO query) {
         final UserProductQueryVO source = safeQuery(query);
         final UserProductQueryVO target = new UserProductQueryVO();
@@ -393,6 +668,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         target.setDeliveryDate(source.getDeliveryDate());
         target.setSortField(source.getSortField());
         target.setSortOrder(source.getSortOrder());
+        target.setHasImage(source.getHasImage());
+        target.setMergeSku(source.getMergeSku());
         return target;
     }
 
@@ -688,6 +965,72 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE));
     }
 
+    private Long countArrivalNotice(final Long productId, final UserProductQueryVO query) {
+        if (query.getUserId() == null) {
+            return 0L;
+        }
+        return arrivalNoticeMapper.selectCount(new LambdaQueryWrapper<UsrProductArrivalNotice>()
+                .eq(UsrProductArrivalNotice::getUserId, query.getUserId())
+                .eq(UsrProductArrivalNotice::getProductId, productId)
+                .eq(query.getCityId() != null, UsrProductArrivalNotice::getCityId, query.getCityId())
+                .eq(query.getStationId() != null, UsrProductArrivalNotice::getStationId, query.getStationId())
+                .eq(UsrProductArrivalNotice::getStatus, NOTICE_ACTIVE));
+    }
+
+    private List<UserProductCardDTO> pageProductCardsByProductIds(
+            final UserProductQueryVO sourceQuery,
+            final List<Long> orderedProductIds) {
+        final List<Long> productIds = orderedProductIds.stream()
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        if (productIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        final UserProductQueryVO query = copyQuery(sourceQuery);
+        query.setPageNum(1L);
+        query.setPageSize(Math.max(1L, (long) productIds.size()));
+        query.setProductId(null);
+        query.setMergeSku(true);
+        final List<SalePublishPeriod> periods = listOnlinePeriods(query);
+        if (periods.isEmpty()) {
+            return Collections.emptyList();
+        }
+        final Map<Long, SalePublishPeriod> periodMap = periods.stream()
+                .collect(Collectors.toMap(SalePublishPeriod::getId, Function.identity(), (left, right) -> left));
+        final List<SalePublishSku> publishSkus = publishSkuMapper.selectList(new LambdaQueryWrapper<SalePublishSku>()
+                .in(SalePublishSku::getPeriodId, periodMap.keySet().stream().toList())
+                .in(SalePublishSku::getProductId, productIds)
+                .eq(SalePublishSku::getStatus, ENABLED));
+        if (publishSkus.isEmpty()) {
+            return Collections.emptyList();
+        }
+        final Map<Long, PrdProduct> productMap = productMapper.selectBatchIds(productIds).stream()
+                .filter(product -> PRODUCT_AUDIT_PASS.equals(product.getAuditStatus()))
+                .filter(product -> ENABLED.equals(product.getSaleStatus()))
+                .collect(Collectors.toMap(PrdProduct::getId, Function.identity()));
+        final Map<Long, PrdSku> skuMap = skuMapper.selectBatchIds(publishSkus.stream()
+                        .map(SalePublishSku::getSkuId)
+                        .distinct()
+                        .toList())
+                .stream()
+                .collect(Collectors.toMap(PrdSku::getId, Function.identity()));
+        final Map<Long, UserProductCardDTO> cardMap = publishSkus.stream()
+                .filter(item -> productMap.containsKey(item.getProductId()) && skuMap.containsKey(item.getSkuId()))
+                .collect(Collectors.groupingBy(SalePublishSku::getProductId, LinkedHashMap::new, Collectors.toList()))
+                .entrySet()
+                .stream()
+                .map(entry -> Map.entry(
+                        entry.getKey(),
+                        toMergedProductCard(entry.getValue(), productMap, skuMap, periodMap)))
+                .filter(entry -> entry.getValue() != null)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        return productIds.stream()
+                .map(cardMap::get)
+                .filter(item -> item != null)
+                .toList();
+    }
+
     private void appendBrowseHistory(final Long productId, final UserProductQueryVO query) {
         if (query.getUserId() == null) {
             return;
@@ -721,6 +1064,11 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     private boolean hasReviewImage(final String imageJson) {
         return StringUtils.hasText(imageJson) && !"[]".equals(imageJson.trim());
+    }
+
+    private String buildCommentNo(final LocalDateTime now) {
+        return "CMT" + now.format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
+                + com.baomidou.mybatisplus.core.toolkit.IdWorker.getIdStr();
     }
 
     private String maskUserName(final String source) {

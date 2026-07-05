@@ -1,15 +1,12 @@
 import {
-    addReceiver,
     cartTotal,
     createDefaultUserState,
     applyLocatedCity,
     buildCitiesFromStations,
     removeCartItemOrAsk,
-    removeReceiver,
     resolveNearestOpenCity,
     resetStationsToFallback,
     selectedCartItems,
-    setDefaultReceiver,
     switchCity,
     switchStation,
     syncStationsFromApi,
@@ -89,7 +86,7 @@ export function runUserStateTests() {
 
     const stationState = createDefaultUserState();
     stationState.cartItems = [
-        { id: 1, title: '页面覆盖赣南鲜橙', price: '29.90', qty: 2, selected: true, valid: true },
+        { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 2, selected: true, valid: true },
         { id: 2, title: '失效商品', price: '9.90', qty: 1, selected: false, valid: false }
     ];
     const switchResult = switchStation(stationState, {
@@ -120,7 +117,7 @@ export function runUserStateTests() {
 
     const cityState = createDefaultUserState();
     cityState.cartItems = [
-        { id: 1, title: '页面覆盖赣南鲜橙', price: '29.90', qty: 1, selected: true, valid: true }
+        { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 1, selected: true, valid: true }
     ];
     const cityResult = switchCity(cityState, { id: 440300, name: '深圳' });
     assertEqual(cityResult.switched, true, 'city switched');
@@ -173,7 +170,7 @@ export function runUserStateTests() {
 
     const locatedState = createDefaultUserState();
     locatedState.cartItems = [
-        { id: 1, title: '页面覆盖赣南鲜橙', price: '29.90', qty: 1, selected: true, valid: true }
+        { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 1, selected: true, valid: true }
     ];
     const locatedResult = applyLocatedCity(locatedState, { latitude: 31.2304, longitude: 121.4737 });
     assertEqual(locatedResult.switched, true, 'located city switches state');
@@ -184,8 +181,8 @@ export function runUserStateTests() {
 
     const cartState = createDefaultUserState();
     cartState.cartItems = [
-        { id: 1, title: '页面覆盖赣南鲜橙', price: '29.90', qty: 2, selected: true, valid: true, stock: 3, limit: 2 },
-        { id: 2, title: '页面覆盖待审核葡萄', price: '16.90', qty: 1, selected: false, valid: true, stock: 5, limit: 4 },
+        { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 2, selected: true, valid: true, stock: 3, limit: 2 },
+        { id: 2, title: '阳光玫瑰葡萄', price: '16.90', qty: 1, selected: false, valid: true, stock: 5, limit: 4 },
         { id: 3, title: '已失效商品', price: '99.00', qty: 1, selected: true, valid: false }
     ];
     updateCartItemQty(cartState, 1, 8);
@@ -196,8 +193,8 @@ export function runUserStateTests() {
 
     const removeState = createDefaultUserState();
     removeState.cartItems = [
-        { id: 1, title: '页面覆盖赣南鲜橙', price: '29.90', qty: 1, selected: true, valid: true },
-        { id: 2, title: '页面覆盖待审核葡萄', price: '16.90', qty: 2, selected: true, valid: true }
+        { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 1, selected: true, valid: true },
+        { id: 2, title: '阳光玫瑰葡萄', price: '16.90', qty: 2, selected: true, valid: true }
     ];
     const askDelete = removeCartItemOrAsk(removeState, 1, 0);
     const decrement = removeCartItemOrAsk(removeState, 2, 1);
@@ -205,11 +202,4 @@ export function runUserStateTests() {
     assertEqual(removeState.cartItems.length, 2, 'qty zero does not remove before confirmation');
     assertEqual(decrement.requiresConfirm, false, 'qty decrement updates directly');
     assertEqual(removeState.cartItems[1].qty, 1, 'qty decremented');
-
-    const receiverState = createDefaultUserState();
-    const newReceiver = addReceiver(receiverState, '新提货人', '13800009999');
-    setDefaultReceiver(receiverState, newReceiver.id);
-    removeReceiver(receiverState, 740101);
-    assertEqual(receiverState.receivers.length, 2, 'receiver add and remove');
-    assertEqual(receiverState.receivers[1].defaultFlag, true, 'default receiver changed');
 }

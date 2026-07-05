@@ -3,6 +3,7 @@ package com.mall.user.controller;
 import com.mall.api.aftersale.dto.AfterSaleDTO;
 import com.mall.api.aftersale.dto.AfterSaleItemDTO;
 import com.mall.api.user.dto.UserReturnRecordDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserAfterSaleApplyVO;
 import com.mall.api.user.vo.UserAfterSaleQueryVO;
 import com.mall.common.page.PageResult;
@@ -57,5 +58,12 @@ public class UserAfterSaleController {
             @PathVariable final Long id,
             @RequestParam final Long userId) {
         return Result.success(userAfterSaleService.listReturnRecords(id, userId));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Result<Boolean> cancelAfterSale(
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserActionVO request) {
+        return Result.success(userAfterSaleService.cancelAfterSale(id, request));
     }
 }

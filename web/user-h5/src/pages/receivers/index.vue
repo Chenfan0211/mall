@@ -4,7 +4,7 @@
       <view class="order-nav">
         <button class="order-back" @click="goMine">‹</button>
         <b>提货人信息</b>
-        <span>{{ state.receivers.length }}条</span>
+        <span>{{ receivers.length }}条</span>
       </view>
     </view>
 
@@ -28,28 +28,28 @@
         v-for="item in sortedReceivers"
         :key="item.id"
         class="receiver-row"
-        :class="{ default: item.defaultFlag }"
+        :class="{ default: item.defaultFlag === 1 }"
       >
         <view>
-          <b>{{ item.name }} {{ item.mobile }}</b>
-          <span>手机号 {{ item.mobile }}<br />{{ item.defaultFlag ? '结算页默认使用' : '备用提货人' }}</span>
+          <b>{{ item.pickupName }} {{ item.pickupMobile }}</b>
+          <span>手机号 {{ item.pickupMobile }}<br />{{ item.defaultFlag === 1 ? '结算页默认使用' : '备用提货人' }}</span>
           <view class="receiver-tags">
-            <em v-if="item.defaultFlag">默认</em>
+            <em v-if="item.defaultFlag === 1">默认</em>
           </view>
         </view>
         <view class="receiver-actions">
-          <button class="service-action" :class="{ used: item.defaultFlag }" @click="makeDefault(item.id)">
-            {{ item.defaultFlag ? '默认' : '设默认' }}
+          <button class="service-action" :class="{ used: item.defaultFlag === 1 }" @click="makeDefault(item.id)">
+            {{ item.defaultFlag === 1 ? '默认' : '设默认' }}
           </button>
-          <button class="service-action" @click="editReceiver(item.id)">编辑</button>
+          <button class="service-action" @click="editReceiver(item)">编辑</button>
           <button class="service-action danger" @click="askRemove(item.id)">删除</button>
         </view>
       </view>
 
       <EmptyActionCard
-        v-if="state.receivers.length === 0"
+        v-if="!loading && receivers.length === 0"
         title="暂无提货人信息"
-        sub="下单前会用授权手机号生成默认提货人，也可手动新增。"
+        sub="下单前可手动新增提货人。"
         icon="人"
         button-text="返回我的"
         @action="goMine"
@@ -59,7 +59,7 @@
     <ConfirmDialog
       :visible="removeDialog.visible"
       title="删除提货人"
-      content="确认删除该提货人？默认提货人被删除后会自动选择下一个。"
+      content="确认删除该提货人？默认提货人删除后会自动选择下一条。"
       confirm-text="删除"
       danger
       @cancel="removeDialog.visible = false"
@@ -71,15 +71,25 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { addReceiver, navigateUser, removeReceiver, setDefaultReceiver, showUserToast, updateReceiver, useUserState } from '@/stores/userState';
+import {
+    createReceiver,
+    deleteReceiverApi,
+    pageReceivers,
+    setDefaultReceiverApi,
+    updateReceiverApi,
+    type UserPickupPersonDTO
+} from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
 const state = useUserState();
+const receivers = ref<UserPickupPersonDTO[]>([]);
+const loading = ref(false);
 const name = ref('');
 const mobile = ref('');
 const formVisible = ref(false);
@@ -88,41 +98,73 @@ const removeDialog = reactive({
     visible: false,
     id: 0
 });
-const sortedReceivers = computed(() => [...state.receivers].sort((left, right) => Number(right.defaultFlag) - Number(left.defaultFlag)));
+const sortedReceivers = computed(() => [...receivers.value].sort((left, right) => Number(right.defaultFlag) - Number(left.defaultFlag)));
 
-function saveReceiver() {
+async function loadData() {
+    loading.value = true;
+    try {
+        const page = await pageReceivers({ pageNum: 1, pageSize: 50, userId: state.user.id, status: 1 }, { silent: true });
+        receivers.value = page?.list || [];
+        state.receivers = receivers.value.map((item) => ({
+            id: item.id,
+            name: item.pickupName,
+            mobile: item.pickupMobile,
+            defaultFlag: item.defaultFlag === 1
+        }));
+    } catch (error) {
+        receivers.value = [];
+        console.info('提货人接口加载失败，已展示空提货人', error);
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function saveReceiver() {
     if (!name.value.trim() || !/^1\d{10}$/.test(mobile.value.trim())) {
         showUserToast('请填写正确的提货人姓名和手机号', 'warn');
         return;
     }
-    const wasEditing = Boolean(editingId.value);
-    if (editingId.value) {
-        updateReceiver(state, editingId.value, name.value.trim(), mobile.value.trim());
-    } else {
-        addReceiver(state, name.value.trim(), mobile.value.trim());
+    const payload = {
+        userId: state.user.id,
+        pickupName: name.value.trim(),
+        pickupMobile: mobile.value.trim(),
+        defaultFlag: receivers.value.length === 0 ? 1 : 0
+    };
+    try {
+        const editing = Boolean(editingId.value);
+        if (editingId.value) {
+            await updateReceiverApi(editingId.value, payload);
+        } else {
+            await createReceiver(payload);
+        }
+        name.value = '';
+        mobile.value = '';
+        editingId.value = 0;
+        formVisible.value = false;
+        showUserToast(editing ? '提货人已更新' : '提货人已保存');
+        await loadData();
+    } catch (error) {
+        console.info('保存提货人失败', error);
+        showUserToast('保存失败，请稍后重试', 'warn');
     }
-    name.value = '';
-    mobile.value = '';
-    editingId.value = 0;
-    formVisible.value = false;
-    showUserToast(wasEditing ? '提货人已更新' : '提货人已保存');
 }
 
-function makeDefault(id: number) {
-    setDefaultReceiver(state, id);
-    showUserToast('默认提货人已更新');
+async function makeDefault(id: number) {
+    try {
+        await setDefaultReceiverApi(id, { userId: state.user.id });
+        showUserToast('默认提货人已更新');
+        await loadData();
+    } catch (error) {
+        console.info('设置默认提货人失败', error);
+        showUserToast('设置失败，请稍后重试', 'warn');
+    }
 }
 
-function editReceiver(id: number) {
-    const receiver = state.receivers.find((item) => item.id === id);
-    if (!receiver) {
-        return;
-    }
-    editingId.value = id;
-    name.value = receiver.name;
-    mobile.value = receiver.mobile;
+function editReceiver(receiver: UserPickupPersonDTO) {
+    editingId.value = receiver.id;
+    name.value = receiver.pickupName;
+    mobile.value = receiver.pickupMobile;
     formVisible.value = true;
-    showUserToast('已带入提货人信息，可修改后保存');
 }
 
 function askRemove(id: number) {
@@ -130,13 +172,24 @@ function askRemove(id: number) {
     removeDialog.visible = true;
 }
 
-function removeCurrent() {
-    removeReceiver(state, removeDialog.id);
-    removeDialog.visible = false;
-    showUserToast('提货人已删除');
+async function removeCurrent() {
+    try {
+        await deleteReceiverApi(removeDialog.id, { userId: state.user.id });
+        showUserToast('提货人已删除');
+        await loadData();
+    } catch (error) {
+        console.info('删除提货人失败', error);
+        showUserToast('删除失败，请稍后重试', 'warn');
+    } finally {
+        removeDialog.visible = false;
+    }
 }
 
 function goMine() {
     navigateUser('/pages/mine/index', true);
 }
+
+onMounted(() => {
+    void loadData();
+});
 </script>

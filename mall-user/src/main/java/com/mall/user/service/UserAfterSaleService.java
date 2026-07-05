@@ -2,6 +2,7 @@ package com.mall.user.service;
 
 import com.mall.api.aftersale.dto.AfterSaleDTO;
 import com.mall.api.aftersale.dto.AfterSaleItemDTO;
+import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserAfterSaleApplyVO;
 import com.mall.api.user.dto.UserReturnRecordDTO;
 import com.mall.api.user.vo.UserAfterSaleQueryVO;
@@ -19,4 +20,6 @@ public interface UserAfterSaleService {
     List<AfterSaleItemDTO> listAfterSaleItems(Long afterSaleId, Long userId);
 
     List<UserReturnRecordDTO> listReturnRecords(Long afterSaleId, Long userId);
+
+    Boolean cancelAfterSale(Long id, UserActionVO request);
 }

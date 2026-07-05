@@ -8,7 +8,7 @@
       </view>
       <view class="pay-title-block">
         <b>微信支付</b>
-        <span>订单号 {{ order?.orderNo || '本地演示订单' }}</span>
+        <span>订单号 {{ order?.orderNo || '订单加载中' }}</span>
       </view>
     </view>
 
@@ -37,7 +37,6 @@
           <span aria-label="已选择微信支付"></span>
         </view>
       </view>
-
     </view>
 
     <view class="pay-bottom">
@@ -56,12 +55,12 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import UserToast from '@/components/UserToast.vue';
-import { createPaymentTrade } from '@/api/user';
-import { findLocalOrder, navigateUser, showUserToast, useUserState, type LocalOrder } from '@/stores/userState';
+import { createPaymentTrade, pageOrders, type UserOrderDTO } from '@/api/user';
+import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 const state = useUserState();
-const order = ref<LocalOrder>();
+const order = ref<UserOrderDTO>();
 const amountFromQuery = ref('');
 const leftSeconds = ref(15 * 60);
 const processing = ref(false);
@@ -75,22 +74,37 @@ const countdownText = computed(() => {
     return `${minutes}:${seconds}`;
 });
 
-function loadOrder() {
+async function loadOrder() {
     const query = currentRouteQuery();
     const id = Number(query.orderId || query.id || 0);
     amountFromQuery.value = query.amount || '';
-    order.value = findLocalOrder(id);
+    if (!id) {
+        order.value = undefined;
+        return;
+    }
+    try {
+        const page = await pageOrders({ pageNum: 1, pageSize: 20, userId: state.user.id }, { silent: true });
+        order.value = (page?.list || []).find((item) => Number(item.id) === id);
+    } catch {
+        order.value = undefined;
+    }
 }
 
 async function createPay() {
     processing.value = true;
     payFailed.value = false;
     if (!order.value) {
-        finish('success');
+        processing.value = false;
+        payFailed.value = true;
+        showUserToast('订单数据加载失败，暂不能支付', 'warn');
         return;
     }
     try {
-        await createPaymentTrade(order.value.id, { userId: state.user.id, payChannel: 1 });
+        await createPaymentTrade(order.value.id, {
+            userId: state.user.id,
+            channelType: 1,
+            idempotentKey: `user_h5_pay_${order.value.id}_${Date.now()}`
+        });
         finish('success');
     } catch {
         processing.value = false;
@@ -112,7 +126,7 @@ function goBack() {
 }
 
 onMounted(() => {
-    loadOrder();
+    void loadOrder();
     timer = setInterval(() => {
         leftSeconds.value = Math.max(0, leftSeconds.value - 1);
         if (leftSeconds.value === 0 && timer) {

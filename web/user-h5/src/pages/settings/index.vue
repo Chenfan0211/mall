@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <view class="service-page shop-page settings-page" data-m-page="settings">
     <view class="service-head">
       <view class="order-nav">
@@ -12,7 +12,7 @@
       <view class="settings-card">
         <view>
           <b>账号信息</b>
-          <span>微信昵称 {{ state.user.nickname }}<br />手机号 {{ state.mobileAuthorized ? state.user.mobile : '未授权' }}</span>
+          <span>微信昵称 {{ security?.nickname || state.user.nickname }}<br />手机号 {{ security?.mobile || state.user.mobile }}</span>
         </view>
         <button class="service-action used" @click="goMine">返回</button>
       </view>
@@ -29,10 +29,10 @@
           <b>注销账号</b>
           <span>注销后当前账号将不能继续下单。</span>
         </view>
-        <view class="account-cancel-limit">
+        <view v-if="security && !security.canCancel" class="account-cancel-limit">
           <b>暂不可注销</b>
-          <span>存在未完成订单和售后中订单。</span>
-          <span>待提货订单 DD202606180126；售后单 AS202606180021。</span>
+          <span>{{ security.blockReason || '存在未完成订单或处理中售后。' }}</span>
+          <span>未完成订单 {{ security.uncompletedOrderCount }} 单；处理中售后 {{ security.processingAfterSaleCount }} 单。</span>
         </view>
         <button @click="openCancelPanel">申请注销账号</button>
       </view>
@@ -42,14 +42,14 @@
       <view class="account-cancel-panel" @click.stop>
         <h3>确认注销账号</h3>
         <p>当前账号注销后不能继续下单。</p>
-        <view class="account-cancel-limit">
+        <view v-if="security && !security.canCancel" class="account-cancel-limit">
           <b>暂不可注销</b>
-          <span>未完成订单：DD202606180126 待提货。</span>
-          <span>售后中订单：AS202606180021 待退货。</span>
+          <span>{{ security.blockReason || '请先处理未完成订单和售后。' }}</span>
+          <span>未完成订单：{{ security.uncompletedOrderCount }}；处理中售后：{{ security.processingAfterSaleCount }}</span>
         </view>
         <view class="clear-confirm-actions">
           <button @click="cancelPanelVisible = false">再想想</button>
-          <button class="danger" @click="logoutAnyway">仍要注销</button>
+          <button class="danger" @click="confirmCancelAccount">仍要注销</button>
         </view>
       </view>
     </view>
@@ -59,28 +59,50 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
-import { logoutUser, navigateUser, useUserState } from '@/stores/userState';
+import { cancelAccount, getAccountSecuritySummary, type UserAccountSecurityDTO } from '@/api/user';
+import { logoutUser, navigateUser, showUserToast, useUserState } from '@/stores/userState';
 
 const state = useUserState();
 const cancelPanelVisible = ref(false);
+const security = ref<UserAccountSecurityDTO | null>(null);
+
+async function loadSecurity() {
+    try {
+        security.value = await getAccountSecuritySummary({ userId: state.user.id }, { silent: true });
+    } catch (error) {
+        security.value = null;
+        console.info('账号安全接口加载失败，页面仅展示当前登录态信息', error);
+    }
+}
 
 function openCancelPanel() {
     cancelPanelVisible.value = true;
 }
 
-function logoutAnyway() {
-    cancelPanelVisible.value = false;
-    logoutUser();
-    navigateUser('/pages/login/index', true);
+async function confirmCancelAccount() {
+    try {
+        await cancelAccount({ userId: state.user.id });
+        cancelPanelVisible.value = false;
+        showUserToast('账号已注销');
+        logoutUser();
+        navigateUser('/pages/login/index', true);
+    } catch (error) {
+        console.info('注销账号失败', error);
+        showUserToast(security.value?.blockReason || '当前账号暂不可注销', 'warn');
+    }
 }
 
 function goMine() {
     navigateUser('/pages/mine/index', true);
 }
+
+onMounted(() => {
+    void loadSecurity();
+});
 </script>
 
 <style lang="scss" scoped>
