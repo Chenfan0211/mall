@@ -52,3 +52,5 @@
 | 2026-07-05 | 修正 | prd_product, prd_sku, ord_order, ord_order_item, afs_after_sale, afs_return_record, usr_comment, msg_record | codex | 规范用户端 H5 历史演示数据展示文案和图片路径，避免接口返回页面覆盖/测试/mock 等前端假数据痕迹 |
 | 2026-07-05 | 修正 | usr_pickup_person, ord_order | codex | 规范用户端 H5 提货人接口和订单快照中的默认/测试文案，避免结算页、支付结果页展示演示提货人 |
 | 2026-07-05 | 接口/修正 | sys_file_asset | codex | 修复用户端 H5 乱码文案，新增订单评价和售后申请图片上传接口，上传图片复用 sys_file_asset 记录文件元数据 |
+| 2026-07-06 | 建表/初始化 | sale_publish_product_item, sale_activity_publish_item, sys_city, usr_station, prd_product, prd_sku, sale_publish_period, sale_publish_sku | codex | 新增团期发布商品展示宽表和活动发布商品绑定表，小程序商品列表、分类、搜索、活动页统一读取发布商品快照，并补齐广州/珠海测试自提点联调商品数据 |
+| 2026-07-06 | 初始化/修正 | prd_category, prd_product, prd_sku, sale_publish_period, sale_publish_sku, sale_publish_product_item, sale_activity_publish_item | codex | 恢复广州和珠海用户端当前在线团期，补齐 24 个前台二级展示类目，给珠海测试自提点追加商品数据并重建活动绑定，确保首页、分类页、活动页有足量真实接口数据 |

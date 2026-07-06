@@ -15,9 +15,7 @@ import com.mall.user.entity.OrdCart;
 import com.mall.user.entity.OrdOrder;
 import com.mall.user.entity.OrdOrderItem;
 import com.mall.user.entity.PrdCategory;
-import com.mall.user.entity.PrdProduct;
-import com.mall.user.entity.SalePublishPeriod;
-import com.mall.user.entity.SalePublishSku;
+import com.mall.user.entity.SalePublishProductItem;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.entity.UsrUser;
 import com.mall.user.mapper.MsgRecordMapper;
@@ -25,9 +23,7 @@ import com.mall.user.mapper.OrdCartMapper;
 import com.mall.user.mapper.OrdOrderItemMapper;
 import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
-import com.mall.user.mapper.PrdProductMapper;
-import com.mall.user.mapper.SalePublishPeriodMapper;
-import com.mall.user.mapper.SalePublishSkuMapper;
+import com.mall.user.mapper.SalePublishProductItemMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
 import com.mall.user.mapper.UsrUserMapper;
 import com.mall.user.service.UserHomeService;
@@ -47,10 +43,6 @@ import org.springframework.util.StringUtils;
 public class UserHomeServiceImpl implements UserHomeService {
 
     private static final Long USER_NORMAL = 1L;
-    private static final Long PERIOD_ONLINE = 20L;
-    private static final Long PUBLISH_SKU_ENABLE = 1L;
-    private static final Long PRODUCT_AUDIT_PASS = 20L;
-    private static final Long PRODUCT_ON_SALE = 1L;
     private static final Long CART_VALID = 1L;
     private static final Long TRADE_WAIT_PAY = 10L;
     private static final Long FULFILL_WAIT_PICKUP = 60L;
@@ -65,10 +57,8 @@ public class UserHomeServiceImpl implements UserHomeService {
 
     private final UsrUserMapper userMapper;
     private final PrdCategoryMapper categoryMapper;
-    private final PrdProductMapper productMapper;
     private final SysFileAssetMapper fileAssetMapper;
-    private final SalePublishPeriodMapper periodMapper;
-    private final SalePublishSkuMapper publishSkuMapper;
+    private final SalePublishProductItemMapper publishProductItemMapper;
     private final OrdCartMapper cartMapper;
     private final OrdOrderMapper orderMapper;
     private final OrdOrderItemMapper orderItemMapper;
@@ -77,20 +67,16 @@ public class UserHomeServiceImpl implements UserHomeService {
     public UserHomeServiceImpl(
             final UsrUserMapper userMapper,
             final PrdCategoryMapper categoryMapper,
-            final PrdProductMapper productMapper,
             final SysFileAssetMapper fileAssetMapper,
-            final SalePublishPeriodMapper periodMapper,
-            final SalePublishSkuMapper publishSkuMapper,
+            final SalePublishProductItemMapper publishProductItemMapper,
             final OrdCartMapper cartMapper,
             final OrdOrderMapper orderMapper,
             final OrdOrderItemMapper orderItemMapper,
             final MsgRecordMapper msgRecordMapper) {
         this.userMapper = userMapper;
         this.categoryMapper = categoryMapper;
-        this.productMapper = productMapper;
         this.fileAssetMapper = fileAssetMapper;
-        this.periodMapper = periodMapper;
-        this.publishSkuMapper = publishSkuMapper;
+        this.publishProductItemMapper = publishProductItemMapper;
         this.cartMapper = cartMapper;
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
@@ -143,7 +129,7 @@ public class UserHomeServiceImpl implements UserHomeService {
     }
 
     private List<UserHomeCategoryAssetDTO> buildCategoryAssets(final UserHomeAssetQueryVO query) {
-        final Set<Long> onlineCategoryIds = listOnlineCategoryIds(query.getCityId());
+        final Set<Long> onlineCategoryIds = listOnlineCategoryIds(query.getCityId(), query.getStationId());
         if (onlineCategoryIds.isEmpty()) {
             return Collections.emptyList();
         }
@@ -241,26 +227,18 @@ public class UserHomeServiceImpl implements UserHomeService {
                 .orderByDesc(SysFileAsset::getId));
     }
 
-    private Set<Long> listOnlineCategoryIds(final Long cityId) {
-        final List<Long> periodIds = listOnlinePeriodIds(cityId);
-        if (periodIds.isEmpty()) {
-            return Collections.emptySet();
-        }
-        final List<SalePublishSku> publishSkus = publishSkuMapper.selectList(new LambdaQueryWrapper<SalePublishSku>()
-                .in(SalePublishSku::getPeriodId, periodIds)
-                .eq(SalePublishSku::getStatus, PUBLISH_SKU_ENABLE));
-        final Set<Long> productIds = publishSkus.stream()
-                .filter(this::hasAvailableStock)
-                .map(SalePublishSku::getProductId)
-                .collect(Collectors.toSet());
-        if (productIds.isEmpty()) {
-            return Collections.emptySet();
-        }
-        return productMapper.selectBatchIds(productIds).stream()
-                .filter(product -> PRODUCT_AUDIT_PASS.equals(product.getAuditStatus()))
-                .filter(product -> PRODUCT_ON_SALE.equals(product.getSaleStatus()))
-                .filter(product -> product.getFrontCategoryId() != null)
-                .map(PrdProduct::getFrontCategoryId)
+    private Set<Long> listOnlineCategoryIds(final Long cityId, final Long stationId) {
+        final LocalDateTime now = LocalDateTime.now();
+        return publishProductItemMapper.selectList(new LambdaQueryWrapper<SalePublishProductItem>()
+                        .eq(cityId != null, SalePublishProductItem::getCityId, cityId)
+                        .eq(stationId != null, SalePublishProductItem::getStationId, stationId)
+                        .eq(SalePublishProductItem::getStatus, ENABLED)
+                        .le(SalePublishProductItem::getSaleStartTime, now)
+                        .ge(SalePublishProductItem::getActualCutoffTime, now)
+                        .gt(SalePublishProductItem::getAvailableQty, 0L))
+                .stream()
+                .map(SalePublishProductItem::getFrontCategoryId)
+                .filter(id -> id != null)
                 .collect(Collectors.toSet());
     }
 
@@ -281,25 +259,13 @@ public class UserHomeServiceImpl implements UserHomeService {
     }
 
     private Long countOnlineProducts(final Long cityId) {
-        final List<Long> periodIds = listOnlinePeriodIds(cityId);
-        if (periodIds.isEmpty()) {
-            return 0L;
-        }
-        return publishSkuMapper.selectCount(new LambdaQueryWrapper<SalePublishSku>()
-                .in(SalePublishSku::getPeriodId, periodIds)
-                .eq(SalePublishSku::getStatus, PUBLISH_SKU_ENABLE));
-    }
-
-    private List<Long> listOnlinePeriodIds(final Long cityId) {
         final LocalDateTime now = LocalDateTime.now();
-        return periodMapper.selectList(new LambdaQueryWrapper<SalePublishPeriod>()
-                        .eq(cityId != null, SalePublishPeriod::getCityId, cityId)
-                        .eq(SalePublishPeriod::getStatus, PERIOD_ONLINE)
-                        .le(SalePublishPeriod::getSaleStartTime, now)
-                        .ge(SalePublishPeriod::getActualCutoffTime, now))
-                .stream()
-                .map(SalePublishPeriod::getId)
-                .toList();
+        return publishProductItemMapper.selectCount(new LambdaQueryWrapper<SalePublishProductItem>()
+                .eq(cityId != null, SalePublishProductItem::getCityId, cityId)
+                .eq(SalePublishProductItem::getStatus, ENABLED)
+                .le(SalePublishProductItem::getSaleStartTime, now)
+                .ge(SalePublishProductItem::getActualCutoffTime, now)
+                .gt(SalePublishProductItem::getAvailableQty, 0L));
     }
 
     private Long countCartItems(final Long userId, final Long cityId, final Long stationId) {
@@ -337,11 +303,4 @@ public class UserHomeServiceImpl implements UserHomeService {
                 .eq(MsgRecord::getReadStatus, MSG_UNREAD));
     }
 
-    private boolean hasAvailableStock(final SalePublishSku sku) {
-        return zeroIfNull(sku.getPlannedStockQty()) > zeroIfNull(sku.getSoldQty()) + zeroIfNull(sku.getLockedQty());
-    }
-
-    private Long zeroIfNull(final Long value) {
-        return value == null ? 0L : value;
-    }
 }

@@ -19,7 +19,9 @@ import com.mall.user.convert.UserConvert;
 import com.mall.user.entity.PrdCategory;
 import com.mall.user.entity.PrdProduct;
 import com.mall.user.entity.PrdSku;
+import com.mall.user.entity.SaleActivityPublishItem;
 import com.mall.user.entity.SalePublishPeriod;
+import com.mall.user.entity.SalePublishProductItem;
 import com.mall.user.entity.SalePublishSku;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.entity.UsrComment;
@@ -28,7 +30,9 @@ import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
+import com.mall.user.mapper.SaleActivityPublishItemMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
+import com.mall.user.mapper.SalePublishProductItemMapper;
 import com.mall.user.mapper.SalePublishSkuMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
 import com.mall.user.mapper.UsrBrowseHistoryMapper;
@@ -44,8 +48,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class UserProductServiceImplTest {
 
     @Mock
@@ -65,6 +72,12 @@ class UserProductServiceImplTest {
 
     @Mock
     private SalePublishSkuMapper publishSkuMapper;
+
+    @Mock
+    private SalePublishProductItemMapper publishProductItemMapper;
+
+    @Mock
+    private SaleActivityPublishItemMapper activityPublishItemMapper;
 
     @Mock
     private UsrUserFavoriteMapper favoriteMapper;
@@ -94,9 +107,6 @@ class UserProductServiceImplTest {
     void pageCategories_onlyReturnCategoriesWithOnlineProducts() {
         final UserProductQueryVO query = new UserProductQueryVO();
         query.setCityId(440100L);
-        final SalePublishPeriod period = onlinePeriod();
-        final SalePublishSku publishSku = publishSku();
-        final PrdProduct product = product();
         final PrdCategory category = category();
         final CategoryDTO categoryDTO = new CategoryDTO();
         categoryDTO.setId(750001L);
@@ -105,9 +115,7 @@ class UserProductServiceImplTest {
         icon.setBizNo("FRONT_FRUIT");
         icon.setFileUrl("/static/user-home/shop-home.jpg");
 
-        when(periodMapper.selectList(any())).thenReturn(List.of(period));
-        when(publishSkuMapper.selectList(any())).thenReturn(List.of(publishSku));
-        when(productMapper.selectBatchIds(any())).thenReturn(List.of(product));
+        when(publishProductItemMapper.selectList(any())).thenReturn(List.of(publishItem()));
         when(categoryMapper.selectList(any())).thenReturn(List.of(category));
         when(fileAssetMapper.selectList(any())).thenReturn(List.of(icon));
         when(userConvert.toCategoryDTO(category)).thenReturn(categoryDTO);
@@ -125,19 +133,11 @@ class UserProductServiceImplTest {
         query.setCategoryId(750001L);
         query.setSortField("price");
         query.setSortOrder("asc");
-        final SalePublishPeriod period = onlinePeriod();
-        final SalePublishSku publishSku = publishSku();
-        final PrdProduct product = product();
-        final PrdSku sku = sku();
-        final Page<SalePublishSku> page = Page.of(1L, 20L);
+        final Page<SalePublishProductItem> page = Page.of(1L, 20L);
         page.setTotal(1L);
-        page.setRecords(List.of(publishSku));
+        page.setRecords(List.of(publishItem()));
 
-        when(periodMapper.selectList(any())).thenReturn(List.of(period));
-        when(productMapper.selectList(any())).thenReturn(List.of(product));
-        when(publishSkuMapper.selectPage(any(), any())).thenReturn(page);
-        when(productMapper.selectBatchIds(any())).thenReturn(List.of(product));
-        when(skuMapper.selectBatchIds(any())).thenReturn(List.of(sku));
+        when(publishProductItemMapper.selectPage(any(), any())).thenReturn(page);
 
         final PageResult<UserProductCardDTO> result = userProductService.pageProducts(query);
 
@@ -153,25 +153,21 @@ class UserProductServiceImplTest {
         query.setMergeSku(true);
         query.setSortField("price");
         query.setSortOrder("asc");
-        final SalePublishSku first = publishSku();
-        final SalePublishSku second = publishSku();
-        second.setId(815002L);
+        final SalePublishProductItem first = publishItem();
+        final SalePublishProductItem second = publishItem();
+        second.setId(816002L);
+        second.setPublishSkuId(815002L);
         second.setSkuId(814002L);
+        second.setSkuName("5斤装");
         second.setSalePrice(new BigDecimal("29.90"));
+        second.setMinSalePrice(new BigDecimal("29.90"));
+        second.setMaxSalePrice(new BigDecimal("29.90"));
         second.setPlannedStockQty(20L);
         second.setSoldQty(2L);
         second.setLockedQty(3L);
-        final PrdProduct product = product();
-        final PrdSku firstSku = sku();
-        final PrdSku secondSku = sku();
-        secondSku.setId(814002L);
-        secondSku.setSkuName("5斤装");
+        second.setAvailableQty(15L);
 
-        when(periodMapper.selectList(any())).thenReturn(List.of(onlinePeriod()));
-        when(productMapper.selectList(any())).thenReturn(List.of(product));
-        when(publishSkuMapper.selectList(any())).thenReturn(List.of(first, second));
-        when(productMapper.selectBatchIds(any())).thenReturn(List.of(product));
-        when(skuMapper.selectBatchIds(any())).thenReturn(List.of(firstSku, secondSku));
+        when(publishProductItemMapper.selectList(any())).thenReturn(List.of(first, second));
 
         final PageResult<UserProductCardDTO> result = userProductService.pageProducts(query);
 
@@ -193,9 +189,7 @@ class UserProductServiceImplTest {
         productDTO.setId(813001L);
         productDTO.setProductName("赣南脐橙");
         when(productMapper.selectById(813001L)).thenReturn(product);
-        when(periodMapper.selectList(any())).thenReturn(List.of(onlinePeriod()));
-        when(productMapper.selectList(any())).thenReturn(List.of(product));
-        when(publishSkuMapper.selectList(any())).thenReturn(List.of(publishSku()));
+        when(publishProductItemMapper.selectList(any())).thenReturn(List.of(publishItem()));
         when(skuMapper.selectById(814001L)).thenReturn(sku());
         when(favoriteMapper.selectCount(any())).thenReturn(1L);
         when(commentMapper.selectCount(any())).thenReturn(2L);
@@ -286,6 +280,39 @@ class UserProductServiceImplTest {
         publishSku.setMinBuyQty(1L);
         publishSku.setStatus(1L);
         return publishSku;
+    }
+
+    private SalePublishProductItem publishItem() {
+        final SalePublishProductItem item = new SalePublishProductItem();
+        item.setId(816001L);
+        item.setPeriodId(810900L);
+        item.setPublishSkuId(815001L);
+        item.setCityId(440100L);
+        item.setStationId(720001L);
+        item.setProductId(813001L);
+        item.setSkuId(814001L);
+        item.setSupplierId(710001L);
+        item.setProductName("赣南脐橙");
+        item.setSkuName("3斤装");
+        item.setFrontCategoryId(750001L);
+        item.setRootCategoryId(750001L);
+        item.setMainImageUrl("/static/user-home/shop-home.jpg");
+        item.setSalePrice(new BigDecimal("19.90"));
+        item.setMinSalePrice(new BigDecimal("19.90"));
+        item.setMaxSalePrice(new BigDecimal("19.90"));
+        item.setPlannedStockQty(10L);
+        item.setSoldQty(1L);
+        item.setLockedQty(1L);
+        item.setAvailableQty(8L);
+        item.setSkuCount(1L);
+        item.setAvailableSkuCount(1L);
+        item.setRepresentativeFlag(1L);
+        item.setDeliveryDate(LocalDate.now().plusDays(1L));
+        item.setSaleStartTime(LocalDateTime.now().minusHours(1L));
+        item.setSaleEndTime(LocalDateTime.now().plusHours(1L));
+        item.setActualCutoffTime(LocalDateTime.now().plusHours(1L));
+        item.setStatus(1L);
+        return item;
     }
 
     private PrdProduct product() {

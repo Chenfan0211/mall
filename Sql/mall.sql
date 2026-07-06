@@ -6205,6 +6205,887 @@ WHERE product_no IN (
     'PRD_H5_CAT_06_06', 'PRD_H5_CAT_06_07', 'PRD_H5_CAT_06_08', 'PRD_H5_CAT_06_09', 'PRD_H5_CAT_06_10'
 );
 
+-- ============================
+-- 模块：用户端/小程序团期发布商品展示
+-- 操作类型：建表/初始化
+-- 涉及表：sale_publish_product_item, sale_activity_publish_item, sys_city, usr_station, prd_product, prd_sku, sale_publish_period, sale_publish_sku
+-- 日期：2026-07-06
+-- 操作人：codex
+-- 用途说明：新增团期发布后的城市自提点商品展示宽表，小程序商品列表、分类、搜索、活动页统一从该表读取；补齐广州和珠海联调商品数据
+-- ============================
+
+CREATE TABLE IF NOT EXISTS sale_publish_product_item (
+  id BIGINT NOT NULL COMMENT '主键',
+  period_id BIGINT NOT NULL COMMENT '团期ID',
+  publish_sku_id BIGINT NOT NULL COMMENT '团期SKU ID',
+  city_id BIGINT NOT NULL COMMENT '城市ID',
+  station_id BIGINT NOT NULL COMMENT '自提点ID',
+  product_id BIGINT NOT NULL COMMENT '商品ID',
+  sku_id BIGINT NOT NULL COMMENT 'SKU ID',
+  supplier_id BIGINT NOT NULL COMMENT '供应商ID',
+  product_name VARCHAR(128) NOT NULL COMMENT '商品名称快照',
+  sku_name VARCHAR(128) NOT NULL COMMENT 'SKU名称快照',
+  front_category_id BIGINT NOT NULL COMMENT '前台展示类目ID',
+  root_category_id BIGINT NOT NULL COMMENT '一级前台类目ID',
+  main_image_url VARCHAR(500) DEFAULT NULL COMMENT '商品主图快照',
+  image_json JSON DEFAULT NULL COMMENT '商品图片JSON快照',
+  sale_price DECIMAL(16,4) NOT NULL COMMENT '销售价',
+  min_sale_price DECIMAL(16,4) NOT NULL COMMENT '商品最低可售价',
+  max_sale_price DECIMAL(16,4) NOT NULL COMMENT '商品最高可售价',
+  planned_stock_qty BIGINT NOT NULL DEFAULT 0 COMMENT '计划销售库存数量',
+  sold_qty BIGINT NOT NULL DEFAULT 0 COMMENT '已售数量',
+  locked_qty BIGINT NOT NULL DEFAULT 0 COMMENT '锁定数量',
+  available_qty BIGINT NOT NULL DEFAULT 0 COMMENT '可售数量',
+  sku_count BIGINT NOT NULL DEFAULT 1 COMMENT '商品发布SKU数量',
+  available_sku_count BIGINT NOT NULL DEFAULT 1 COMMENT '商品可售SKU数量',
+  representative_flag BIGINT NOT NULL DEFAULT 0 COMMENT '是否列表代表规格 0否 1是',
+  delivery_date DATE NOT NULL COMMENT '配送日期',
+  sale_start_time DATETIME NOT NULL COMMENT '销售开始时间',
+  sale_end_time DATETIME NOT NULL COMMENT '销售结束时间',
+  actual_cutoff_time DATETIME NOT NULL COMMENT '实际截团时间',
+  sort_no BIGINT NOT NULL DEFAULT 0 COMMENT '排序',
+  status BIGINT NOT NULL DEFAULT 1 COMMENT '状态 1启用 2停用',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sale_publish_product_item (period_id, station_id, publish_sku_id),
+  KEY idx_sale_pub_item_city_station (city_id, station_id, status),
+  KEY idx_sale_pub_item_category (front_category_id, status),
+  KEY idx_sale_pub_item_product (product_id, status),
+  KEY idx_sale_pub_item_delivery (delivery_date, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='团期发布商品展示表';
+
+CREATE TABLE IF NOT EXISTS sale_activity_publish_item (
+  id BIGINT NOT NULL COMMENT '主键',
+  activity_code VARCHAR(64) NOT NULL COMMENT '活动编码',
+  period_id BIGINT NOT NULL COMMENT '团期ID',
+  publish_item_id BIGINT NOT NULL COMMENT '发布商品展示ID',
+  city_id BIGINT NOT NULL COMMENT '城市ID',
+  station_id BIGINT NOT NULL COMMENT '自提点ID',
+  sort_no BIGINT NOT NULL DEFAULT 0 COMMENT '排序',
+  status BIGINT NOT NULL DEFAULT 1 COMMENT '状态 1启用 2停用',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sale_activity_publish_item (activity_code, publish_item_id),
+  KEY idx_sale_activity_city_station (activity_code, city_id, station_id, status),
+  KEY idx_sale_activity_period (period_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='活动团期发布商品关系表';
+
+INSERT IGNORE INTO sys_city
+(id, region_id, city_code, city_name, front_visible_status, status, create_time, update_time, is_deleted)
+VALUES
+(440400, 440000, '440400', '珠海市', 1, 1, NOW(), NOW(), 0);
+
+UPDATE sys_city
+SET region_id = 440000,
+    city_code = '440400',
+    city_name = '珠海市',
+    front_visible_status = 1,
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id = 440400;
+
+INSERT IGNORE INTO usr_station
+(id, station_no, station_name, city_id, address, contact_name, contact_mobile, business_hours, status, create_time, update_time, is_deleted)
+VALUES
+(829001, 'ST_ZH_TEST_OPEN', '珠海测试自提点', 440400, '珠海市香洲区测试路1号', '珠海自提点负责人', '13800002901', '09:00-20:00', 1, NOW(), NOW(), 0);
+
+UPDATE usr_station
+SET station_no = 'ST_ZH_TEST_OPEN',
+    station_name = '珠海测试自提点',
+    city_id = 440400,
+    address = '珠海市香洲区测试路1号',
+    contact_name = '珠海自提点负责人',
+    contact_mobile = '13800002901',
+    business_hours = '09:00-20:00',
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id = 829001;
+
+INSERT IGNORE INTO sale_publish_period
+(id, period_no, period_name, region_id, city_id, warehouse_id, sale_start_time, sale_end_time, actual_cutoff_time, delivery_date, stock_mode, status, publish_account_id, publish_time, create_time, update_time, is_deleted)
+VALUES
+(829100, 'PERIOD_ZH_MINI_ONLINE', '珠海测试自提点小程序在线团期', 440000, 440400, 50001, DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_ADD(NOW(), INTERVAL 18 HOUR), DATE_ADD(NOW(), INTERVAL 18 HOUR), DATE_ADD(CURDATE(), INTERVAL 1 DAY), 1, 20, 700002, DATE_SUB(NOW(), INTERVAL 2 HOUR), NOW(), NOW(), 0);
+
+UPDATE sale_publish_period
+SET period_name = '珠海测试自提点小程序在线团期',
+    region_id = 440000,
+    city_id = 440400,
+    warehouse_id = 50001,
+    sale_start_time = DATE_SUB(NOW(), INTERVAL 2 HOUR),
+    sale_end_time = DATE_ADD(NOW(), INTERVAL 18 HOUR),
+    actual_cutoff_time = DATE_ADD(NOW(), INTERVAL 18 HOUR),
+    delivery_date = DATE_ADD(CURDATE(), INTERVAL 1 DAY),
+    stock_mode = 1,
+    status = 20,
+    publish_account_id = 700002,
+    publish_time = DATE_SUB(NOW(), INTERVAL 2 HOUR),
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id = 829100;
+
+INSERT IGNORE INTO prd_product
+(id, product_no, product_name, front_category_id, stat_category_id, supplier_id, main_image_url, image_json, audit_status, sale_status, city_id, create_account_id, create_time, update_time, is_deleted)
+SELECT
+    829000 + ROW_NUMBER() OVER (ORDER BY p.id),
+    CONCAT('PRD_ZH_MINI_', LPAD(ROW_NUMBER() OVER (ORDER BY p.id), 2, '0')),
+    CONCAT('珠海', p.product_name),
+    p.front_category_id,
+    p.stat_category_id,
+    p.supplier_id,
+    p.main_image_url,
+    p.image_json,
+    20,
+    1,
+    440400,
+    700003,
+    NOW(),
+    NOW(),
+    0
+FROM prd_product p
+WHERE p.id IN (
+    813001, 813002, 813003, 813004, 813005,
+    813101, 813102, 813103, 813104, 813105,
+    810100, 810101, 810102, 810103, 810104,
+    810200, 810201, 810202, 810203, 810204,
+    810300, 810301, 810302, 810303, 810304,
+    810400, 810401, 810402, 810403, 810404,
+    810500, 810501, 810502, 810503, 810504,
+    810600, 810601, 810602, 810603, 810604
+);
+
+INSERT IGNORE INTO prd_sku
+(id, sku_no, product_id, sku_name, barcode, sale_spec_text, base_unit, supplier_id, weight_gram, status, create_time, update_time, is_deleted)
+SELECT
+    830000 + ROW_NUMBER() OVER (ORDER BY p.id),
+    CONCAT('SKU_ZH_MINI_', LPAD(ROW_NUMBER() OVER (ORDER BY p.id), 2, '0')),
+    829000 + ROW_NUMBER() OVER (ORDER BY p.id),
+    '标准装',
+    CONCAT('692900', LPAD(ROW_NUMBER() OVER (ORDER BY p.id), 6, '0')),
+    '标准装/份',
+    '份',
+    p.supplier_id,
+    1000,
+    1,
+    NOW(),
+    NOW(),
+    0
+FROM prd_product p
+WHERE p.id BETWEEN 829001 AND 829040;
+
+INSERT IGNORE INTO sale_publish_sku
+(id, period_id, product_id, sku_id, supplier_id, sale_price, purchase_price, limit_qty, min_buy_qty, planned_stock_qty, sold_qty, locked_qty, production_date, shelf_life_days, status, create_time, update_time, is_deleted)
+SELECT
+    831000 + ROW_NUMBER() OVER (ORDER BY s.id),
+    829100,
+    s.product_id,
+    s.id,
+    s.supplier_id,
+    9.9000 + ROW_NUMBER() OVER (ORDER BY s.id),
+    6.0000 + ROW_NUMBER() OVER (ORDER BY s.id),
+    CASE WHEN ROW_NUMBER() OVER (ORDER BY s.id) % 4 = 0 THEN 2 ELSE 5 END,
+    1,
+    220 + ROW_NUMBER() OVER (ORDER BY s.id) * 8,
+    20 + ROW_NUMBER() OVER (ORDER BY s.id) * 2,
+    CASE WHEN ROW_NUMBER() OVER (ORDER BY s.id) % 5 = 0 THEN 3 ELSE 1 END,
+    CURDATE(),
+    7,
+    1,
+    NOW(),
+    NOW(),
+    0
+FROM prd_sku s
+WHERE s.id BETWEEN 830001 AND 830040;
+
+INSERT IGNORE INTO prd_sku
+(id, sku_no, product_id, sku_name, barcode, sale_spec_text, base_unit, supplier_id, weight_gram, status, create_time, update_time, is_deleted)
+VALUES
+(830201, 'SKU_ZH_MULTI_FRUIT_SMALL', 829001, 'Small Pack', '692901000201', 'Small Pack/unit', 'unit', 710001, 800, 1, NOW(), NOW(), 0),
+(830202, 'SKU_ZH_MULTI_FRUIT_FAMILY', 829001, 'Family Pack', '692901000202', 'Family Pack/unit', 'unit', 710001, 2500, 1, NOW(), NOW(), 0),
+(830203, 'SKU_ZH_MULTI_VEG_SMALL', 829006, 'Small Pack', '692901000203', 'Small Pack/unit', 'unit', 710001, 500, 1, NOW(), NOW(), 0),
+(830204, 'SKU_ZH_MULTI_VEG_FAMILY', 829006, 'Family Pack', '692901000204', 'Family Pack/unit', 'unit', 710001, 1600, 1, NOW(), NOW(), 0),
+(830205, 'SKU_ZH_MULTI_SEAFOOD_SMALL', 829011, '500g Pack', '692901000205', '500g Pack/unit', 'unit', 710001, 500, 1, NOW(), NOW(), 0),
+(830206, 'SKU_ZH_MULTI_SEAFOOD_FAMILY', 829011, '1kg Pack', '692901000206', '1kg Pack/unit', 'unit', 710001, 1000, 1, NOW(), NOW(), 0),
+(830207, 'SKU_ZH_MULTI_COOKED_SMALL', 829016, 'Trial Pack', '692901000207', 'Trial Pack/unit', 'unit', 710001, 500, 1, NOW(), NOW(), 0),
+(830208, 'SKU_ZH_MULTI_COOKED_FAMILY', 829016, 'Family Pack', '692901000208', 'Family Pack/unit', 'unit', 710001, 1500, 1, NOW(), NOW(), 0),
+(830209, 'SKU_ZH_MULTI_MEAT_SMALL', 829021, '500g Pack', '692901000209', '500g Pack/unit', 'unit', 710001, 500, 1, NOW(), NOW(), 0),
+(830210, 'SKU_ZH_MULTI_MEAT_FAMILY', 829021, '1.5kg Pack', '692901000210', '1.5kg Pack/unit', 'unit', 710001, 1500, 1, NOW(), NOW(), 0),
+(830211, 'SKU_ZH_MULTI_BAKERY_SINGLE', 829031, 'Single Pack', '692901000211', 'Single Pack/unit', 'unit', 710001, 600, 1, NOW(), NOW(), 0),
+(830212, 'SKU_ZH_MULTI_BAKERY_FAMILY', 829031, 'Family Pack', '692901000212', 'Family Pack/unit', 'unit', 710001, 1800, 1, NOW(), NOW(), 0);
+
+INSERT IGNORE INTO sale_publish_sku
+(id, period_id, product_id, sku_id, supplier_id, sale_price, purchase_price, limit_qty, min_buy_qty, planned_stock_qty, sold_qty, locked_qty, production_date, shelf_life_days, status, create_time, update_time, is_deleted)
+VALUES
+(831201, 829100, 829001, 830201, 710001, 12.9000, 8.0000, 4, 1, 180, 36, 2, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831202, 829100, 829001, 830202, 710001, 28.9000, 18.0000, 2, 1, 4, 2, 0, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831203, 829100, 829006, 830203, 710001, 6.9000, 4.0000, 5, 1, 200, 44, 1, CURDATE(), 3, 1, NOW(), NOW(), 0),
+(831204, 829100, 829006, 830204, 710001, 16.9000, 10.0000, 2, 1, 5, 3, 0, CURDATE(), 3, 1, NOW(), NOW(), 0),
+(831205, 829100, 829011, 830205, 710001, 12.9000, 8.0000, 3, 1, 140, 40, 2, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831206, 829100, 829011, 830206, 710001, 23.9000, 15.0000, 2, 1, 20, 20, 0, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831207, 829100, 829016, 830207, 710001, 19.9000, 12.0000, 3, 1, 120, 39, 2, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831208, 829100, 829016, 830208, 710001, 45.9000, 30.0000, 1, 1, 5, 3, 1, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831209, 829100, 829021, 830209, 710001, 18.9000, 12.0000, 3, 1, 150, 46, 1, CURDATE(), 4, 1, NOW(), NOW(), 0),
+(831210, 829100, 829021, 830210, 710001, 49.9000, 32.0000, 1, 1, 6, 4, 1, CURDATE(), 4, 1, NOW(), NOW(), 0),
+(831211, 829100, 829031, 830211, 710001, 15.9000, 10.0000, 4, 1, 180, 52, 2, CURDATE(), 3, 1, NOW(), NOW(), 0),
+(831212, 829100, 829031, 830212, 710001, 35.9000, 23.0000, 2, 1, 20, 20, 0, CURDATE(), 3, 1, NOW(), NOW(), 0);
+
+INSERT IGNORE INTO sale_publish_product_item
+(id, period_id, publish_sku_id, city_id, station_id, product_id, sku_id, supplier_id, product_name, sku_name, front_category_id, root_category_id, main_image_url, image_json, sale_price, min_sale_price, max_sale_price, planned_stock_qty, sold_qty, locked_qty, available_qty, sku_count, available_sku_count, representative_flag, delivery_date, sale_start_time, sale_end_time, actual_cutoff_time, sort_no, status, create_time, update_time, is_deleted)
+SELECT
+    832000 + ps.id,
+    ps.period_id,
+    ps.id,
+    sp.city_id,
+    CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END,
+    p.id,
+    s.id,
+    ps.supplier_id,
+    p.product_name,
+    s.sku_name,
+    p.front_category_id,
+    COALESCE(NULLIF(pc.parent_id, 0), p.front_category_id),
+    p.main_image_url,
+    p.image_json,
+    ps.sale_price,
+    MIN(ps.sale_price) OVER (PARTITION BY ps.period_id, CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END, p.id),
+    MAX(ps.sale_price) OVER (PARTITION BY ps.period_id, CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END, p.id),
+    ps.planned_stock_qty,
+    ps.sold_qty,
+    ps.locked_qty,
+    GREATEST(ps.planned_stock_qty - ps.sold_qty - ps.locked_qty, 0),
+    COUNT(*) OVER (PARTITION BY ps.period_id, CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END, p.id),
+    SUM(CASE WHEN ps.planned_stock_qty > ps.sold_qty + ps.locked_qty THEN 1 ELSE 0 END) OVER (PARTITION BY ps.period_id, CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END, p.id),
+    CASE WHEN ROW_NUMBER() OVER (PARTITION BY ps.period_id, CASE WHEN sp.city_id = 440400 THEN 829001 ELSE 720001 END, p.id ORDER BY CASE WHEN ps.planned_stock_qty > ps.sold_qty + ps.locked_qty THEN 0 ELSE 1 END, ps.sale_price, ps.id) = 1 THEN 1 ELSE 0 END,
+    sp.delivery_date,
+    sp.sale_start_time,
+    sp.sale_end_time,
+    sp.actual_cutoff_time,
+    ROW_NUMBER() OVER (ORDER BY sp.city_id, p.front_category_id, p.id, s.id),
+    1,
+    NOW(),
+    NOW(),
+    0
+FROM sale_publish_sku ps
+JOIN sale_publish_period sp ON sp.id = ps.period_id
+JOIN prd_product p ON p.id = ps.product_id
+JOIN prd_sku s ON s.id = ps.sku_id
+LEFT JOIN prd_category pc ON pc.id = p.front_category_id
+WHERE sp.city_id IN (440100, 440400)
+  AND ps.status = 1
+  AND ps.is_deleted = 0
+  AND p.audit_status = 20
+  AND p.sale_status = 1
+  AND p.is_deleted = 0
+  AND s.status = 1
+  AND s.is_deleted = 0
+  AND sp.status = 20
+  AND sp.is_deleted = 0;
+
+UPDATE sale_publish_product_item item
+JOIN (
+    SELECT
+        base.id,
+        GREATEST(base.planned_stock_qty - base.sold_qty - base.locked_qty, 0) AS available_qty,
+        MIN(base.sale_price) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS min_sale_price,
+        MAX(base.sale_price) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS max_sale_price,
+        COUNT(*) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS sku_count,
+        SUM(CASE WHEN base.planned_stock_qty > base.sold_qty + base.locked_qty THEN 1 ELSE 0 END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS available_sku_count,
+        CASE WHEN ROW_NUMBER() OVER (PARTITION BY base.period_id, base.station_id, base.product_id ORDER BY CASE WHEN base.planned_stock_qty > base.sold_qty + base.locked_qty THEN 0 ELSE 1 END, base.sale_price, base.id) = 1 THEN 1 ELSE 0 END AS representative_flag
+    FROM sale_publish_product_item base
+    WHERE base.is_deleted = 0
+) agg ON item.id = agg.id
+SET item.available_qty = agg.available_qty,
+    item.min_sale_price = agg.min_sale_price,
+    item.max_sale_price = agg.max_sale_price,
+    item.sku_count = agg.sku_count,
+    item.available_sku_count = agg.available_sku_count,
+    item.representative_flag = agg.representative_flag,
+    item.status = 1,
+    item.is_deleted = 0,
+    item.update_time = NOW();
+
+INSERT IGNORE INTO sale_activity_publish_item
+(id, activity_code, period_id, publish_item_id, city_id, station_id, sort_no, status, create_time, update_time, is_deleted)
+SELECT 833000 + ROW_NUMBER() OVER (ORDER BY data.activity_code, data.city_id, data.station_id, data.publish_item_id), data.activity_code, data.period_id, data.publish_item_id, data.city_id, data.station_id, data.sort_no, 1, NOW(), NOW(), 0
+FROM (
+    SELECT 'HOME_MAIN' AS activity_code, item.period_id, item.id AS publish_item_id, item.city_id, item.station_id, ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+    FROM sale_publish_product_item item
+    WHERE item.status = 1 AND item.available_qty > 0 AND item.root_category_id = 750001
+    UNION ALL
+    SELECT 'ORCHARD_DIRECT' AS activity_code, item.period_id, item.id AS publish_item_id, item.city_id, item.station_id, ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+    FROM sale_publish_product_item item
+    WHERE item.status = 1 AND item.available_qty > 0 AND item.root_category_id = 750001
+    UNION ALL
+    SELECT 'TODAY_NEW' AS activity_code, item.period_id, item.id AS publish_item_id, item.city_id, item.station_id, ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.id DESC) AS sort_no
+    FROM sale_publish_product_item item
+    WHERE item.status = 1 AND item.available_qty > 0
+    UNION ALL
+    SELECT 'BREAKFAST_BAKERY' AS activity_code, item.period_id, item.id AS publish_item_id, item.city_id, item.station_id, ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+    FROM sale_publish_product_item item
+    WHERE item.status = 1 AND item.available_qty > 0 AND item.root_category_id = 810005
+) data
+WHERE data.sort_no <= 6;
+
+UPDATE sale_activity_publish_item api
+JOIN sale_publish_product_item item ON item.id = api.publish_item_id
+SET api.period_id = item.period_id,
+    api.city_id = item.city_id,
+    api.station_id = item.station_id,
+    api.status = 1,
+    api.is_deleted = 0,
+    api.update_time = NOW()
+WHERE api.activity_code IN ('HOME_MAIN', 'ORCHARD_DIRECT', 'TODAY_NEW', 'BREAKFAST_BAKERY');
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================
+-- 模块：用户端/小程序活动与兼容商品展示修正
+-- 操作类型：修正
+-- 涉及表：prd_product, sale_publish_product_item, sale_activity_publish_item
+-- 日期：2026-07-06
+-- 操作人：codex
+-- 用途说明：将兼容商品归入水果二级展示类目，并把活动绑定收敛为当前在线可售商品，避免活动页展示售罄规格
+-- ============================
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+UPDATE prd_product
+SET front_category_id = 840001,
+    stat_category_id = 750001,
+    update_time = NOW()
+WHERE id = 610001;
+
+UPDATE sale_publish_product_item item
+SET item.front_category_id = 840001,
+    item.root_category_id = 750001,
+    item.update_time = NOW()
+WHERE item.product_id = 610001
+  AND item.city_id = 440100
+  AND item.station_id = 720001
+  AND item.is_deleted = 0;
+
+UPDATE sale_activity_publish_item api
+LEFT JOIN sale_publish_product_item item ON item.id = api.publish_item_id
+SET api.status = 2,
+    api.update_time = NOW()
+WHERE api.activity_code IN ('HOME_MAIN', 'ORCHARD_DIRECT', 'TODAY_NEW', 'BREAKFAST_BAKERY')
+  AND api.city_id IN (440100, 440400)
+  AND api.station_id IN (720001, 829001)
+  AND (
+      item.id IS NULL
+      OR item.status <> 1
+      OR item.available_qty <= 0
+      OR item.sale_start_time > NOW()
+      OR item.actual_cutoff_time < NOW()
+  );
+
+UPDATE sale_activity_publish_item api
+JOIN (
+    SELECT id,
+           ROW_NUMBER() OVER (PARTITION BY activity_code, city_id, station_id ORDER BY sort_no, id) AS rn
+    FROM sale_activity_publish_item
+    WHERE activity_code IN ('HOME_MAIN', 'ORCHARD_DIRECT', 'TODAY_NEW', 'BREAKFAST_BAKERY')
+      AND city_id IN (440100, 440400)
+      AND station_id IN (720001, 829001)
+      AND status = 1
+      AND is_deleted = 0
+) ranked ON ranked.id = api.id
+SET api.status = CASE WHEN ranked.rn <= 8 THEN 1 ELSE 2 END,
+    api.update_time = NOW();
+
+UPDATE sale_activity_publish_item api
+JOIN (
+    SELECT id,
+           ROW_NUMBER() OVER (PARTITION BY activity_code, city_id, station_id ORDER BY sort_no, id) AS rn
+    FROM sale_activity_publish_item
+    WHERE activity_code IN ('HOME_MAIN', 'ORCHARD_DIRECT', 'TODAY_NEW', 'BREAKFAST_BAKERY')
+      AND city_id IN (440100, 440400)
+      AND station_id IN (720001, 829001)
+      AND status = 1
+      AND is_deleted = 0
+) ranked ON ranked.id = api.id
+SET api.sort_no = ranked.rn,
+    api.update_time = NOW();
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================
+-- 模块：用户端/小程序商品展示类目修正
+-- 操作类型：修正
+-- 涉及表：prd_category, prd_product, sale_publish_product_item
+-- 日期：2026-07-06
+-- 操作人：codex
+-- 用途说明：修正历史统计类目覆盖发布商品展示根类目，并补齐粮油调味第 3 个二级展示类目
+-- ============================
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+INSERT IGNORE INTO prd_category
+(id, parent_id, category_code, category_name, category_type, sort_no, status, create_time, update_time, is_deleted)
+VALUES
+(840023, 810006, 'FRONT_GRAIN_EDIBLE_OIL', '食用油', 1, 82, 1, NOW(), NOW(), 0);
+
+UPDATE prd_category
+SET parent_id = 810006,
+    category_code = 'FRONT_GRAIN_EDIBLE_OIL',
+    category_name = '食用油',
+    category_type = 1,
+    sort_no = 82,
+    status = 1,
+    update_time = NOW(),
+    is_deleted = 0
+WHERE id = 840023;
+
+UPDATE sale_publish_product_item item
+JOIN prd_category child ON child.id = item.front_category_id
+SET item.root_category_id = CASE
+        WHEN child.parent_id IS NULL OR child.parent_id = 0 THEN child.id
+        ELSE child.parent_id
+    END,
+    item.update_time = NOW()
+WHERE item.city_id IN (440100, 440400)
+  AND item.station_id IN (720001, 829001)
+  AND item.is_deleted = 0;
+
+UPDATE prd_product product
+JOIN prd_category child ON child.id = product.front_category_id
+SET product.stat_category_id = CASE
+        WHEN child.parent_id IS NULL OR child.parent_id = 0 THEN child.id
+        ELSE child.parent_id
+    END,
+    product.update_time = NOW()
+WHERE product.id IN (
+    SELECT DISTINCT product_id
+    FROM sale_publish_product_item
+    WHERE city_id IN (440100, 440400)
+      AND station_id IN (720001, 829001)
+      AND is_deleted = 0
+);
+
+UPDATE sale_publish_product_item item
+JOIN (
+    SELECT
+        base.id,
+        MIN(CASE WHEN base.available_qty > 0 THEN base.sale_price ELSE NULL END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS min_sale_price,
+        MAX(CASE WHEN base.available_qty > 0 THEN base.sale_price ELSE NULL END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS max_sale_price,
+        COUNT(*) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS sku_count,
+        SUM(CASE WHEN base.available_qty > 0 THEN 1 ELSE 0 END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS available_sku_count,
+        CASE WHEN ROW_NUMBER() OVER (PARTITION BY base.period_id, base.station_id, base.product_id ORDER BY CASE WHEN base.available_qty > 0 THEN 0 ELSE 1 END, base.sale_price, base.id) = 1 THEN 1 ELSE 0 END AS representative_flag
+    FROM sale_publish_product_item base
+    WHERE base.city_id IN (440100, 440400)
+      AND base.station_id IN (720001, 829001)
+      AND base.is_deleted = 0
+) agg ON item.id = agg.id
+SET item.min_sale_price = COALESCE(agg.min_sale_price, item.sale_price),
+    item.max_sale_price = COALESCE(agg.max_sale_price, item.sale_price),
+    item.sku_count = agg.sku_count,
+    item.available_sku_count = agg.available_sku_count,
+    item.representative_flag = agg.representative_flag,
+    item.update_time = NOW();
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ============================
+-- 模块：用户端/小程序商品数据补量与展示类目恢复
+-- 操作类型：初始化/修正
+-- 涉及表：prd_category, prd_product, prd_sku, sale_publish_period, sale_publish_sku, sale_publish_product_item, sale_activity_publish_item
+-- 日期：2026-07-06
+-- 操作人：codex
+-- 用途说明：恢复广州当前在线团期，补齐前台二级展示类目，珠海测试自提点补充商品数据，确保首页/分类页/活动页有足量真实接口数据
+-- ============================
+
+SET FOREIGN_KEY_CHECKS = 0;
+
+INSERT IGNORE INTO prd_category
+(id, parent_id, category_code, category_name, category_type, sort_no, status, create_time, update_time, is_deleted)
+VALUES
+(840001, 750001, 'FRONT_FRUIT_CITRUS', '柑橘橙柚', 1, 11, 1, NOW(), NOW(), 0),
+(840002, 750001, 'FRONT_FRUIT_BERRY', '莓果葡萄', 1, 12, 1, NOW(), NOW(), 0),
+(840003, 750001, 'FRONT_FRUIT_APPLE', '苹果梨桃', 1, 13, 1, NOW(), NOW(), 0),
+(840004, 750002, 'FRONT_VEGETABLE_LEAF', '叶菜菌菇', 1, 21, 1, NOW(), NOW(), 0),
+(840005, 750002, 'FRONT_VEGETABLE_ROOT', '茄果根茎', 1, 22, 1, NOW(), NOW(), 0),
+(840006, 750002, 'FRONT_VEGETABLE_TOFU', '豆制净菜', 1, 23, 1, NOW(), NOW(), 0),
+(840007, 810001, 'FRONT_SEAFOOD_FISH', '鲜鱼虾蟹', 1, 31, 1, NOW(), NOW(), 0),
+(840008, 810001, 'FRONT_SEAFOOD_SHELL', '贝类海味', 1, 32, 1, NOW(), NOW(), 0),
+(840009, 810001, 'FRONT_SEAFOOD_FROZEN', '冷冻水产', 1, 33, 1, NOW(), NOW(), 0),
+(840010, 810002, 'FRONT_COOKED_LUWEI', '卤味熟食', 1, 41, 1, NOW(), NOW(), 0),
+(840011, 810002, 'FRONT_COOKED_COLD', '凉拌小菜', 1, 42, 1, NOW(), NOW(), 0),
+(840012, 810002, 'FRONT_COOKED_READY', '即热快手菜', 1, 43, 1, NOW(), NOW(), 0),
+(840013, 810003, 'FRONT_MEAT_PORK', '猪牛羊肉', 1, 51, 1, NOW(), NOW(), 0),
+(840014, 810003, 'FRONT_MEAT_POULTRY', '禽肉蛋品', 1, 52, 1, NOW(), NOW(), 0),
+(840015, 810003, 'FRONT_MEAT_PREPARED', '调理肉品', 1, 53, 1, NOW(), NOW(), 0),
+(840016, 810004, 'FRONT_SNACK_NUT', '坚果果干', 1, 61, 1, NOW(), NOW(), 0),
+(840017, 810004, 'FRONT_SNACK_CAKE', '饼干糕点', 1, 62, 1, NOW(), NOW(), 0),
+(840018, 810004, 'FRONT_SNACK_DRINK', '饮品冲调', 1, 63, 1, NOW(), NOW(), 0),
+(840019, 810005, 'FRONT_BREAKFAST_BREAD', '面包点心', 1, 71, 1, NOW(), NOW(), 0),
+(840020, 810005, 'FRONT_BREAKFAST_STAPLE', '早餐主食', 1, 72, 1, NOW(), NOW(), 0),
+(840021, 810005, 'FRONT_BREAKFAST_MILK', '牛奶饮品', 1, 73, 1, NOW(), NOW(), 0),
+(840022, 810006, 'FRONT_GRAIN_RICE', '米面杂粮', 1, 81, 1, NOW(), NOW(), 0),
+(840023, 810006, 'FRONT_GRAIN_OIL', '食用油', 1, 82, 1, NOW(), NOW(), 0),
+(840024, 810006, 'FRONT_GRAIN_SEASONING', '调味干货', 1, 83, 1, NOW(), NOW(), 0);
+
+UPDATE prd_category
+SET category_type = 1,
+    status = 1,
+    is_deleted = 0,
+    update_time = NOW()
+WHERE id BETWEEN 840001 AND 840024;
+
+UPDATE sale_publish_period
+SET sale_start_time = DATE_SUB(NOW(), INTERVAL 2 HOUR),
+    sale_end_time = DATE_ADD(NOW(), INTERVAL 22 HOUR),
+    actual_cutoff_time = DATE_ADD(NOW(), INTERVAL 22 HOUR),
+    delivery_date = DATE_ADD(CURDATE(), INTERVAL 1 DAY),
+    status = 20,
+    publish_time = COALESCE(publish_time, DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+    update_time = NOW()
+WHERE id IN (
+    SELECT DISTINCT period_id
+    FROM sale_publish_product_item
+    WHERE city_id IN (440100, 440400)
+      AND station_id IN (720001, 829001)
+      AND is_deleted = 0
+);
+
+UPDATE sale_publish_product_item item
+JOIN sale_publish_period period ON period.id = item.period_id
+SET item.sale_start_time = period.sale_start_time,
+    item.sale_end_time = period.sale_end_time,
+    item.actual_cutoff_time = period.actual_cutoff_time,
+    item.delivery_date = period.delivery_date,
+    item.status = 1,
+    item.available_qty = GREATEST(0, item.planned_stock_qty - item.sold_qty - item.locked_qty),
+    item.update_time = NOW()
+WHERE item.city_id IN (440100, 440400)
+  AND item.station_id IN (720001, 829001)
+  AND item.is_deleted = 0;
+
+DROP TEMPORARY TABLE IF EXISTS tmp_user_h5_child_category_map;
+CREATE TEMPORARY TABLE tmp_user_h5_child_category_map (
+  root_category_id BIGINT NOT NULL,
+  child_index BIGINT NOT NULL,
+  child_category_id BIGINT NOT NULL,
+  PRIMARY KEY (root_category_id, child_index)
+) ENGINE=MEMORY;
+
+INSERT INTO tmp_user_h5_child_category_map (root_category_id, child_index, child_category_id)
+VALUES
+(750001, 0, 840001), (750001, 1, 840002), (750001, 2, 840003),
+(750002, 0, 840004), (750002, 1, 840005), (750002, 2, 840006),
+(810001, 0, 840007), (810001, 1, 840008), (810001, 2, 840009),
+(810002, 0, 840010), (810002, 1, 840011), (810002, 2, 840012),
+(810003, 0, 840013), (810003, 1, 840014), (810003, 2, 840015),
+(810004, 0, 840016), (810004, 1, 840017), (810004, 2, 840018),
+(810005, 0, 840019), (810005, 1, 840020), (810005, 2, 840021),
+(810006, 0, 840022), (810006, 1, 840023), (810006, 2, 840024);
+
+UPDATE sale_publish_product_item item
+JOIN (
+    SELECT ranked.id, map.child_category_id
+    FROM (
+        SELECT base.id,
+               base.root_category_id,
+               MOD(ROW_NUMBER() OVER (PARTITION BY base.city_id, base.station_id, base.root_category_id ORDER BY base.product_id, base.id) - 1, 3) AS child_index
+        FROM sale_publish_product_item base
+        WHERE base.city_id IN (440100, 440400)
+          AND base.station_id IN (720001, 829001)
+          AND base.root_category_id IN (750001, 750002, 810001, 810002, 810003, 810004, 810005, 810006)
+          AND base.is_deleted = 0
+    ) ranked
+    JOIN tmp_user_h5_child_category_map map
+      ON map.root_category_id = ranked.root_category_id
+     AND map.child_index = ranked.child_index
+) mapped ON mapped.id = item.id
+SET item.front_category_id = mapped.child_category_id,
+    item.update_time = NOW();
+
+UPDATE prd_product product
+JOIN (
+    SELECT item.product_id, MIN(item.front_category_id) AS child_category_id
+    FROM sale_publish_product_item item
+    WHERE item.city_id IN (440100, 440400)
+      AND item.station_id IN (720001, 829001)
+      AND item.front_category_id BETWEEN 840001 AND 840024
+      AND item.is_deleted = 0
+    GROUP BY item.product_id
+) mapped ON mapped.product_id = product.id
+SET product.front_category_id = mapped.child_category_id,
+    product.update_time = NOW();
+
+DROP TEMPORARY TABLE IF EXISTS tmp_user_h5_zh_more_product;
+CREATE TEMPORARY TABLE tmp_user_h5_zh_more_product (
+  seq_no BIGINT NOT NULL PRIMARY KEY,
+  product_id BIGINT NOT NULL,
+  sku_id BIGINT NOT NULL,
+  publish_sku_id BIGINT NOT NULL,
+  publish_item_id BIGINT NOT NULL,
+  product_no VARCHAR(64) NOT NULL,
+  sku_no VARCHAR(64) NOT NULL,
+  product_name VARCHAR(128) NOT NULL,
+  sku_name VARCHAR(128) NOT NULL,
+  root_category_id BIGINT NOT NULL,
+  front_category_id BIGINT NOT NULL,
+  image_url VARCHAR(500) NOT NULL,
+  sale_price DECIMAL(16,4) NOT NULL,
+  sort_no BIGINT NOT NULL
+) ENGINE=MEMORY;
+
+INSERT INTO tmp_user_h5_zh_more_product
+(seq_no, product_id, sku_id, publish_sku_id, publish_item_id, product_no, sku_no, product_name, sku_name, root_category_id, front_category_id, image_url, sale_price, sort_no)
+VALUES
+(1,829101,830401,831401,1663401,'PRD_ZH_MORE_001','SKU_ZH_MORE_001','珠海赣南果冻橙','500g装',750001,840001,'/static/user-home/shop-home.jpg',16.9000,101),
+(2,829102,830402,831402,1663402,'PRD_ZH_MORE_002','SKU_ZH_MORE_002','珠海云南蓝莓','125g装',750001,840002,'/static/user-home/shop-home.jpg',22.9000,102),
+(3,829103,830403,831403,1663403,'PRD_ZH_MORE_003','SKU_ZH_MORE_003','珠海烟台苹果','2斤装',750001,840003,'/static/user-home/shop-home.jpg',19.9000,103),
+(4,829104,830404,831404,1663404,'PRD_ZH_MORE_004','SKU_ZH_MORE_004','珠海库尔勒香梨','3斤装',750001,840003,'/static/user-home/shop-home.jpg',18.9000,104),
+(5,829105,830405,831405,1663405,'PRD_ZH_MORE_005','SKU_ZH_MORE_005','珠海海南凤梨','单果装',750001,840001,'/static/user-home/shop-home.jpg',15.9000,105),
+(6,829106,830406,831406,1663406,'PRD_ZH_MORE_006','SKU_ZH_MORE_006','珠海阳光玫瑰葡萄','500g装',750001,840002,'/static/user-home/shop-home.jpg',29.9000,106),
+(7,829107,830407,831407,1663407,'PRD_ZH_MORE_007','SKU_ZH_MORE_007','珠海突尼斯软籽石榴','2个装',750001,840001,'/static/user-home/shop-home.jpg',24.9000,107),
+(8,829108,830408,831408,1663408,'PRD_ZH_MORE_008','SKU_ZH_MORE_008','珠海有机生菜','400g装',750002,840004,'/static/user-home/shop-category.jpg',8.9000,108),
+(9,829109,830409,831409,1663409,'PRD_ZH_MORE_009','SKU_ZH_MORE_009','珠海鲜香菇','250g装',750002,840004,'/static/user-home/shop-category.jpg',9.9000,109),
+(10,829110,830410,831410,1663410,'PRD_ZH_MORE_010','SKU_ZH_MORE_010','珠海番茄组合','1kg装',750002,840005,'/static/user-home/shop-category.jpg',12.9000,110),
+(11,829111,830411,831411,1663411,'PRD_ZH_MORE_011','SKU_ZH_MORE_011','珠海胡萝卜','1kg装',750002,840005,'/static/user-home/shop-category.jpg',7.9000,111),
+(12,829112,830412,831412,1663412,'PRD_ZH_MORE_012','SKU_ZH_MORE_012','珠海净菜小炒包','350g装',750002,840006,'/static/user-home/shop-category.jpg',10.9000,112),
+(13,829113,830413,831413,1663413,'PRD_ZH_MORE_013','SKU_ZH_MORE_013','珠海手工豆腐','2盒装',750002,840006,'/static/user-home/shop-category.jpg',6.9000,113),
+(14,829114,830414,831414,1663414,'PRD_ZH_MORE_014','SKU_ZH_MORE_014','珠海西兰花','500g装',750002,840004,'/static/user-home/shop-category.jpg',8.5000,114),
+(15,829115,830415,831415,1663415,'PRD_ZH_MORE_015','SKU_ZH_MORE_015','珠海海鲈鱼','1条装',810001,840007,'/static/user-home/shop-seafood.jpg',36.9000,115),
+(16,829116,830416,831416,1663416,'PRD_ZH_MORE_016','SKU_ZH_MORE_016','珠海基围虾','500g装',810001,840007,'/static/user-home/shop-seafood.jpg',39.9000,116),
+(17,829117,830417,831417,1663417,'PRD_ZH_MORE_017','SKU_ZH_MORE_017','珠海花甲贝','500g装',810001,840008,'/static/user-home/shop-seafood.jpg',13.9000,117),
+(18,829118,830418,831418,1663418,'PRD_ZH_MORE_018','SKU_ZH_MORE_018','珠海扇贝肉','300g装',810001,840008,'/static/user-home/shop-seafood.jpg',26.9000,118),
+(19,829119,830419,831419,1663419,'PRD_ZH_MORE_019','SKU_ZH_MORE_019','珠海冷冻鳕鱼块','400g装',810001,840009,'/static/user-home/shop-seafood.jpg',31.9000,119),
+(20,829120,830420,831420,1663420,'PRD_ZH_MORE_020','SKU_ZH_MORE_020','珠海鱿鱼圈','350g装',810001,840009,'/static/user-home/shop-seafood.jpg',18.9000,120),
+(21,829121,830421,831421,1663421,'PRD_ZH_MORE_021','SKU_ZH_MORE_021','珠海海带苗','250g装',810001,840008,'/static/user-home/shop-seafood.jpg',9.9000,121),
+(22,829122,830422,831422,1663422,'PRD_ZH_MORE_022','SKU_ZH_MORE_022','珠海酱板鸭','半只装',810002,840010,'/static/user-home/shop-cooked.jpg',28.9000,122),
+(23,829123,830423,831423,1663423,'PRD_ZH_MORE_023','SKU_ZH_MORE_023','珠海卤牛腱','250g装',810002,840010,'/static/user-home/shop-cooked.jpg',35.9000,123),
+(24,829124,830424,831424,1663424,'PRD_ZH_MORE_024','SKU_ZH_MORE_024','珠海凉拌海带丝','300g装',810002,840011,'/static/user-home/shop-cooked.jpg',8.9000,124),
+(25,829125,830425,831425,1663425,'PRD_ZH_MORE_025','SKU_ZH_MORE_025','珠海泡椒凤爪','200g装',810002,840011,'/static/user-home/shop-cooked.jpg',13.9000,125),
+(26,829126,830426,831426,1663426,'PRD_ZH_MORE_026','SKU_ZH_MORE_026','珠海红烧狮子头','4枚装',810002,840012,'/static/user-home/shop-cooked.jpg',21.9000,126),
+(27,829127,830427,831427,1663427,'PRD_ZH_MORE_027','SKU_ZH_MORE_027','珠海梅菜扣肉','350g装',810002,840012,'/static/user-home/shop-cooked.jpg',25.9000,127),
+(28,829128,830428,831428,1663428,'PRD_ZH_MORE_028','SKU_ZH_MORE_028','珠海香辣鸭脖','220g装',810002,840010,'/static/user-home/shop-cooked.jpg',16.9000,128),
+(29,829129,830429,831429,1663429,'PRD_ZH_MORE_029','SKU_ZH_MORE_029','珠海黑猪里脊','500g装',810003,840013,'/static/user-home/shop-meat.jpg',29.9000,129),
+(30,829130,830430,831430,1663430,'PRD_ZH_MORE_030','SKU_ZH_MORE_030','珠海牛肉卷','300g装',810003,840013,'/static/user-home/shop-meat.jpg',32.9000,130),
+(31,829131,830431,831431,1663431,'PRD_ZH_MORE_031','SKU_ZH_MORE_031','珠海清远鸡翅中','500g装',810003,840014,'/static/user-home/shop-meat.jpg',27.9000,131),
+(32,829132,830432,831432,1663432,'PRD_ZH_MORE_032','SKU_ZH_MORE_032','珠海鲜鸡蛋','15枚装',810003,840014,'/static/user-home/shop-meat.jpg',18.9000,132),
+(33,829133,830433,831433,1663433,'PRD_ZH_MORE_033','SKU_ZH_MORE_033','珠海黑椒鸡排','400g装',810003,840015,'/static/user-home/shop-meat.jpg',20.9000,133),
+(34,829134,830434,831434,1663434,'PRD_ZH_MORE_034','SKU_ZH_MORE_034','珠海奥尔良烤翅','500g装',810003,840015,'/static/user-home/shop-meat.jpg',24.9000,134),
+(35,829135,830435,831435,1663435,'PRD_ZH_MORE_035','SKU_ZH_MORE_035','珠海羊肉片','300g装',810003,840013,'/static/user-home/shop-meat.jpg',39.9000,135),
+(36,829136,830436,831436,1663436,'PRD_ZH_MORE_036','SKU_ZH_MORE_036','珠海每日混合坚果','250g装',810004,840016,'/static/user-home/shop-list.jpg',24.9000,136),
+(37,829137,830437,831437,1663437,'PRD_ZH_MORE_037','SKU_ZH_MORE_037','珠海新疆葡萄干','300g装',810004,840016,'/static/user-home/shop-list.jpg',16.9000,137),
+(38,829138,830438,831438,1663438,'PRD_ZH_MORE_038','SKU_ZH_MORE_038','珠海黄油曲奇','200g装',810004,840017,'/static/user-home/shop-list.jpg',18.9000,138),
+(39,829139,830439,831439,1663439,'PRD_ZH_MORE_039','SKU_ZH_MORE_039','珠海蛋黄酥','6枚装',810004,840017,'/static/user-home/shop-list.jpg',21.9000,139),
+(40,829140,830440,831440,1663440,'PRD_ZH_MORE_040','SKU_ZH_MORE_040','珠海燕麦奶','1L装',810004,840018,'/static/user-home/shop-list.jpg',15.9000,140),
+(41,829141,830441,831441,1663441,'PRD_ZH_MORE_041','SKU_ZH_MORE_041','珠海黑芝麻糊','10袋装',810004,840018,'/static/user-home/shop-list.jpg',19.9000,141),
+(42,829142,830442,831442,1663442,'PRD_ZH_MORE_042','SKU_ZH_MORE_042','珠海山楂条','250g装',810004,840016,'/static/user-home/shop-list.jpg',12.9000,142),
+(43,829143,830443,831443,1663443,'PRD_ZH_MORE_043','SKU_ZH_MORE_043','珠海原味贝果','4枚装',810005,840019,'/static/user-home/shop-bakery.jpg',18.9000,143),
+(44,829144,830444,831444,1663444,'PRD_ZH_MORE_044','SKU_ZH_MORE_044','珠海北海道吐司','450g装',810005,840019,'/static/user-home/shop-bakery.jpg',16.9000,144),
+(45,829145,830445,831445,1663445,'PRD_ZH_MORE_045','SKU_ZH_MORE_045','珠海鲜肉包','6个装',810005,840020,'/static/user-home/shop-bakery.jpg',14.9000,145),
+(46,829146,830446,831446,1663446,'PRD_ZH_MORE_046','SKU_ZH_MORE_046','珠海葱油饼','5片装',810005,840020,'/static/user-home/shop-bakery.jpg',12.9000,146),
+(47,829147,830447,831447,1663447,'PRD_ZH_MORE_047','SKU_ZH_MORE_047','珠海鲜牛奶','950ml装',810005,840021,'/static/user-home/shop-bakery.jpg',13.9000,147),
+(48,829148,830448,831448,1663448,'PRD_ZH_MORE_048','SKU_ZH_MORE_048','珠海酸奶组合','6杯装',810005,840021,'/static/user-home/shop-bakery.jpg',23.9000,148),
+(49,829149,830449,831449,1663449,'PRD_ZH_MORE_049','SKU_ZH_MORE_049','珠海红豆餐包','8枚装',810005,840019,'/static/user-home/shop-bakery.jpg',15.9000,149),
+(50,829150,830450,831450,1663450,'PRD_ZH_MORE_050','SKU_ZH_MORE_050','珠海五常大米','5kg装',810006,840022,'/static/user-home/shop-grain.jpg',56.9000,150),
+(51,829151,830451,831451,1663451,'PRD_ZH_MORE_051','SKU_ZH_MORE_051','珠海荞麦面','1kg装',810006,840022,'/static/user-home/shop-grain.jpg',18.9000,151),
+(52,829152,830452,831452,1663452,'PRD_ZH_MORE_052','SKU_ZH_MORE_052','珠海花生油','1.8L装',810006,840023,'/static/user-home/shop-grain.jpg',39.9000,152),
+(53,829153,830453,831453,1663453,'PRD_ZH_MORE_053','SKU_ZH_MORE_053','珠海玉米胚芽油','2L装',810006,840023,'/static/user-home/shop-grain.jpg',42.9000,153),
+(54,829154,830454,831454,1663454,'PRD_ZH_MORE_054','SKU_ZH_MORE_054','珠海生抽酱油','1瓶装',810006,840024,'/static/user-home/shop-grain.jpg',11.9000,154),
+(55,829155,830455,831455,1663455,'PRD_ZH_MORE_055','SKU_ZH_MORE_055','珠海香菇干货','150g装',810006,840024,'/static/user-home/shop-grain.jpg',20.9000,155),
+(56,829156,830456,831456,1663456,'PRD_ZH_MORE_056','SKU_ZH_MORE_056','珠海有机小米','1kg装',810006,840022,'/static/user-home/shop-grain.jpg',17.9000,156);
+
+INSERT IGNORE INTO prd_product
+(id, product_no, product_name, front_category_id, stat_category_id, supplier_id, main_image_url, image_json, audit_status, sale_status, city_id, create_account_id, create_time, update_time, is_deleted)
+SELECT product_id, product_no, product_name, front_category_id, root_category_id, 710001, image_url, JSON_ARRAY(image_url), 20, 1, 440400, 700002, NOW(), NOW(), 0
+FROM tmp_user_h5_zh_more_product;
+
+UPDATE prd_product product
+JOIN tmp_user_h5_zh_more_product data ON data.product_id = product.id
+SET product.product_name = data.product_name,
+    product.front_category_id = data.front_category_id,
+    product.stat_category_id = data.root_category_id,
+    product.main_image_url = data.image_url,
+    product.image_json = JSON_ARRAY(data.image_url),
+    product.audit_status = 20,
+    product.sale_status = 1,
+    product.city_id = 440400,
+    product.update_time = NOW(),
+    product.is_deleted = 0;
+
+INSERT IGNORE INTO prd_sku
+(id, sku_no, product_id, sku_name, barcode, sale_spec_text, base_unit, supplier_id, weight_gram, status, create_time, update_time, is_deleted)
+SELECT sku_id, sku_no, product_id, sku_name, CONCAT('69', product_id), CONCAT(sku_name, '/份'), '份', 710001, 500, 1, NOW(), NOW(), 0
+FROM tmp_user_h5_zh_more_product;
+
+UPDATE prd_sku sku
+JOIN tmp_user_h5_zh_more_product data ON data.sku_id = sku.id
+SET sku.product_id = data.product_id,
+    sku.sku_name = data.sku_name,
+    sku.sale_spec_text = CONCAT(data.sku_name, '/份'),
+    sku.base_unit = '份',
+    sku.supplier_id = 710001,
+    sku.status = 1,
+    sku.update_time = NOW(),
+    sku.is_deleted = 0;
+
+INSERT IGNORE INTO prd_sku
+(id, sku_no, product_id, sku_name, barcode, sale_spec_text, base_unit, supplier_id, weight_gram, status, create_time, update_time, is_deleted)
+VALUES
+(830457, 'SKU_ZH_MORE_001_FAMILY', 829101, '家庭装', '69830457', '家庭装/份', '份', 710001, 1000, 1, NOW(), NOW(), 0),
+(830458, 'SKU_ZH_MORE_001_BOX', 829101, '整箱装', '69830458', '整箱装/份', '份', 710001, 2500, 1, NOW(), NOW(), 0),
+(830459, 'SKU_ZH_MORE_008_FAMILY', 829108, '家庭装', '69830459', '家庭装/份', '份', 710001, 1000, 1, NOW(), NOW(), 0),
+(830460, 'SKU_ZH_MORE_008_BOX', 829108, '整箱装', '69830460', '整箱装/份', '份', 710001, 2500, 1, NOW(), NOW(), 0);
+
+INSERT IGNORE INTO sale_publish_sku
+(id, period_id, product_id, sku_id, supplier_id, sale_price, purchase_price, limit_qty, min_buy_qty, planned_stock_qty, sold_qty, locked_qty, production_date, shelf_life_days, status, create_time, update_time, is_deleted)
+SELECT publish_sku_id, 829100, product_id, sku_id, 710001, sale_price, ROUND(sale_price * 0.65, 4), 5, 1,
+       220 + seq_no * 3, 20 + seq_no, MOD(seq_no, 4), CURDATE(), 7, 1, NOW(), NOW(), 0
+FROM tmp_user_h5_zh_more_product;
+
+INSERT IGNORE INTO sale_publish_sku
+(id, period_id, product_id, sku_id, supplier_id, sale_price, purchase_price, limit_qty, min_buy_qty, planned_stock_qty, sold_qty, locked_qty, production_date, shelf_life_days, status, create_time, update_time, is_deleted)
+VALUES
+(831457, 829100, 829101, 830457, 710001, 32.9000, 21.0000, 3, 1, 12, 8, 3, CURDATE(), 7, 1, NOW(), NOW(), 0),
+(831458, 829100, 829101, 830458, 710001, 58.9000, 38.0000, 1, 1, 5, 5, 0, CURDATE(), 7, 1, NOW(), NOW(), 0),
+(831459, 829100, 829108, 830459, 710001, 15.9000, 10.0000, 3, 1, 10, 7, 2, CURDATE(), 5, 1, NOW(), NOW(), 0),
+(831460, 829100, 829108, 830460, 710001, 28.9000, 18.0000, 1, 1, 4, 4, 0, CURDATE(), 5, 1, NOW(), NOW(), 0);
+
+UPDATE sale_publish_sku sku
+JOIN sale_publish_period period ON period.id = sku.period_id
+SET sku.status = 1,
+    sku.update_time = NOW(),
+    sku.is_deleted = 0
+WHERE sku.period_id = 829100
+  AND sku.product_id BETWEEN 829101 AND 829156;
+
+INSERT IGNORE INTO sale_publish_product_item
+(id, period_id, publish_sku_id, city_id, station_id, product_id, sku_id, supplier_id, product_name, sku_name, front_category_id, root_category_id, main_image_url, image_json, sale_price, min_sale_price, max_sale_price, planned_stock_qty, sold_qty, locked_qty, available_qty, sku_count, available_sku_count, representative_flag, delivery_date, sale_start_time, sale_end_time, actual_cutoff_time, sort_no, status, create_time, update_time, is_deleted)
+SELECT data.publish_item_id, 829100, data.publish_sku_id, 440400, 829001, data.product_id, data.sku_id, 710001,
+       data.product_name, data.sku_name, data.front_category_id, data.root_category_id, data.image_url, JSON_ARRAY(data.image_url),
+       data.sale_price, data.sale_price, data.sale_price,
+       sku.planned_stock_qty, sku.sold_qty, sku.locked_qty, GREATEST(0, sku.planned_stock_qty - sku.sold_qty - sku.locked_qty),
+       1, 1, 1, period.delivery_date, period.sale_start_time, period.sale_end_time, period.actual_cutoff_time, data.sort_no, 1, NOW(), NOW(), 0
+FROM tmp_user_h5_zh_more_product data
+JOIN sale_publish_sku sku ON sku.id = data.publish_sku_id
+JOIN sale_publish_period period ON period.id = 829100;
+
+INSERT IGNORE INTO sale_publish_product_item
+(id, period_id, publish_sku_id, city_id, station_id, product_id, sku_id, supplier_id, product_name, sku_name, front_category_id, root_category_id, main_image_url, image_json, sale_price, min_sale_price, max_sale_price, planned_stock_qty, sold_qty, locked_qty, available_qty, sku_count, available_sku_count, representative_flag, delivery_date, sale_start_time, sale_end_time, actual_cutoff_time, sort_no, status, create_time, update_time, is_deleted)
+SELECT extra.publish_item_id, 829100, extra.publish_sku_id, 440400, 829001, extra.product_id, extra.sku_id, 710001,
+       product.product_name, sku.sku_name, product.front_category_id, product.stat_category_id, product.main_image_url, product.image_json,
+       pub.sale_price, pub.sale_price, pub.sale_price,
+       pub.planned_stock_qty, pub.sold_qty, pub.locked_qty, GREATEST(0, pub.planned_stock_qty - pub.sold_qty - pub.locked_qty),
+       1, 1, 0, period.delivery_date, period.sale_start_time, period.sale_end_time, period.actual_cutoff_time, extra.sort_no, 1, NOW(), NOW(), 0
+FROM (
+    SELECT 1663457 AS publish_item_id, 831457 AS publish_sku_id, 829101 AS product_id, 830457 AS sku_id, 201 AS sort_no
+    UNION ALL SELECT 1663458, 831458, 829101, 830458, 202
+    UNION ALL SELECT 1663459, 831459, 829108, 830459, 203
+    UNION ALL SELECT 1663460, 831460, 829108, 830460, 204
+) extra
+JOIN sale_publish_sku pub ON pub.id = extra.publish_sku_id
+JOIN prd_product product ON product.id = extra.product_id
+JOIN prd_sku sku ON sku.id = extra.sku_id
+JOIN sale_publish_period period ON period.id = 829100;
+
+UPDATE sale_publish_product_item item
+JOIN sale_publish_period period ON period.id = item.period_id
+JOIN sale_publish_sku sku ON sku.id = item.publish_sku_id
+JOIN prd_product product ON product.id = item.product_id
+JOIN prd_sku prdSku ON prdSku.id = item.sku_id
+SET item.product_name = product.product_name,
+    item.sku_name = prdSku.sku_name,
+    item.front_category_id = product.front_category_id,
+    item.root_category_id = product.stat_category_id,
+    item.main_image_url = product.main_image_url,
+    item.image_json = product.image_json,
+    item.sale_price = sku.sale_price,
+    item.planned_stock_qty = sku.planned_stock_qty,
+    item.sold_qty = sku.sold_qty,
+    item.locked_qty = sku.locked_qty,
+    item.available_qty = GREATEST(0, sku.planned_stock_qty - sku.sold_qty - sku.locked_qty),
+    item.delivery_date = period.delivery_date,
+    item.sale_start_time = period.sale_start_time,
+    item.sale_end_time = period.sale_end_time,
+    item.actual_cutoff_time = period.actual_cutoff_time,
+    item.status = 1,
+    item.update_time = NOW(),
+    item.is_deleted = 0
+WHERE item.city_id IN (440100, 440400)
+  AND item.station_id IN (720001, 829001)
+  AND item.is_deleted = 0;
+
+UPDATE sale_publish_product_item item
+JOIN (
+    SELECT
+        base.id,
+        MIN(CASE WHEN base.available_qty > 0 THEN base.sale_price ELSE NULL END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS min_sale_price,
+        MAX(CASE WHEN base.available_qty > 0 THEN base.sale_price ELSE NULL END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS max_sale_price,
+        COUNT(*) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS sku_count,
+        SUM(CASE WHEN base.available_qty > 0 THEN 1 ELSE 0 END) OVER (PARTITION BY base.period_id, base.station_id, base.product_id) AS available_sku_count,
+        CASE WHEN ROW_NUMBER() OVER (PARTITION BY base.period_id, base.station_id, base.product_id ORDER BY CASE WHEN base.available_qty > 0 THEN 0 ELSE 1 END, base.sale_price, base.id) = 1 THEN 1 ELSE 0 END AS representative_flag
+    FROM sale_publish_product_item base
+    WHERE base.city_id IN (440100, 440400)
+      AND base.station_id IN (720001, 829001)
+      AND base.is_deleted = 0
+) agg ON item.id = agg.id
+SET item.min_sale_price = COALESCE(agg.min_sale_price, item.sale_price),
+    item.max_sale_price = COALESCE(agg.max_sale_price, item.sale_price),
+    item.sku_count = agg.sku_count,
+    item.available_sku_count = agg.available_sku_count,
+    item.representative_flag = agg.representative_flag,
+    item.update_time = NOW();
+
+INSERT IGNORE INTO sale_activity_publish_item
+(id, activity_code, period_id, publish_item_id, city_id, station_id, sort_no, status, create_time, update_time, is_deleted)
+SELECT CASE data.activity_code
+           WHEN 'HOME_MAIN' THEN 170000000
+           WHEN 'ORCHARD_DIRECT' THEN 180000000
+           WHEN 'TODAY_NEW' THEN 190000000
+           ELSE 200000000
+       END + data.publish_item_id AS id,
+       data.activity_code, data.period_id, data.publish_item_id, data.city_id, data.station_id, data.sort_no, 1, NOW(), NOW(), 0
+FROM (
+    SELECT activity_code, period_id, publish_item_id, city_id, station_id, sort_no
+    FROM (
+        SELECT 'HOME_MAIN' AS activity_code, item.period_id, item.id AS publish_item_id, item.city_id, item.station_id,
+               ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+        FROM sale_publish_product_item item
+        WHERE item.status = 1 AND item.available_qty > 0 AND item.sale_start_time <= NOW() AND item.actual_cutoff_time >= NOW()
+        UNION ALL
+        SELECT 'ORCHARD_DIRECT', item.period_id, item.id, item.city_id, item.station_id,
+               ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+        FROM sale_publish_product_item item
+        WHERE item.status = 1 AND item.available_qty > 0 AND item.root_category_id = 750001 AND item.sale_start_time <= NOW() AND item.actual_cutoff_time >= NOW()
+        UNION ALL
+        SELECT 'TODAY_NEW', item.period_id, item.id, item.city_id, item.station_id,
+               ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.id DESC) AS sort_no
+        FROM sale_publish_product_item item
+        WHERE item.status = 1 AND item.available_qty > 0 AND item.sale_start_time <= NOW() AND item.actual_cutoff_time >= NOW()
+        UNION ALL
+        SELECT 'BREAKFAST_BAKERY', item.period_id, item.id, item.city_id, item.station_id,
+               ROW_NUMBER() OVER (PARTITION BY item.city_id, item.station_id ORDER BY item.sort_no, item.id) AS sort_no
+        FROM sale_publish_product_item item
+        WHERE item.status = 1 AND item.available_qty > 0 AND item.root_category_id = 810005 AND item.sale_start_time <= NOW() AND item.actual_cutoff_time >= NOW()
+    ) ranked
+    WHERE ranked.sort_no <= 8
+) data;
+
+UPDATE sale_activity_publish_item api
+JOIN sale_publish_product_item item ON item.id = api.publish_item_id
+SET api.period_id = item.period_id,
+    api.city_id = item.city_id,
+    api.station_id = item.station_id,
+    api.status = 1,
+    api.update_time = NOW(),
+    api.is_deleted = 0
+WHERE api.activity_code IN ('HOME_MAIN', 'ORCHARD_DIRECT', 'TODAY_NEW', 'BREAKFAST_BAKERY')
+  AND item.city_id IN (440100, 440400)
+  AND item.station_id IN (720001, 829001);
+
+DROP TEMPORARY TABLE IF EXISTS tmp_user_h5_zh_more_product;
+DROP TEMPORARY TABLE IF EXISTS tmp_user_h5_child_category_map;
+
 SET FOREIGN_KEY_CHECKS = 1;
 -- ============================
 -- 用户端 H5 图片上传接口说明

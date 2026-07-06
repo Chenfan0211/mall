@@ -13,6 +13,7 @@ import com.mall.common.exception.BusinessException;
 import com.mall.user.entity.OrdOrder;
 import com.mall.user.entity.PrdCategory;
 import com.mall.user.entity.PrdProduct;
+import com.mall.user.entity.SalePublishProductItem;
 import com.mall.user.entity.SalePublishPeriod;
 import com.mall.user.entity.SalePublishSku;
 import com.mall.user.entity.SysFileAsset;
@@ -23,6 +24,7 @@ import com.mall.user.mapper.OrdOrderItemMapper;
 import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
+import com.mall.user.mapper.SalePublishProductItemMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
 import com.mall.user.mapper.SalePublishSkuMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
@@ -34,8 +36,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class UserHomeServiceImplTest {
 
     @Mock
@@ -55,6 +60,9 @@ class UserHomeServiceImplTest {
 
     @Mock
     private SalePublishSkuMapper publishSkuMapper;
+
+    @Mock
+    private SalePublishProductItemMapper publishProductItemMapper;
 
     @Mock
     private OrdCartMapper cartMapper;
@@ -84,8 +92,7 @@ class UserHomeServiceImplTest {
         order.setId(761005L);
 
         when(userMapper.selectById(740001L)).thenReturn(user);
-        when(periodMapper.selectList(any())).thenReturn(List.of(onlinePeriod()));
-        when(publishSkuMapper.selectCount(any())).thenReturn(2L);
+        when(publishProductItemMapper.selectCount(any())).thenReturn(2L);
         when(cartMapper.selectCount(any())).thenReturn(2L);
         when(orderMapper.selectCount(any())).thenReturn(1L);
         when(orderMapper.selectList(any())).thenReturn(List.of(order));
@@ -119,7 +126,7 @@ class UserHomeServiceImplTest {
         query.setCityId(440100L);
         query.setStationId(720001L);
         when(userMapper.selectById(999001L)).thenReturn(null);
-        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(publishProductItemMapper.selectCount(any())).thenReturn(0L);
 
         final UserHomeDTO result = userHomeService.getHome(query);
 
@@ -143,9 +150,7 @@ class UserHomeServiceImplTest {
         query.setCityId(440100L);
         query.setStationId(720001L);
 
-        when(periodMapper.selectList(any())).thenReturn(List.of(onlinePeriod()));
-        when(publishSkuMapper.selectList(any())).thenReturn(List.of(publishSku()));
-        when(productMapper.selectBatchIds(any())).thenReturn(List.of(product()));
+        when(publishProductItemMapper.selectList(any())).thenReturn(List.of(publishItem()));
         when(categoryMapper.selectList(any())).thenReturn(List.of(category));
         when(fileAssetMapper.selectList(any())).thenReturn(List.of(icon), List.of(banner), List.of(promo));
 
@@ -160,7 +165,7 @@ class UserHomeServiceImplTest {
 
     @Test
     void getHomeAssets_noOnlineCategory_hideCategories() {
-        when(periodMapper.selectList(any())).thenReturn(List.of());
+        when(publishProductItemMapper.selectList(any())).thenReturn(List.of());
         when(fileAssetMapper.selectList(any())).thenReturn(List.of(), List.of(), List.of());
 
         final UserHomeAssetDTO result = userHomeService.getHomeAssets(new UserHomeAssetQueryVO());
@@ -188,6 +193,24 @@ class UserHomeServiceImplTest {
         publishSku.setLockedQty(0L);
         publishSku.setStatus(1L);
         return publishSku;
+    }
+
+    private SalePublishProductItem publishItem() {
+        final SalePublishProductItem item = new SalePublishProductItem();
+        item.setId(816001L);
+        item.setPeriodId(810900L);
+        item.setPublishSkuId(815001L);
+        item.setCityId(440100L);
+        item.setStationId(720001L);
+        item.setProductId(813001L);
+        item.setSkuId(814001L);
+        item.setFrontCategoryId(750001L);
+        item.setRootCategoryId(750001L);
+        item.setAvailableQty(9L);
+        item.setSaleStartTime(LocalDateTime.now().minusHours(1L));
+        item.setActualCutoffTime(LocalDateTime.now().plusHours(1L));
+        item.setStatus(1L);
+        return item;
     }
 
     private PrdProduct product() {

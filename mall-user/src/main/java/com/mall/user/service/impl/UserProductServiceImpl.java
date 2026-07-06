@@ -22,7 +22,9 @@ import com.mall.user.entity.OrdOrderItem;
 import com.mall.user.entity.PrdCategory;
 import com.mall.user.entity.PrdProduct;
 import com.mall.user.entity.PrdSku;
+import com.mall.user.entity.SaleActivityPublishItem;
 import com.mall.user.entity.SalePublishPeriod;
+import com.mall.user.entity.SalePublishProductItem;
 import com.mall.user.entity.SalePublishSku;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.entity.UsrBrowseHistory;
@@ -34,7 +36,9 @@ import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
+import com.mall.user.mapper.SaleActivityPublishItemMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
+import com.mall.user.mapper.SalePublishProductItemMapper;
 import com.mall.user.mapper.SalePublishSkuMapper;
 import com.mall.user.mapper.SysFileAssetMapper;
 import com.mall.user.mapper.UsrBrowseHistoryMapper;
@@ -87,6 +91,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     private final PrdSkuMapper skuMapper;
     private final SalePublishPeriodMapper periodMapper;
     private final SalePublishSkuMapper publishSkuMapper;
+    private final SalePublishProductItemMapper publishProductItemMapper;
+    private final SaleActivityPublishItemMapper activityPublishItemMapper;
     private final UsrUserFavoriteMapper favoriteMapper;
     private final UsrBrowseHistoryMapper browseHistoryMapper;
     private final UsrProductArrivalNoticeMapper arrivalNoticeMapper;
@@ -102,6 +108,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             final PrdSkuMapper skuMapper,
             final SalePublishPeriodMapper periodMapper,
             final SalePublishSkuMapper publishSkuMapper,
+            final SalePublishProductItemMapper publishProductItemMapper,
+            final SaleActivityPublishItemMapper activityPublishItemMapper,
             final UsrUserFavoriteMapper favoriteMapper,
             final UsrBrowseHistoryMapper browseHistoryMapper,
             final UsrProductArrivalNoticeMapper arrivalNoticeMapper,
@@ -115,6 +123,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         this.skuMapper = skuMapper;
         this.periodMapper = periodMapper;
         this.publishSkuMapper = publishSkuMapper;
+        this.publishProductItemMapper = publishProductItemMapper;
+        this.activityPublishItemMapper = activityPublishItemMapper;
         this.favoriteMapper = favoriteMapper;
         this.browseHistoryMapper = browseHistoryMapper;
         this.arrivalNoticeMapper = arrivalNoticeMapper;
@@ -127,7 +137,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     @Override
     public PageResult<CategoryDTO> pageCategories(final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
-        final Set<Long> onlineCategoryIds = listOnlineCategoryIds(safeQuery);
+        final Set<Long> onlineCategoryIds = listOnlineItemCategoryIds(safeQuery);
         if (onlineCategoryIds.isEmpty()) {
             return PageResult.of(0L, Collections.emptyList());
         }
@@ -169,79 +179,30 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     @Override
     public PageResult<UserProductCardDTO> pageProducts(final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
-        final List<SalePublishPeriod> periods = listOnlinePeriods(safeQuery);
-        if (periods.isEmpty()) {
-            return PageResult.of(0L, Collections.emptyList());
-        }
-        final Set<Long> productIds = listMatchedProductIds(safeQuery);
-        if (productIds.isEmpty()) {
-            return PageResult.of(0L, Collections.emptyList());
-        }
-        final Map<Long, SalePublishPeriod> periodMap = periods.stream()
-                .collect(Collectors.toMap(SalePublishPeriod::getId, Function.identity(), (left, right) -> left));
         if (Boolean.TRUE.equals(safeQuery.getMergeSku())) {
-            return pageMergedSkuProducts(safeQuery, periodMap, productIds);
+            return pageMergedPublishItems(safeQuery);
         }
-        final Page<SalePublishSku> page = publishSkuMapper.selectPage(
+        final Page<SalePublishProductItem> page = publishProductItemMapper.selectPage(
                 Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
-                buildPublishSkuWrapper(safeQuery, periodMap.keySet().stream().toList(), productIds));
-        final List<SalePublishSku> records = page.getRecords();
+                buildPublishItemWrapper(safeQuery));
+        final List<SalePublishProductItem> records = page.getRecords();
         if (records.isEmpty()) {
             return PageResult.of(page.getTotal(), Collections.emptyList());
         }
-        final Map<Long, PrdProduct> productMap = productMapper.selectBatchIds(records.stream()
-                        .map(SalePublishSku::getProductId)
-                        .distinct()
-                        .toList())
-                .stream()
-                .collect(Collectors.toMap(PrdProduct::getId, Function.identity()));
-        final Map<Long, PrdSku> skuMap = skuMapper.selectBatchIds(records.stream()
-                        .map(SalePublishSku::getSkuId)
-                        .distinct()
-                        .toList())
-                .stream()
-                .collect(Collectors.toMap(PrdSku::getId, Function.identity()));
-        final List<UserProductCardDTO> list = records.stream()
-                .filter(item -> productMap.containsKey(item.getProductId()) && skuMap.containsKey(item.getSkuId()))
-                .map(item -> toProductCard(
-                        item,
-                        productMap.get(item.getProductId()),
-                        skuMap.get(item.getSkuId()),
-                        periodMap.get(item.getPeriodId())))
-                .toList();
+        final List<UserProductCardDTO> list = records.stream().map(this::toProductCard).toList();
         return PageResult.of(page.getTotal(), list);
     }
 
-    private PageResult<UserProductCardDTO> pageMergedSkuProducts(
-            final UserProductQueryVO query,
-            final Map<Long, SalePublishPeriod> periodMap,
-            final Set<Long> productIds) {
-        final List<SalePublishSku> publishSkus = publishSkuMapper.selectList(new LambdaQueryWrapper<SalePublishSku>()
-                .in(SalePublishSku::getPeriodId, periodMap.keySet().stream().toList())
-                .in(productIds != null && !productIds.isEmpty(), SalePublishSku::getProductId, productIds)
-                .eq(query.getProductId() != null, SalePublishSku::getProductId, query.getProductId())
-                .eq(SalePublishSku::getStatus, ENABLED));
-        if (publishSkus.isEmpty()) {
+    private PageResult<UserProductCardDTO> pageMergedPublishItems(final UserProductQueryVO query) {
+        final List<SalePublishProductItem> items = publishProductItemMapper.selectList(buildPublishItemWrapper(query));
+        if (items.isEmpty()) {
             return PageResult.of(0L, Collections.emptyList());
         }
-        final Map<Long, PrdProduct> productMap = productMapper.selectBatchIds(publishSkus.stream()
-                        .map(SalePublishSku::getProductId)
-                        .distinct()
-                        .toList())
-                .stream()
-                .collect(Collectors.toMap(PrdProduct::getId, Function.identity()));
-        final Map<Long, PrdSku> skuMap = skuMapper.selectBatchIds(publishSkus.stream()
-                        .map(SalePublishSku::getSkuId)
-                        .distinct()
-                        .toList())
-                .stream()
-                .collect(Collectors.toMap(PrdSku::getId, Function.identity()));
-        final List<UserProductCardDTO> mergedList = publishSkus.stream()
-                .filter(item -> productMap.containsKey(item.getProductId()) && skuMap.containsKey(item.getSkuId()))
-                .collect(Collectors.groupingBy(SalePublishSku::getProductId, LinkedHashMap::new, Collectors.toList()))
+        final List<UserProductCardDTO> mergedList = items.stream()
+                .collect(Collectors.groupingBy(SalePublishProductItem::getProductId, LinkedHashMap::new, Collectors.toList()))
                 .values()
                 .stream()
-                .map(items -> toMergedProductCard(items, productMap, skuMap, periodMap))
+                .map(this::toMergedProductCard)
                 .filter(item -> item != null)
                 .sorted(mergedProductComparator(query))
                 .toList();
@@ -258,8 +219,35 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             return PageResult.of(0L, Collections.emptyList());
         }
         final UserProductQueryVO safeQuery = copyQuery(query);
-        applyActivityFilter(activityCode, safeQuery);
-        return pageProducts(safeQuery);
+        final List<SaleActivityPublishItem> activityItems = activityPublishItemMapper.selectList(
+                new LambdaQueryWrapper<SaleActivityPublishItem>()
+                        .eq(SaleActivityPublishItem::getActivityCode, activityCode)
+                        .eq(safeQuery.getCityId() != null, SaleActivityPublishItem::getCityId, safeQuery.getCityId())
+                        .eq(safeQuery.getStationId() != null, SaleActivityPublishItem::getStationId, safeQuery.getStationId())
+                        .eq(SaleActivityPublishItem::getStatus, ENABLED)
+                        .orderByAsc(SaleActivityPublishItem::getSortNo)
+                        .orderByDesc(SaleActivityPublishItem::getId));
+        if (activityItems.isEmpty()) {
+            return PageResult.of(0L, Collections.emptyList());
+        }
+        final Set<Long> publishItemIds = activityItems.stream()
+                .map(SaleActivityPublishItem::getPublishItemId)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        final List<SalePublishProductItem> publishItems = publishProductItemMapper.selectList(
+                buildPublishItemWrapper(safeQuery)
+                        .in(SalePublishProductItem::getId, publishItemIds));
+        final Map<Long, SalePublishProductItem> itemMap = publishItems.stream()
+                .collect(Collectors.toMap(SalePublishProductItem::getId, Function.identity(), (left, right) -> left));
+        final List<UserProductCardDTO> ordered = activityItems.stream()
+                .map(item -> itemMap.get(item.getPublishItemId()))
+                .filter(item -> item != null)
+                .map(this::toProductCard)
+                .toList();
+        final long pageNum = safeQuery.getPageNum() == null ? 1L : safeQuery.getPageNum();
+        final long pageSize = safeQuery.getPageSize() == null ? 20L : safeQuery.getPageSize();
+        final int fromIndex = (int) Math.min(ordered.size(), Math.max(0L, (pageNum - 1L) * pageSize));
+        final int toIndex = (int) Math.min(ordered.size(), fromIndex + pageSize);
+        return PageResult.of((long) ordered.size(), ordered.subList(fromIndex, toIndex));
     }
 
     @Override
@@ -641,6 +629,37 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return wrapper;
     }
 
+    private LambdaQueryWrapper<SalePublishProductItem> buildPublishItemWrapper(final UserProductQueryVO query) {
+        return buildPublishItemWrapper(query, true);
+    }
+
+    private LambdaQueryWrapper<SalePublishProductItem> buildPublishItemWrapper(
+            final UserProductQueryVO query,
+            final boolean onlyAvailable) {
+        final PrdCategory selectedCategory = query.getCategoryId() == null ? null : categoryMapper.selectById(query.getCategoryId());
+        final boolean selectedChildCategory = selectedCategory != null && zeroIfNull(selectedCategory.getParentId()) > 0L;
+        final LocalDateTime now = LocalDateTime.now();
+        final LambdaQueryWrapper<SalePublishProductItem> wrapper = new LambdaQueryWrapper<SalePublishProductItem>()
+                .eq(query.getPeriodId() != null, SalePublishProductItem::getPeriodId, query.getPeriodId())
+                .eq(query.getCityId() != null, SalePublishProductItem::getCityId, query.getCityId())
+                .eq(query.getStationId() != null, SalePublishProductItem::getStationId, query.getStationId())
+                .eq(query.getProductId() != null, SalePublishProductItem::getProductId, query.getProductId())
+                .eq(selectedCategory != null && selectedChildCategory, SalePublishProductItem::getFrontCategoryId, query.getCategoryId())
+                .eq(selectedCategory != null && !selectedChildCategory, SalePublishProductItem::getRootCategoryId, query.getCategoryId())
+                .eq(selectedCategory == null && query.getCategoryId() != null, SalePublishProductItem::getFrontCategoryId, query.getCategoryId())
+                .and(StringUtils.hasText(query.getKeyword()), nested -> nested
+                        .like(SalePublishProductItem::getProductName, query.getKeyword())
+                        .or()
+                        .like(SalePublishProductItem::getSkuName, query.getKeyword()))
+                .eq(query.getDeliveryDate() != null, SalePublishProductItem::getDeliveryDate, query.getDeliveryDate())
+                .eq(SalePublishProductItem::getStatus, ENABLED)
+                .le(SalePublishProductItem::getSaleStartTime, now)
+                .ge(SalePublishProductItem::getActualCutoffTime, now)
+                .gt(onlyAvailable, SalePublishProductItem::getAvailableQty, 0L);
+        applyProductItemSort(wrapper, query);
+        return wrapper;
+    }
+
     private UserProductQueryVO safeQuery(final UserProductQueryVO query) {
         return query == null ? new UserProductQueryVO() : query;
     }
@@ -673,27 +692,6 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return target;
     }
 
-    private void applyActivityFilter(final String activityCode, final UserProductQueryVO query) {
-        if ("ORCHARD_DIRECT".equals(activityCode) || "HOME_MAIN".equals(activityCode)) {
-            applyKeywordIfEmpty(query, "果");
-            return;
-        }
-        if ("TODAY_NEW".equals(activityCode)) {
-            query.setSortField("new");
-            query.setSortOrder("desc");
-            return;
-        }
-        if ("BREAKFAST_BAKERY".equals(activityCode)) {
-            applyKeywordIfEmpty(query, "早餐");
-        }
-    }
-
-    private void applyKeywordIfEmpty(final UserProductQueryVO query, final String keyword) {
-        if (!StringUtils.hasText(query.getKeyword())) {
-            query.setKeyword(keyword);
-        }
-    }
-
     private void applyProductSort(final LambdaQueryWrapper<SalePublishSku> wrapper, final UserProductQueryVO query) {
         final String sortField = query.getSortField();
         final boolean asc = "asc".equalsIgnoreCase(query.getSortOrder());
@@ -703,6 +701,20 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             wrapper.orderBy(true, asc, SalePublishSku::getSalePrice);
         }
         wrapper.orderByDesc(SalePublishSku::getId);
+    }
+
+    private void applyProductItemSort(final LambdaQueryWrapper<SalePublishProductItem> wrapper, final UserProductQueryVO query) {
+        final String sortField = query.getSortField();
+        final boolean asc = "asc".equalsIgnoreCase(query.getSortOrder());
+        if ("sales".equalsIgnoreCase(sortField)) {
+            wrapper.orderBy(true, asc, SalePublishProductItem::getSoldQty);
+        } else if ("price".equalsIgnoreCase(sortField)) {
+            wrapper.orderBy(true, asc, SalePublishProductItem::getSalePrice);
+        } else if ("new".equalsIgnoreCase(sortField)) {
+            wrapper.orderBy(true, asc, SalePublishProductItem::getCreateTime);
+        }
+        wrapper.orderByAsc(SalePublishProductItem::getSortNo)
+                .orderByDesc(SalePublishProductItem::getId);
     }
 
     private Set<Long> listMatchedProductIds(final UserProductQueryVO query) {
@@ -739,6 +751,13 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .filter(product -> ENABLED.equals(product.getSaleStatus()))
                 .filter(product -> product.getFrontCategoryId() != null)
                 .map(PrdProduct::getFrontCategoryId)
+                .collect(Collectors.toSet());
+    }
+
+    private Set<Long> listOnlineItemCategoryIds(final UserProductQueryVO query) {
+        return publishProductItemMapper.selectList(buildPublishItemWrapper(query)).stream()
+                .map(SalePublishProductItem::getFrontCategoryId)
+                .filter(id -> id != null)
                 .collect(Collectors.toSet());
     }
 
@@ -843,6 +862,31 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return dto;
     }
 
+    private UserProductCardDTO toProductCard(final SalePublishProductItem item) {
+        final UserProductCardDTO dto = new UserProductCardDTO();
+        dto.setPublishSkuId(item.getPublishSkuId());
+        dto.setPeriodId(item.getPeriodId());
+        dto.setProductId(item.getProductId());
+        dto.setSkuId(item.getSkuId());
+        dto.setProductName(item.getProductName());
+        dto.setSkuName(item.getSkuName());
+        dto.setMainImageUrl(item.getMainImageUrl());
+        dto.setSalePrice(item.getSalePrice());
+        dto.setLimitQty(0L);
+        dto.setMinBuyQty(1L);
+        dto.setPlannedStockQty(zeroIfNull(item.getPlannedStockQty()));
+        dto.setSoldQty(zeroIfNull(item.getSoldQty()));
+        dto.setLockedQty(zeroIfNull(item.getLockedQty()));
+        dto.setAvailableQty(zeroIfNull(item.getAvailableQty()));
+        dto.setSkuCount(zeroIfNull(item.getSkuCount()));
+        dto.setAvailableSkuCount(zeroIfNull(item.getAvailableSkuCount()));
+        dto.setMinSalePrice(item.getMinSalePrice());
+        dto.setMaxSalePrice(item.getMaxSalePrice());
+        dto.setDeliveryDate(item.getDeliveryDate());
+        dto.setSaleEndTime(item.getSaleEndTime());
+        return dto;
+    }
+
     private UserProductCardDTO toMergedProductCard(
             final List<SalePublishSku> publishSkus,
             final Map<Long, PrdProduct> productMap,
@@ -894,6 +938,46 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return dto;
     }
 
+    private UserProductCardDTO toMergedProductCard(final List<SalePublishProductItem> items) {
+        if (items.isEmpty()) {
+            return null;
+        }
+        final SalePublishProductItem representative = items.stream()
+                .filter(item -> zeroIfNull(item.getAvailableQty()) > 0L)
+                .min(Comparator.comparing(SalePublishProductItem::getSalePrice, Comparator.nullsLast(BigDecimal::compareTo))
+                        .thenComparing(SalePublishProductItem::getId, Comparator.nullsLast(Long::compareTo)))
+                .orElse(items.get(0));
+        final UserProductCardDTO dto = toProductCard(representative);
+        final long soldQty = items.stream().mapToLong(item -> zeroIfNull(item.getSoldQty())).sum();
+        final long lockedQty = items.stream().mapToLong(item -> zeroIfNull(item.getLockedQty())).sum();
+        final long plannedQty = items.stream().mapToLong(item -> zeroIfNull(item.getPlannedStockQty())).sum();
+        final long availableQty = items.stream().mapToLong(item -> zeroIfNull(item.getAvailableQty())).sum();
+        final List<SalePublishProductItem> priceItems = items.stream()
+                .filter(item -> zeroIfNull(item.getAvailableQty()) > 0L)
+                .toList();
+        final List<SalePublishProductItem> effectivePriceItems = priceItems.isEmpty() ? items : priceItems;
+        final BigDecimal minPrice = effectivePriceItems.stream()
+                .map(SalePublishProductItem::getSalePrice)
+                .filter(price -> price != null)
+                .min(BigDecimal::compareTo)
+                .orElse(dto.getSalePrice());
+        final BigDecimal maxPrice = effectivePriceItems.stream()
+                .map(SalePublishProductItem::getSalePrice)
+                .filter(price -> price != null)
+                .max(BigDecimal::compareTo)
+                .orElse(dto.getSalePrice());
+        dto.setSalePrice(minPrice);
+        dto.setMinSalePrice(minPrice);
+        dto.setMaxSalePrice(maxPrice);
+        dto.setPlannedStockQty(plannedQty);
+        dto.setSoldQty(soldQty);
+        dto.setLockedQty(lockedQty);
+        dto.setAvailableQty(availableQty);
+        dto.setSkuCount((long) items.size());
+        dto.setAvailableSkuCount(items.stream().filter(item -> zeroIfNull(item.getAvailableQty()) > 0L).count());
+        return dto;
+    }
+
     private Comparator<UserProductCardDTO> mergedProductComparator(final UserProductQueryVO query) {
         final boolean asc = "asc".equalsIgnoreCase(query.getSortOrder());
         Comparator<UserProductCardDTO> comparator;
@@ -913,19 +997,9 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     private List<UserProductSkuDTO> listProductSkus(final UserProductQueryVO query) {
-        final List<SalePublishPeriod> periods = listOnlinePeriods(query);
-        if (periods.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final Set<Long> productIds = listMatchedProductIds(query);
-        if (productIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final Map<Long, SalePublishPeriod> periodMap = periods.stream()
-                .collect(Collectors.toMap(SalePublishPeriod::getId, Function.identity(), (left, right) -> left));
-        return publishSkuMapper.selectList(buildPublishSkuWrapper(query, periodMap.keySet().stream().toList(), productIds))
+        return publishProductItemMapper.selectList(buildPublishItemWrapper(query, false))
                 .stream()
-                .map(item -> toProductSku(item, skuMapper.selectById(item.getSkuId()), periodMap.get(item.getPeriodId())))
+                .map(item -> toProductSku(item, skuMapper.selectById(item.getSkuId())))
                 .filter(item -> item != null)
                 .toList();
     }
@@ -952,6 +1026,27 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         if (period != null) {
             dto.setDeliveryDate(period.getDeliveryDate());
         }
+        return dto;
+    }
+
+    private UserProductSkuDTO toProductSku(
+            final SalePublishProductItem item,
+            final PrdSku sku) {
+        if (sku == null || !ENABLED.equals(sku.getStatus())) {
+            return null;
+        }
+        final UserProductSkuDTO dto = new UserProductSkuDTO();
+        dto.setPublishSkuId(item.getPublishSkuId());
+        dto.setPeriodId(item.getPeriodId());
+        dto.setSkuId(item.getSkuId());
+        dto.setSkuName(item.getSkuName());
+        dto.setSaleSpecText(sku.getSaleSpecText());
+        dto.setBaseUnit(sku.getBaseUnit());
+        dto.setSalePrice(item.getSalePrice());
+        dto.setLimitQty(0L);
+        dto.setMinBuyQty(1L);
+        dto.setAvailableQty(zeroIfNull(item.getAvailableQty()));
+        dto.setDeliveryDate(item.getDeliveryDate());
         return dto;
     }
 
@@ -988,41 +1083,19 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             return Collections.emptyList();
         }
         final UserProductQueryVO query = copyQuery(sourceQuery);
-        query.setPageNum(1L);
-        query.setPageSize(Math.max(1L, (long) productIds.size()));
         query.setProductId(null);
-        query.setMergeSku(true);
-        final List<SalePublishPeriod> periods = listOnlinePeriods(query);
-        if (periods.isEmpty()) {
+        final List<SalePublishProductItem> publishItems = publishProductItemMapper.selectList(buildPublishItemWrapper(query)
+                .in(SalePublishProductItem::getProductId, productIds));
+        if (publishItems.isEmpty()) {
             return Collections.emptyList();
         }
-        final Map<Long, SalePublishPeriod> periodMap = periods.stream()
-                .collect(Collectors.toMap(SalePublishPeriod::getId, Function.identity(), (left, right) -> left));
-        final List<SalePublishSku> publishSkus = publishSkuMapper.selectList(new LambdaQueryWrapper<SalePublishSku>()
-                .in(SalePublishSku::getPeriodId, periodMap.keySet().stream().toList())
-                .in(SalePublishSku::getProductId, productIds)
-                .eq(SalePublishSku::getStatus, ENABLED));
-        if (publishSkus.isEmpty()) {
-            return Collections.emptyList();
-        }
-        final Map<Long, PrdProduct> productMap = productMapper.selectBatchIds(productIds).stream()
-                .filter(product -> PRODUCT_AUDIT_PASS.equals(product.getAuditStatus()))
-                .filter(product -> ENABLED.equals(product.getSaleStatus()))
-                .collect(Collectors.toMap(PrdProduct::getId, Function.identity()));
-        final Map<Long, PrdSku> skuMap = skuMapper.selectBatchIds(publishSkus.stream()
-                        .map(SalePublishSku::getSkuId)
-                        .distinct()
-                        .toList())
-                .stream()
-                .collect(Collectors.toMap(PrdSku::getId, Function.identity()));
-        final Map<Long, UserProductCardDTO> cardMap = publishSkus.stream()
-                .filter(item -> productMap.containsKey(item.getProductId()) && skuMap.containsKey(item.getSkuId()))
-                .collect(Collectors.groupingBy(SalePublishSku::getProductId, LinkedHashMap::new, Collectors.toList()))
+        final Map<Long, UserProductCardDTO> cardMap = publishItems.stream()
+                .collect(Collectors.groupingBy(SalePublishProductItem::getProductId, LinkedHashMap::new, Collectors.toList()))
                 .entrySet()
                 .stream()
                 .map(entry -> Map.entry(
                         entry.getKey(),
-                        toMergedProductCard(entry.getValue(), productMap, skuMap, periodMap)))
+                        toMergedProductCard(entry.getValue())))
                 .filter(entry -> entry.getValue() != null)
                 .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
         return productIds.stream()
