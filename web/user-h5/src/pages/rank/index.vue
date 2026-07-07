@@ -35,7 +35,7 @@
         <button
           class="product-fav-btn"
           :class="{ active: state.favorites.has(item.productId) }"
-          @click.stop="toggleFavorite(item.productId)"
+          @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
         >
           {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
         </button>
@@ -44,7 +44,7 @@
         <view class="rank-product-body">
           <h4>{{ item.productName }}</h4>
           <p>{{ productSpecText(item) }}</p>
-          <span class="rank-hot">近7日销量{{ formatRankSales(item.soldQty) }}份</span>
+          <span class="rank-hot">累计销量{{ formatRankSales(item.soldQty) }}份</span>
           <view class="shop-sale-meta">
             <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
             <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
@@ -57,7 +57,7 @@
               <b>¥{{ item.salePrice }}</b>
               <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
             </view>
-            <button @click.stop="isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)">
+            <button @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)">
               {{ isSoldout(item) ? '到货提醒' : '立即加购' }}
             </button>
           </view>
@@ -80,7 +80,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import EmptyActionCard from '@/components/EmptyActionCard.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
@@ -102,20 +102,15 @@ const activeRankKey = ref('fresh');
 const activeSort = ref('推荐');
 const sortTabs = ['推荐', '销量', '上新', '价格'];
 const rankTabs = [
-    { key: 'fresh', short: '鲜果榜', name: '自提点热卖鲜果榜', rule: '按当前自提点近 7 日销量与可售库存综合排序' },
-    { key: 'breakfast', short: '早餐榜', name: '早餐烘焙人气榜', rule: '优先展示次日可提的早餐和乳品组合' },
-    { key: 'family', short: '家庭榜', name: '家庭囤货必买榜', rule: '覆盖粮油、蛋奶、蔬菜等高频复购商品' }
+    { key: 'fresh', short: '鲜果榜', name: '自提点热卖鲜果榜', rule: '按真实累计销量排序的水果鲜食热卖榜', categoryId: 750001 },
+    { key: 'breakfast', short: '早餐榜', name: '早餐烘焙人气榜', rule: '按真实累计销量排序的早餐烘焙人气榜', categoryId: 810005 },
+    { key: 'family', short: '家庭榜', name: '家庭囤货必买榜', rule: '按真实累计销量排序的全品类热卖榜', categoryId: undefined as number | undefined }
 ];
 
 const activeRank = computed(() => rankTabs.find((item) => item.key === activeRankKey.value) || rankTabs[0]);
 const sortedProducts = computed(() => {
+    // 榜单顺序由后端按真实累计销量返回；此处仅处理用户切换的排序维度，不再前端伪造分榜
     const list = [...products.value];
-    if (activeRankKey.value === 'breakfast') {
-        list.sort((left, right) => Number(/早餐|牛奶|吐司/.test(`${right.productName}${right.saleSpecText}`)) - Number(/早餐|牛奶|吐司/.test(`${left.productName}${left.saleSpecText}`)));
-    }
-    if (activeRankKey.value === 'family') {
-        list.sort((left, right) => Number(/米|油|蛋|菜/.test(`${right.productName}${right.saleSpecText}`)) - Number(/米|油|蛋|菜/.test(`${left.productName}${left.saleSpecText}`)));
-    }
     if (activeSort.value === '销量' || activeSort.value === '推荐') {
         list.sort((left, right) => Number(right.soldQty || 0) - Number(left.soldQty || 0));
     }
@@ -137,6 +132,7 @@ async function loadData() {
                 userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
+                categoryId: activeRank.value.categoryId,
                 mergeSku: true,
                 sortField: 'sales',
                 sortOrder: 'desc'
@@ -160,7 +156,20 @@ function addProduct(item: UserProductCardDTO) {
     addProductToCart(item);
 }
 
+// 守卫：卡片内按钮点击后短暂抑制卡片跳转，避免 H5 冒泡导致点购物车图标却跳详情。
+let cardTapSuppressed = false;
+function suppressCardTap() {
+    cardTapSuppressed = true;
+    setTimeout(() => {
+        cardTapSuppressed = false;
+    }, 350);
+}
+
 function openDetail(productId: number) {
+    if (cardTapSuppressed) {
+        cardTapSuppressed = false;
+        return;
+    }
     navigateUser(`/pages/product/detail?id=${productId}`);
 }
 
@@ -169,8 +178,8 @@ function goHome() {
 }
 
 function formatRankSales(value?: number) {
-    const num = Number(value || 0) * 7;
-    return num >= 10000 ? `${(num / 10000).toFixed(1)}万+` : `${num}+`;
+    const num = Number(value || 0);
+    return num >= 10000 ? `${(num / 10000).toFixed(1)}万+` : `${num}`;
 }
 
 function backgroundImageStyle(url?: string) {
@@ -178,6 +187,10 @@ function backgroundImageStyle(url?: string) {
         backgroundImage: `url("${url || fallbackProductImages[0]}")`
     };
 }
+
+watch(activeRankKey, () => {
+    void loadData();
+});
 
 onMounted(() => {
     void loadData();

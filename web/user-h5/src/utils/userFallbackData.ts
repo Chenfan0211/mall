@@ -103,9 +103,11 @@ export function productPickupText(value?: string) {
 }
 
 export function productOldPrice(item: UserProductCardDTO) {
-    const value = Number(item.salePrice || item.minSalePrice || 0);
-    if (!Number.isFinite(value) || value <= 0) {
+    // 原价(划线价)取后端市场价，仅在高于售价时展示；不再前端伪造。
+    const market = Number(item.marketPrice || 0);
+    const sale = Number(item.salePrice || item.minSalePrice || 0);
+    if (!Number.isFinite(market) || market <= 0 || market <= sale) {
         return '';
     }
-    return (value * 1.25).toFixed(2);
+    return market.toFixed(2);
 }

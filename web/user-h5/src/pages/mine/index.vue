@@ -6,14 +6,14 @@
           <view class="avatar-img" aria-label="微信头像">{{ state.user.avatarText }}</view>
           <view class="mine-profile">
             <h2>{{ state.user.nickname }}</h2>
-            <view class="member-chip">会员ID {{ state.user.id }} <span>鲜选会员</span></view>
+            <view class="member-chip">会员ID {{ state.user.id }} <span>{{ state.user.memberLevelName || '普通会员' }}</span></view>
           </view>
         </view>
       </view>
 
       <view class="mine-vip-card">
         <view>
-          <b>鲜选会员</b>
+          <b>{{ state.user.memberLevelName || '普通会员' }}</b>
           <span>本月已下单 {{ completedOrderCount }} 次</span>
         </view>
       </view>
@@ -111,7 +111,8 @@ import {
     pageMessages,
     pageProductNotices,
     pageReceivers,
-    pageOrders
+    pageOrders,
+    getUserProfile
 } from '@/api/user';
 
 const state = useUserState();
@@ -242,7 +243,27 @@ async function loadServiceCounts() {
         console.info('我的服务统计接口加载失败，服务角标保持 0', error);
     }
 }
+async function loadProfile() {
+    try {
+        const profile = await getUserProfile({ userId: state.user.id }, { silent: true });
+        if (profile) {
+            if (profile.nickname) {
+                state.user.nickname = profile.nickname;
+                state.user.avatarText = profile.nickname.slice(-1);
+            }
+            if (profile.mobile) {
+                state.user.mobile = profile.mobile;
+            }
+            state.user.avatarUrl = profile.avatarUrl;
+            state.user.memberLevelName = profile.memberLevelName;
+        }
+    } catch {
+        // 保底：接口不可用时保持当前展示
+    }
+}
+
 onMounted(() => {
+    void loadProfile();
     void loadServiceCounts();
 });
 </script>
@@ -251,7 +272,7 @@ onMounted(() => {
 .mine-page {
   min-height: 100vh;
   padding: 0 0 172rpx;
-  background: #f7f1ea;
+  background: $c-bg;
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -279,7 +300,7 @@ onMounted(() => {
   height: 108rpx;
   pointer-events: none;
   content: "";
-  background: linear-gradient(180deg, transparent, #f7f1ea);
+  background: linear-gradient(180deg, transparent, $c-bg);
 }
 
 .mine-hero-row {
@@ -298,7 +319,7 @@ onMounted(() => {
   width: 144rpx;
   min-width: 144rpx;
   height: 144rpx;
-  color: #c2412d;
+  color: $c-primary-ink;
   background: #fff7ef;
   border-radius: 40rpx;
   box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, 0.6), 0 20rpx 48rpx rgba(0, 0, 0, 0.18);
@@ -365,7 +386,7 @@ onMounted(() => {
 }
 
 .mine-vip-card b {
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
   line-height: 1;
@@ -394,13 +415,15 @@ onMounted(() => {
   justify-content: space-between;
   gap: 16rpx;
   margin: 0 0 28rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 38rpx;
   font-weight: 900;
   line-height: 1.15;
 }
 
 .mine-card h3 .btn {
+  flex: 0 0 auto;
+  margin-left: auto;
   min-height: 68rpx;
   padding: 0 24rpx;
   color: #d84d38 !important;
@@ -434,7 +457,7 @@ onMounted(() => {
   justify-items: center;
   gap: 10rpx;
   min-width: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
   line-height: 1.15;
@@ -494,7 +517,7 @@ onMounted(() => {
 .station-card {
   min-height: 232rpx;
   padding: 28rpx;
-  color: #172033;
+  color: $c-text;
   background: #fffaf6;
   border: 1rpx solid #efd6ca;
   border-radius: 24rpx;
@@ -545,9 +568,9 @@ onMounted(() => {
 .mine-logout button {
   width: 100%;
   min-height: 88rpx;
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: #ffffff !important;
-  border: 1rpx solid #f2d6c4;
+  border: 1rpx solid $c-primary-border;
   box-shadow: none;
 }
 
@@ -572,7 +595,7 @@ onMounted(() => {
   height: 108rpx;
   pointer-events: none;
   content: "";
-  background: linear-gradient(180deg, transparent, #f7f1ea);
+  background: linear-gradient(180deg, transparent, $c-bg);
 }
 
 .mine-login-hero > view {
@@ -608,7 +631,7 @@ onMounted(() => {
 }
 
 .mine-login-card b {
-  color: #172033;
+  color: $c-text;
   font-size: 34rpx;
 }
 
@@ -621,15 +644,15 @@ onMounted(() => {
 .mine-login-card button {
   min-height: 80rpx;
   color: #ffffff !important;
-  background: linear-gradient(135deg, #e85d3f, #f28a42) !important;
+  background: linear-gradient(135deg, $c-primary, $c-primary-warm) !important;
   border-radius: 999rpx;
   font-weight: 900;
 }
 
 .mine-login-card button.plain {
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: #fff0e8 !important;
-  border: 1rpx solid #f2d6c4;
+  border: 1rpx solid $c-primary-border;
 }
 
 .login-view-card {
@@ -646,7 +669,7 @@ onMounted(() => {
   min-height: 116rpx;
   padding: 20rpx;
   background: #fffaf6;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 22rpx;
 }
 
@@ -661,14 +684,14 @@ onMounted(() => {
 }
 
 .mine-asset-group b {
-  color: #172033;
+  color: $c-text;
   font-size: 27rpx;
   font-weight: 900;
 }
 
 .mine-asset-group span {
   margin-top: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   line-height: 1.38;
 }

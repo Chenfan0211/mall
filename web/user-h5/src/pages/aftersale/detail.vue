@@ -301,7 +301,7 @@ onMounted(() => {
 .order-detail-page {
   min-height: 100vh;
   padding-bottom: 236rpx;
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .order-detail-hero {
@@ -309,7 +309,7 @@ onMounted(() => {
   min-height: 472rpx;
   overflow: hidden;
   color: #ffffff;
-  background: #172033;
+  background: $c-text;
   border-radius: 0;
 }
 
@@ -361,7 +361,7 @@ onMounted(() => {
   height: 60rpx;
   min-height: 60rpx;
   padding: 0;
-  color: #d94b34 !important;
+  color: $c-primary-deep !important;
   background: rgba(255, 255, 255, 0.9) !important;
   border-radius: 50% !important;
   box-shadow: none;
@@ -442,14 +442,14 @@ onMounted(() => {
 
 .order-info-card h3 {
   margin: 0 0 12rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
 
 .order-info-card p {
   margin: 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -466,13 +466,13 @@ onMounted(() => {
 }
 
 .detail-field span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .detail-field b {
   min-width: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 25rpx;
   font-weight: 900;
   text-align: right;
@@ -507,12 +507,12 @@ onMounted(() => {
 }
 
 .order-product-date-row {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .order-product-date-row span {
-  color: #e85d3f;
+  color: $c-primary;
   font-weight: 900;
 }
 
@@ -525,13 +525,13 @@ onMounted(() => {
 }
 
 .order-product-main h4 {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
 .order-product-main p {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -541,7 +541,7 @@ onMounted(() => {
 }
 
 .order-product-price-qty b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 28rpx;
 }
 
@@ -556,7 +556,7 @@ onMounted(() => {
   min-width: 18rpx;
   height: 18rpx;
   margin-top: 8rpx;
-  background: #e85d3f;
+  background: $c-primary;
   border-radius: 50%;
 }
 
@@ -567,14 +567,14 @@ onMounted(() => {
 }
 
 .timeline-row b {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
 }
 
 .timeline-row span,
 .timeline-row em {
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-style: normal;
 }
@@ -584,16 +584,16 @@ onMounted(() => {
   display: grid;
   gap: 18rpx;
   padding: 30rpx;
-  color: #172033;
+  color: $c-text;
   background: #ffffff;
-  border: 1rpx solid #f1d8cb;
+  border: 1rpx solid $c-line;
   border-radius: 36rpx;
   box-shadow: 0 24rpx 48rpx rgba(126, 76, 49, 0.08);
 }
 
 .after-sale-progress-card > b,
 .refund-breakdown-card > b {
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -607,9 +607,9 @@ onMounted(() => {
 .after-sale-progress-list span {
   min-height: 48rpx;
   padding: 0 18rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 999rpx;
   font-size: 25rpx;
   font-weight: 900;
@@ -618,8 +618,8 @@ onMounted(() => {
 
 .after-sale-progress-list span.active {
   color: #ffffff;
-  background: #e85d3f;
-  border-color: #e85d3f;
+  background: $c-primary;
+  border-color: $c-primary;
 }
 
 .refund-breakdown-grid {
@@ -633,9 +633,9 @@ onMounted(() => {
   gap: 8rpx;
   min-width: 0;
   padding: 18rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 20rpx;
   font-size: 25rpx;
   font-weight: 800;
@@ -643,7 +643,7 @@ onMounted(() => {
 
 .refund-breakdown-grid em {
   overflow: hidden;
-  color: #f20d0d;
+  color: $c-price;
   font-size: 30rpx;
   font-style: normal;
   font-weight: 900;
@@ -664,7 +664,7 @@ onMounted(() => {
   margin: 0 auto;
   padding: 16rpx 24rpx 28rpx;
   background: rgba(255, 250, 247, 0.98);
-  border-top: 1rpx solid #f0dfd6;
+  border-top: 1rpx solid $c-line;
   box-shadow: 0 -14rpx 30rpx rgba(23, 32, 51, 0.12);
   backdrop-filter: blur(10rpx);
 }
@@ -672,9 +672,9 @@ onMounted(() => {
 .detail-action-row button {
   flex: 1;
   min-height: 88rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   border-radius: 28rpx !important;
   font-size: 26rpx;
   box-shadow: none;
@@ -683,7 +683,7 @@ onMounted(() => {
 
 .detail-action-row button.primary {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
 }
 
 .detail-action-row button[disabled] {

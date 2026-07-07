@@ -11,8 +11,11 @@ import com.mall.api.user.vo.UserCommentSubmitVO;
 import com.mall.api.user.vo.UserFavoriteVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
+import java.util.List;
 
 public interface UserProductService {
+
+    List<String> hotKeywords(UserProductQueryVO query);
 
     PageResult<CategoryDTO> pageCategories(UserProductQueryVO query);
 

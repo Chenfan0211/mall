@@ -3,6 +3,7 @@ package com.mall.user.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.mall.api.user.dto.UserAccountSecurityDTO;
+import com.mall.api.user.dto.UserProfileDTO;
 import com.mall.api.user.dto.UserPickupPersonDTO;
 import com.mall.api.user.dto.UserStationApplyDTO;
 import com.mall.api.user.vo.UserPickupPersonVO;
@@ -219,6 +220,31 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
         dto.setCanCancel(uncompletedOrders == 0L && processingAfterSales == 0L);
         dto.setBlockReason(Boolean.TRUE.equals(dto.getCanCancel()) ? null : "存在未完成订单或处理中售后");
         return dto;
+    }
+
+    @Override
+    public UserProfileDTO getUserProfile(final UserProfileQueryVO query) {
+        final UserProfileQueryVO safeQuery = validateUserQuery(query);
+        final UsrUser user = loadUser(safeQuery.getUserId());
+        final UserProfileDTO dto = new UserProfileDTO();
+        dto.setUserId(user.getId());
+        dto.setNickname(user.getNickname());
+        dto.setAvatarUrl(user.getAvatarUrl());
+        dto.setMobile(maskMobile(user.getMobile()));
+        final long level = user.getMemberLevel() == null ? 0L : user.getMemberLevel();
+        dto.setMemberLevel(level);
+        dto.setMemberLevelName(memberLevelName(level));
+        return dto;
+    }
+
+    private String memberLevelName(final long level) {
+        if (level >= 2L) {
+            return "鲜选VIP";
+        }
+        if (level == 1L) {
+            return "鲜选会员";
+        }
+        return "普通用户";
     }
 
     @Override

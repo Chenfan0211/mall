@@ -31,45 +31,46 @@
         :class="{ soldout: isSoldout(item) }"
         @click="openDetail(item.productId)"
       >
-        <button
-          class="product-fav-btn"
-          :class="{ active: state.favorites.has(item.productId) }"
-          @click.stop="toggleFavorite(item.productId)"
-        >
-          {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
-        </button>
         <view class="shop-product-media">
           <view class="shop-product-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
+          <button
+            class="product-fav-btn"
+            :class="{ active: state.favorites.has(item.productId) }"
+            @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
+          >
+            {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
+          </button>
+          <span class="shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
         </view>
         <view class="shop-product-info">
           <h4>{{ item.productName }}</h4>
           <view class="shop-product-spec">{{ productSpecText(item) }}</view>
-          <view class="price-row">
-            <span class="shop-price">¥{{ item.salePrice }}</span>
-            <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
-          </view>
-          <view class="shop-sale-meta">
-            <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
-            <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+          <view class="shop-product-foot">
+            <view class="price-block">
+              <view class="price-row">
+                <span class="shop-price">¥{{ item.salePrice }}</span>
+                <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+              </view>
+              <view class="shop-sale-meta">
+                <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
+                <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+              </view>
+            </view>
+            <button
+              class="round-add"
+              :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
+              @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="8.8" cy="20" r="1.5"></circle>
+                <circle cx="17.8" cy="20" r="1.5"></circle>
+                <path d="M3.5 4.5h2.4L8 15.7h9.7l2.2-7.8H7.2"></path>
+                <path d="M15.8 4.2v6.4"></path>
+                <path d="M12.6 7.4H19"></path>
+              </svg>
+            </button>
           </view>
         </view>
-        <view class="shop-product-tag-row">
-          <span class="shop-product-date">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
-          <button class="rank-line" @click.stop="openRank">鲜选榜单</button>
-        </view>
-        <button
-          class="round-add"
-          :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
-          @click.stop="isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="8.8" cy="20" r="1.5"></circle>
-            <circle cx="17.8" cy="20" r="1.5"></circle>
-            <path d="M3.5 4.5h2.4L8 15.7h9.7l2.2-7.8H7.2"></path>
-            <path d="M15.8 4.2v6.4"></path>
-            <path d="M12.6 7.4H19"></path>
-          </svg>
-        </button>
       </view>
 
       <EmptyActionCard
@@ -190,10 +191,28 @@ function addProduct(item: UserProductCardDTO) {
         navigateUser('/pages/login/index');
         return;
     }
+    // 多规格商品需先选择规格，跳转详情页选规格后再加入购物车
+    if (Number(item.skuCount || 1) > 1) {
+        openDetail(item.productId);
+        return;
+    }
     addProductToCart(item);
 }
 
+// 守卫：卡片内按钮点击后短暂抑制卡片跳转，避免 H5 冒泡导致点购物车图标却跳详情。
+let cardTapSuppressed = false;
+function suppressCardTap() {
+    cardTapSuppressed = true;
+    setTimeout(() => {
+        cardTapSuppressed = false;
+    }, 350);
+}
+
 function openDetail(productId: number) {
+    if (cardTapSuppressed) {
+        cardTapSuppressed = false;
+        return;
+    }
     navigateUser(`/pages/product/detail?id=${productId}`);
 }
 
@@ -378,15 +397,16 @@ onMounted(() => {
 
 .shop-product {
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  min-height: 0;
+  margin: 0;
   padding: 0;
   overflow: hidden;
   background: #ffffff;
-  border: 0;
-  border-radius: 20rpx;
-  box-shadow: 0 2rpx 10rpx rgba(16, 24, 40, 0.06);
+  border: 1rpx solid rgba(23, 36, 32, 0.05);
+  border-radius: 24rpx;
+  box-shadow: 0 12rpx 30rpx rgba(23, 36, 32, 0.06);
 }
 
 .shop-product.soldout {
@@ -396,9 +416,9 @@ onMounted(() => {
 .shop-product-media {
   position: relative;
   width: 100%;
-  height: 184rpx;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
-  background: #fff4eb;
+  background: $c-bg;
   border-radius: 0;
 }
 
@@ -423,143 +443,157 @@ onMounted(() => {
 
 .product-fav-btn {
   position: absolute;
-  top: 10rpx;
-  right: 10rpx;
-  z-index: 2;
-  min-width: 70rpx;
-  min-height: 44rpx;
-  padding: 4rpx 14rpx;
-  color: #a06c52 !important;
-  background: rgba(255, 250, 246, 0.92) !important;
-  border: 1rpx solid #f0dfd6;
+  top: 14rpx;
+  right: 14rpx;
+  z-index: 3;
+  min-width: 0;
+  min-height: 46rpx;
+  padding: 0 18rpx;
+  color: #ffffff !important;
+  background: rgba(23, 36, 32, 0.42) !important;
+  border: 0;
   border-radius: 999rpx !important;
-  font-size: 26rpx;
   box-shadow: none;
+  font-size: 22rpx;
+  font-weight: 800;
 }
 
 .product-fav-btn.active {
-  color: #e85d3f !important;
-  border-color: #f2c9b7;
+  color: #ffffff !important;
+  background: $c-primary !important;
+  border-color: $c-primary;
+}
+
+.shop-product-date {
+  position: absolute;
+  left: 12rpx;
+  bottom: 12rpx;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  max-width: none;
+  min-height: 40rpx;
+  padding: 0 14rpx;
+  overflow: hidden;
+  color: #ffffff;
+  background: rgba(23, 36, 32, 0.5);
+  border-radius: 999rpx;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shop-product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
   min-width: 0;
-  min-height: 176rpx;
-  padding: 16rpx;
+  padding: 16rpx 18rpx 18rpx;
 }
 
 .shop-product-info h4 {
   display: -webkit-box;
   overflow: hidden;
-  min-height: 68rpx;
-  margin: 0 0 6rpx;
-  color: #172033;
-  font-size: 26rpx;
-  font-weight: 900;
-  line-height: 1.28;
-  text-overflow: ellipsis;
+  min-height: 74rpx;
+  margin: 0;
+  color: $c-text;
+  font-size: 28rpx;
+  font-weight: 800;
+  line-height: 1.32;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
 
 .shop-product-spec {
   overflow: hidden;
-  min-height: 34rpx;
-  height: auto;
-  color: #8a5a32;
-  font-size: 25rpx;
-  line-height: 1.25;
+  margin: 0;
+  color: $c-muted;
+  font-size: 22rpx;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.price-row {
+.shop-product-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10rpx;
   margin-top: 8rpx;
 }
 
+.price-block {
+  min-width: 0;
+}
+
+.price-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin: 0;
+}
+
 .shop-price {
-  color: #f20d0d;
-  font-size: 34rpx;
+  color: $c-price;
+  font-size: 38rpx;
   font-weight: 900;
+  line-height: 1;
 }
 
 .old-price {
-  margin-left: 6rpx;
-  color: #b99c8a;
-  font-size: 26rpx;
+  margin-left: 0;
+  color: #b3b3b3;
+  font-size: 23rpx;
+  font-weight: 700;
   text-decoration: line-through;
 }
 
 .shop-sale-meta {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6rpx;
+  gap: 12rpx;
   margin-top: 8rpx;
 }
 
 .shop-sale-meta span {
-  min-height: 40rpx;
-  padding: 4rpx 10rpx;
-  color: #7b5f51;
-  background: #fff2e9;
-  border-radius: 999rpx;
-  font-size: 25rpx;
+  min-height: 0;
+  padding: 0;
+  color: $c-muted;
+  background: transparent;
+  border-radius: 0;
+  font-size: 22rpx;
   font-weight: 700;
   line-height: 1.2;
 }
 
+.shop-sale-meta .sale-stock,
 .shop-sale-meta b {
-  color: #e85d3f;
-}
-
-.shop-product-tag-row {
-  gap: 6rpx;
-  padding: 0 16rpx 16rpx;
-}
-
-.shop-product-date,
-.rank-line {
-  min-height: 42rpx;
-  padding: 4rpx 12rpx;
-  border-radius: 999rpx;
-  font-size: 25rpx;
-  line-height: 1.2;
-}
-
-.shop-product-date {
-  overflow: hidden;
-  max-width: 188rpx;
-  color: #975b31;
-  background: #fff1da;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rank-line {
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 0;
-  box-shadow: none;
+  color: #3f8f6b;
+  font-weight: 800;
 }
 
 .round-add {
-  position: absolute;
-  right: 16rpx;
-  bottom: 78rpx;
+  position: static;
+  flex: 0 0 auto;
   display: grid;
-  width: 64rpx;
-  min-width: 64rpx;
-  height: 64rpx;
-  min-height: 64rpx;
+  width: 62rpx;
+  min-width: 62rpx;
+  height: 62rpx;
+  min-height: 62rpx;
   padding: 0;
-  background: #f20d0d !important;
+  background: linear-gradient(135deg, #e95b43, #da4d35) !important;
   border-radius: 50% !important;
-  box-shadow: 0 10rpx 18rpx rgba(242, 13, 13, 0.22);
+  box-shadow: 0 10rpx 22rpx rgba(232, 93, 63, 0.3);
   place-items: center;
 }
 
 .round-add svg {
-  width: 36rpx;
-  height: 36rpx;
+  width: 38rpx;
+  height: 38rpx;
   fill: none;
   stroke: #ffffff;
   stroke-linecap: round;

@@ -511,13 +511,13 @@ onMounted(() => {
 .cart-page {
   min-height: 100vh;
   padding: 0 0 calc(238rpx + env(safe-area-inset-bottom));
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .cart-head {
   min-height: 204rpx;
   padding: 0 32rpx 28rpx;
-  color: #172033;
+  color: $c-text;
   background: #ffffff;
   border-bottom: 0;
   box-shadow: 0 2rpx 0 rgba(126, 76, 49, 0.08);
@@ -528,7 +528,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   height: 68rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 800;
 }
@@ -553,7 +553,7 @@ onMounted(() => {
 }
 
 .cart-title-row b {
-  color: #172033;
+  color: $c-text;
   font-size: 44rpx;
   font-weight: 900;
   line-height: 1.2;
@@ -562,7 +562,7 @@ onMounted(() => {
 .cart-title-row span {
   display: block;
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-weight: 800;
 }
@@ -591,18 +591,18 @@ onMounted(() => {
   gap: 16rpx;
   padding: 32rpx;
   background: #ffffff;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 12rpx 24rpx rgba(23, 32, 51, 0.08);
 }
 
 .cart-login-guard b {
-  color: #172033;
+  color: $c-text;
   font-size: 34rpx;
 }
 
 .cart-login-guard span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -650,13 +650,13 @@ onMounted(() => {
 }
 
 .cart-station-main b {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 950;
 }
 
 .cart-station-main span {
-  color: #8a6a5c;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
 }
@@ -667,7 +667,7 @@ onMounted(() => {
   min-height: 60rpx;
   padding: 0 24rpx;
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border: 0;
   border-radius: 999rpx !important;
   box-shadow: 0 14rpx 28rpx rgba(232, 93, 63, 0.18);
@@ -718,7 +718,7 @@ onMounted(() => {
   min-height: 100%;
   padding: 0;
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border: 0;
   border-radius: 20rpx 0 0 20rpx !important;
   box-shadow: none;
@@ -783,8 +783,8 @@ onMounted(() => {
   width: 48rpx;
   height: 48rpx;
   color: #ffffff;
-  background: #e85d3f;
-  border: 1rpx solid #e85d3f;
+  background: $c-primary;
+  border: 1rpx solid $c-primary;
   border-radius: 50%;
   font-size: 28rpx;
   font-weight: 900;
@@ -820,7 +820,7 @@ onMounted(() => {
   display: -webkit-box;
   margin-bottom: 4rpx;
   overflow: hidden;
-  color: #172033;
+  color: $c-text;
   font-size: 34rpx;
   font-weight: 900;
   line-height: 1.25;
@@ -886,7 +886,7 @@ onMounted(() => {
 }
 
 .shop-price {
-  color: #e60012;
+  color: $c-price;
   font-size: 44rpx;
   font-weight: 900;
 }
@@ -901,7 +901,7 @@ onMounted(() => {
   align-items: center;
   justify-content: flex-end;
   gap: 10rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
 }
@@ -912,7 +912,7 @@ onMounted(() => {
   height: 48rpx;
   min-height: 48rpx;
   padding: 0;
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: #ffffff !important;
   border: 1rpx solid #dddddd;
   border-radius: 50%;
@@ -964,7 +964,7 @@ onMounted(() => {
 .cart-invalid-group-head button {
   min-height: 48rpx;
   padding: 0 16rpx;
-  color: #8a6a5c !important;
+  color: $c-muted !important;
   background: #f0e4dc !important;
   border: 0;
   border-radius: 999rpx !important;
@@ -1001,7 +1001,7 @@ onMounted(() => {
 
 .recommend-section h3 {
   margin: 0 0 18rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 32rpx;
   font-weight: 950;
   line-height: 1.2;
@@ -1009,7 +1009,7 @@ onMounted(() => {
 
 .recommend-section h3 span {
   margin-left: 12rpx;
-  color: #8a6a5c;
+  color: $c-muted;
   font-size: 26rpx;
   font-weight: 800;
 }
@@ -1031,7 +1031,7 @@ onMounted(() => {
 .recommend-img {
   width: 100%;
   height: 152rpx;
-  background-color: #f7f1ea;
+  background-color: $c-bg;
   background-position: center;
   background-size: cover;
   border-radius: 16rpx;
@@ -1041,7 +1041,7 @@ onMounted(() => {
   display: -webkit-box;
   margin: 14rpx 0 6rpx;
   overflow: hidden;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 950;
   line-height: 1.24;
@@ -1052,7 +1052,7 @@ onMounted(() => {
 .recommend-card p {
   margin: 0 0 12rpx;
   overflow: hidden;
-  color: #8a6a5c;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
   line-height: 1.2;
@@ -1068,7 +1068,7 @@ onMounted(() => {
 }
 
 .recommend-price-stack span {
-  color: #e60012;
+  color: $c-price;
   font-size: 34rpx;
   font-weight: 950;
   line-height: 1;
@@ -1084,7 +1084,7 @@ onMounted(() => {
   min-height: 56rpx;
   padding: 0;
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border: 0;
   border-radius: 50% !important;
   box-shadow: 0 10rpx 20rpx rgba(232, 93, 63, 0.2);
@@ -1124,7 +1124,7 @@ onMounted(() => {
   min-height: 76rpx;
   padding: 0 16rpx;
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border-radius: 999rpx;
   box-shadow: none;
   font-size: 28rpx;
@@ -1133,7 +1133,7 @@ onMounted(() => {
 
 .settle-btn.select-all {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border: 0;
   font-size: 26rpx;
 }
@@ -1153,7 +1153,7 @@ onMounted(() => {
 .cart-total-label {
   grid-area: label;
   display: inline;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 950;
   line-height: 1;
@@ -1164,7 +1164,7 @@ onMounted(() => {
   grid-area: count;
   display: block;
   overflow: hidden;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-style: normal;
   font-weight: 800;
@@ -1177,7 +1177,7 @@ onMounted(() => {
   display: block;
   min-width: 0;
   overflow: hidden;
-  color: #e60012;
+  color: $c-price;
   font-size: 30rpx;
   line-height: 1;
   text-overflow: ellipsis;

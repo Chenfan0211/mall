@@ -19,6 +19,8 @@ export interface UserSession {
     nickname: string;
     mobile: string;
     avatarText: string;
+    avatarUrl?: string;
+    memberLevelName?: string;
 }
 
 export interface CityState {

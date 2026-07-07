@@ -68,6 +68,7 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     private static final Long STATUS_LINE_FULFILL = 3L;
     private static final Long OPERATOR_USER = 1L;
     private static final Long PAY_TRADE_WAIT = 10L;
+    private static final Long PAY_TRADE_PAID = 30L;
     private static final Long PAY_TRADE_CLOSED = 50L;
     private static final DateTimeFormatter NO_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
@@ -316,6 +317,50 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         payTrade.setTradeStatus(PAY_TRADE_WAIT);
         payTrade.setIdempotentKey(request.getIdempotentKey());
         payTradeMapper.insert(payTrade);
+        return userConvert.toPaymentTradeDTO(payTrade);
+    }
+
+    /**
+     * 模拟支付确认：将已发起的支付单与订单标记为已支付。
+     * 这是全仓库唯一的“订单置为已支付”写入路径，用于在没有真实支付网关的情况下打通支付闭环。
+     * 履约状态保持不变（仍为待截单），由后续仓配流程推进。
+     */
+    @Override
+    @Transactional
+    public PaymentTradeDTO confirmPaymentTrade(final Long orderId, final UserPaymentCreateVO request) {
+        if (request == null || request.getUserId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
+        }
+        if (!StringUtils.hasText(request.getIdempotentKey())) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "幂等键不能为空");
+        }
+        final OrdOrder order = loadUserOrder(orderId, request.getUserId());
+        final PayTrade payTrade = payTradeMapper.selectOne(new LambdaQueryWrapper<PayTrade>()
+                .eq(PayTrade::getIdempotentKey, request.getIdempotentKey()));
+        if (payTrade == null || !order.getId().equals(payTrade.getOrderId())) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在，请重新发起支付");
+        }
+        if (Objects.equals(order.getTradeStatus(), TRADE_PAID) && Objects.equals(order.getPayStatus(), PAY_PAID)) {
+            return userConvert.toPaymentTradeDTO(payTrade);
+        }
+        if (!Objects.equals(order.getTradeStatus(), TRADE_WAIT_PAY) || !Objects.equals(order.getPayStatus(),
+                PAY_UNPAID)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "只有未支付订单才能确认支付");
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final Long beforeTradeStatus = order.getTradeStatus();
+        payTrade.setTradeStatus(PAY_TRADE_PAID);
+        payTrade.setChannelTradeNo(buildNo("MOCK", now));
+        payTrade.setPayTime(now);
+        prepareUpdate(payTrade, now);
+        payTradeMapper.updateById(payTrade);
+        order.setTradeStatus(TRADE_PAID);
+        order.setPayStatus(PAY_PAID);
+        order.setPayTime(now);
+        prepareUpdate(order, now);
+        orderMapper.updateById(order);
+        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_PAID,
+                "模拟支付成功", request.getUserId(), now);
         return userConvert.toPaymentTradeDTO(payTrade);
     }
 

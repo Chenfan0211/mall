@@ -55,7 +55,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import UserToast from '@/components/UserToast.vue';
-import { createPaymentTrade, pageOrders, type UserOrderDTO } from '@/api/user';
+import { confirmPaymentTrade, createPaymentTrade, pageOrders, type UserOrderDTO } from '@/api/user';
 import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
@@ -100,10 +100,17 @@ async function createPay() {
         return;
     }
     try {
+        const idempotentKey = `user_h5_pay_${order.value.id}_${Date.now()}`;
         await createPaymentTrade(order.value.id, {
             userId: state.user.id,
             channelType: 1,
-            idempotentKey: `user_h5_pay_${order.value.id}_${Date.now()}`
+            idempotentKey
+        });
+        // 模拟支付：立即向后端确认支付成功，使订单真正进入已支付状态
+        await confirmPaymentTrade(order.value.id, {
+            userId: state.user.id,
+            channelType: 1,
+            idempotentKey
         });
         finish('success');
     } catch {

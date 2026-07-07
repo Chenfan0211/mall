@@ -6230,6 +6230,7 @@ CREATE TABLE IF NOT EXISTS sale_publish_product_item (
   main_image_url VARCHAR(500) DEFAULT NULL COMMENT '商品主图快照',
   image_json JSON DEFAULT NULL COMMENT '商品图片JSON快照',
   sale_price DECIMAL(16,4) NOT NULL COMMENT '销售价',
+  market_price DECIMAL(16,4) DEFAULT NULL COMMENT '市场价/原价(划线价)',
   min_sale_price DECIMAL(16,4) NOT NULL COMMENT '商品最低可售价',
   max_sale_price DECIMAL(16,4) NOT NULL COMMENT '商品最高可售价',
   planned_stock_qty BIGINT NOT NULL DEFAULT 0 COMMENT '计划销售库存数量',

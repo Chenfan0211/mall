@@ -13,6 +13,7 @@ import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
 import com.mall.user.service.UserProductService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +36,11 @@ public class UserProductController {
     @GetMapping("/categories")
     public Result<PageResult<CategoryDTO>> pageCategories(@Valid final UserProductQueryVO query) {
         return Result.success(userProductService.pageCategories(query));
+    }
+
+    @GetMapping("/hot-keywords")
+    public Result<List<String>> hotKeywords(@Valid final UserProductQueryVO query) {
+        return Result.success(userProductService.hotKeywords(query));
     }
 
     @GetMapping

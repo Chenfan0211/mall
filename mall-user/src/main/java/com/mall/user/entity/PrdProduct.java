@@ -21,6 +21,7 @@ public class PrdProduct extends BaseEntity {
     private Long saleStatus;
     private Long cityId;
     private Long createAccountId;
+    private String originPlace;
 
     public String getProductNo() {
         return productNo;
@@ -108,5 +109,13 @@ public class PrdProduct extends BaseEntity {
 
     public void setCreateAccountId(final Long createAccountId) {
         this.createAccountId = createAccountId;
+    }
+
+    public String getOriginPlace() {
+        return originPlace;
+    }
+
+    public void setOriginPlace(final String originPlace) {
+        this.originPlace = originPlace;
     }
 }

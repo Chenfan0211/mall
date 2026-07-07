@@ -425,7 +425,7 @@ onMounted(() => {
 .order-detail-page {
   min-height: 100vh;
   padding-bottom: 236rpx;
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .order-detail-hero {
@@ -433,7 +433,7 @@ onMounted(() => {
   min-height: 472rpx;
   overflow: hidden;
   color: #ffffff;
-  background: #172033;
+  background: $c-text;
   border-radius: 0;
 }
 
@@ -485,7 +485,7 @@ onMounted(() => {
   height: 60rpx;
   min-height: 60rpx;
   padding: 0;
-  color: #d94b34 !important;
+  color: $c-primary-deep !important;
   background: rgba(255, 255, 255, 0.9) !important;
   border-radius: 50% !important;
   box-shadow: none;
@@ -569,7 +569,7 @@ onMounted(() => {
   align-items: center;
   justify-content: space-between;
   margin: 0 0 16rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -577,8 +577,8 @@ onMounted(() => {
 .order-info-card h3 span {
   min-height: 38rpx;
   padding: 0 14rpx;
-  color: #e85d3f;
-  background: #fff1e9;
+  color: $c-primary;
+  background: $c-primary-soft;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-weight: 900;
@@ -587,7 +587,7 @@ onMounted(() => {
 
 .order-info-card p {
   margin: 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -596,9 +596,9 @@ onMounted(() => {
 .after-sale-rule-tip,
 .after-sale-progress-card,
 .refund-breakdown-card {
-  color: #8c6a58;
+  color: $c-muted;
   background: #ffffff;
-  border: 1rpx solid #f1d8cb;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 16rpx 36rpx rgba(126, 76, 49, 0.08);
 }
@@ -612,7 +612,7 @@ onMounted(() => {
 .after-sale-expire-card b {
   display: block;
   margin-bottom: 6rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
@@ -678,7 +678,7 @@ onMounted(() => {
 }
 
 .after-sale-select-row b {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
   white-space: nowrap;
@@ -686,7 +686,7 @@ onMounted(() => {
 
 .after-sale-select-row span {
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   line-height: 1.4;
 }
@@ -695,9 +695,9 @@ onMounted(() => {
   min-width: 88rpx;
   min-height: 52rpx;
   padding: 0 16rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   font-size: 25rpx;
   box-shadow: none;
 }
@@ -734,12 +734,12 @@ onMounted(() => {
 }
 
 .order-product-date-row {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .order-product-date-row span {
-  color: #e85d3f;
+  color: $c-primary;
   font-weight: 900;
 }
 
@@ -752,13 +752,13 @@ onMounted(() => {
 }
 
 .order-product-main h4 {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
 .order-product-main p {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -769,13 +769,13 @@ onMounted(() => {
 }
 
 .order-product-price-qty b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 28rpx;
 }
 
 .order-product-price-qty em {
   margin-left: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-style: normal;
 }
@@ -794,13 +794,13 @@ onMounted(() => {
   padding: 18rpx 10rpx;
   text-align: center;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 22rpx;
 }
 
 .after-sale-summary-grid b {
   overflow: hidden;
-  color: #e85d3f;
+  color: $c-primary;
   font-size: 30rpx;
   font-weight: 900;
   text-overflow: ellipsis;
@@ -808,7 +808,7 @@ onMounted(() => {
 }
 
 .after-sale-summary-grid span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-weight: 800;
 }
@@ -821,7 +821,7 @@ onMounted(() => {
 .after-sale-form label {
   display: grid;
   gap: 12rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
 }
@@ -842,18 +842,18 @@ onMounted(() => {
   justify-content: start;
   min-height: 92rpx;
   padding: 18rpx 20rpx;
-  color: #172033 !important;
+  color: $c-text !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 22rpx;
   box-shadow: none;
   text-align: left;
 }
 
 .after-sale-type-card.active {
-  color: #c2412d !important;
-  background: #fff1e9 !important;
-  border-color: #e85d3f;
+  color: $c-primary-ink !important;
+  background: $c-primary-soft !important;
+  border-color: $c-primary;
 }
 
 .after-sale-type-card b,
@@ -867,7 +867,7 @@ onMounted(() => {
 
 .after-sale-type-card span {
   margin-top: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
 }
 
@@ -882,9 +882,9 @@ onMounted(() => {
   min-width: 64rpx;
   min-height: 64rpx;
   padding: 0;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   box-shadow: none;
 }
 
@@ -896,7 +896,7 @@ onMounted(() => {
 
 .after-sale-qty-control span {
   min-width: 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
   line-height: 1.35;
@@ -907,18 +907,18 @@ onMounted(() => {
   gap: 8rpx;
   padding: 20rpx;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 24rpx;
 }
 
 .after-sale-amount-card b,
 .after-sale-amount-card span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .after-sale-amount-card strong {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 42rpx;
   font-weight: 900;
 }
@@ -930,17 +930,17 @@ onMounted(() => {
 .reason-grid button {
   min-height: 58rpx;
   padding: 0 12rpx;
-  color: #7b5f51 !important;
+  color: $c-muted !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   box-shadow: none;
   font-size: 26rpx;
 }
 
 .reason-grid button.active {
   color: #ffffff !important;
-  background: #e85d3f !important;
-  border-color: #e85d3f;
+  background: $c-primary !important;
+  border-color: $c-primary;
 }
 
 .after-sale-proof-grid {
@@ -953,11 +953,11 @@ onMounted(() => {
   min-height: 112rpx;
   padding: 0;
   color: #8a4a2c !important;
-  background: linear-gradient(135deg, #fff4c7, #fff1e9) !important;
+  background: linear-gradient(135deg, #fff4c7, $c-primary-soft) !important;
   background-position: center !important;
   background-repeat: no-repeat !important;
   background-size: cover !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 20rpx;
   box-shadow: none;
   font-size: 25rpx;
@@ -973,7 +973,7 @@ onMounted(() => {
 }
 
 .after-sale-proof-grid .upload-btn {
-  color: #e85d3f !important;
+  color: $c-primary !important;
   background: #ffffff !important;
 }
 
@@ -994,7 +994,7 @@ onMounted(() => {
 
 .review-upload-tip {
   grid-column: 1 / -1;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
 }
@@ -1007,7 +1007,7 @@ onMounted(() => {
 
 .detail-field span {
   flex: 0 0 auto;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
 }
@@ -1018,7 +1018,7 @@ onMounted(() => {
 
 .detail-field b {
   min-width: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 25rpx;
   font-weight: 900;
   text-align: right;
@@ -1033,7 +1033,7 @@ onMounted(() => {
 
 .after-sale-progress-card > b,
 .refund-breakdown-card > b {
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -1047,9 +1047,9 @@ onMounted(() => {
 .after-sale-progress-list span {
   min-height: 48rpx;
   padding: 0 18rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 999rpx;
   font-size: 25rpx;
   font-weight: 900;
@@ -1058,8 +1058,8 @@ onMounted(() => {
 
 .after-sale-progress-list span.active {
   color: #ffffff;
-  background: #e85d3f;
-  border-color: #e85d3f;
+  background: $c-primary;
+  border-color: $c-primary;
 }
 
 .refund-breakdown-grid {
@@ -1073,9 +1073,9 @@ onMounted(() => {
   gap: 8rpx;
   min-width: 0;
   padding: 18rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff8f3;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 20rpx;
   font-size: 25rpx;
   font-weight: 800;
@@ -1083,7 +1083,7 @@ onMounted(() => {
 
 .refund-breakdown-grid em {
   overflow: hidden;
-  color: #f20d0d;
+  color: $c-price;
   font-size: 30rpx;
   font-style: normal;
   font-weight: 900;
@@ -1104,7 +1104,7 @@ onMounted(() => {
   margin: 0 auto;
   padding: 16rpx 24rpx 28rpx;
   background: rgba(255, 250, 247, 0.98);
-  border-top: 1rpx solid #f0dfd6;
+  border-top: 1rpx solid $c-line;
   box-shadow: 0 -14rpx 30rpx rgba(23, 32, 51, 0.12);
   backdrop-filter: blur(10rpx);
 }
@@ -1112,9 +1112,9 @@ onMounted(() => {
 .detail-action-row button {
   flex: 1;
   min-height: 88rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   border-radius: 28rpx !important;
   font-size: 26rpx;
   box-shadow: none;
@@ -1123,6 +1123,6 @@ onMounted(() => {
 
 .detail-action-row button.primary {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
 }
 </style>

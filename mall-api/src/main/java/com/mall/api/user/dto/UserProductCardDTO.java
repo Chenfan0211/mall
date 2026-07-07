@@ -15,6 +15,7 @@ public class UserProductCardDTO {
     private String mainImageUrl;
     private String saleSpecText;
     private BigDecimal salePrice;
+    private BigDecimal marketPrice;
     private Long limitQty;
     private Long minBuyQty;
     private Long plannedStockQty;
@@ -102,6 +103,14 @@ public class UserProductCardDTO {
 
     public void setSalePrice(final BigDecimal salePrice) {
         this.salePrice = salePrice;
+    }
+
+    public BigDecimal getMarketPrice() {
+        return marketPrice;
+    }
+
+    public void setMarketPrice(final BigDecimal marketPrice) {
+        this.marketPrice = marketPrice;
     }
 
     public Long getLimitQty() {

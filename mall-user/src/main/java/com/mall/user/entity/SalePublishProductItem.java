@@ -23,6 +23,7 @@ public class SalePublishProductItem extends BaseEntity {
     private String mainImageUrl;
     private String imageJson;
     private BigDecimal salePrice;
+    private BigDecimal marketPrice;
     private BigDecimal minSalePrice;
     private BigDecimal maxSalePrice;
     private Long plannedStockQty;
@@ -149,6 +150,14 @@ public class SalePublishProductItem extends BaseEntity {
 
     public void setSalePrice(final BigDecimal salePrice) {
         this.salePrice = salePrice;
+    }
+
+    public BigDecimal getMarketPrice() {
+        return marketPrice;
+    }
+
+    public void setMarketPrice(final BigDecimal marketPrice) {
+        this.marketPrice = marketPrice;
     }
 
     public BigDecimal getMinSalePrice() {

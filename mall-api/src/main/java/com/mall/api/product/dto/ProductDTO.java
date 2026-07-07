@@ -17,6 +17,8 @@ public class ProductDTO {
     private Long cityId;
     private Long createAccountId;
     private LocalDateTime createTime;
+    private String originPlace;
+    private String supplierName;
 
     public Long getId() {
         return id;
@@ -120,5 +122,21 @@ public class ProductDTO {
 
     public void setCreateTime(final LocalDateTime createTime) {
         this.createTime = createTime;
+    }
+
+    public String getOriginPlace() {
+        return originPlace;
+    }
+
+    public void setOriginPlace(final String originPlace) {
+        this.originPlace = originPlace;
+    }
+
+    public String getSupplierName() {
+        return supplierName;
+    }
+
+    public void setSupplierName(final String supplierName) {
+        this.supplierName = supplierName;
     }
 }

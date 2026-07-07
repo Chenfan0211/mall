@@ -402,7 +402,7 @@ onUnmounted(() => {
   height: 60rpx;
   min-height: 60rpx;
   padding: 0;
-  color: #162033 !important;
+  color: $c-text !important;
   background: rgba(255, 255, 255, 0.94) !important;
   border: 0;
   border-radius: 999rpx !important;
@@ -431,7 +431,7 @@ onUnmounted(() => {
 .order-summary-card {
   margin: 28rpx 0 0;
   padding: 24rpx;
-  color: #172033;
+  color: $c-text;
   border: 1rpx solid rgba(255, 255, 255, 0.76);
   background: rgba(255, 255, 255, 0.96);
   border-radius: 44rpx;
@@ -441,7 +441,7 @@ onUnmounted(() => {
 .order-summary-card strong {
   display: block;
   margin: 0 0 18rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 36rpx;
   font-weight: 900;
   line-height: 1.12;
@@ -498,7 +498,7 @@ onUnmounted(() => {
   height: 72rpx;
   margin: 0 0 18rpx;
   padding: 0 26rpx;
-  color: #172033;
+  color: $c-text;
   background: #ffffff;
   border: 0;
   border-radius: 999rpx;
@@ -555,8 +555,8 @@ onUnmounted(() => {
 .order-tabs button.active,
 .order-tabs :deep(uni-button.active) {
   color: #ffffff !important;
-  background: #172033 !important;
-  border-color: #172033;
+  background: $c-text !important;
+  border-color: $c-text;
   box-shadow: 0 16rpx 36rpx rgba(23, 32, 51, 0.18);
 }
 
@@ -594,7 +594,7 @@ onUnmounted(() => {
 .order-station b {
   overflow: hidden;
   max-width: 410rpx;
-  color: #142033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
   line-height: 1.2;
@@ -607,7 +607,7 @@ onUnmounted(() => {
   justify-content: flex-start;
   min-height: 34rpx;
   padding: 0;
-  color: #8a6b5f !important;
+  color: $c-muted !important;
   background: transparent !important;
   border-radius: 0 !important;
   box-shadow: none;
@@ -642,7 +642,7 @@ onUnmounted(() => {
 }
 
 .order-status.done {
-  color: #172033;
+  color: $c-text;
   background: #f2f5fa;
   border-color: #dbe2ee;
 }
@@ -708,7 +708,7 @@ onUnmounted(() => {
 }
 
 .order-product-main h4 {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
   line-height: 1.2;
@@ -716,7 +716,7 @@ onUnmounted(() => {
 
 .order-product-main p {
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   line-height: 1.35;
 }
@@ -738,7 +738,7 @@ onUnmounted(() => {
 }
 
 .order-total {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
   font-weight: 800;
   text-align: right;
@@ -785,7 +785,7 @@ onUnmounted(() => {
   height: 56rpx;
   min-height: 56rpx;
   padding: 0 28rpx;
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: #ffffff !important;
   border: 1rpx solid #f1c9bb;
   border-radius: 999rpx !important;
@@ -812,12 +812,12 @@ onUnmounted(() => {
 }
 
 .order-empty b {
-  color: #172033;
+  color: $c-text;
   font-size: 32rpx;
 }
 
 .order-empty span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }

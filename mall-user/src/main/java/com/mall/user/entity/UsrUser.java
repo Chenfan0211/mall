@@ -16,6 +16,7 @@ public class UsrUser extends BaseEntity {
     private Long defaultStationId;
     private Long riskLevel;
     private Long status;
+    private Long memberLevel;
 
     public String getUserNo() {
         return userNo;
@@ -95,5 +96,13 @@ public class UsrUser extends BaseEntity {
 
     public void setStatus(final Long status) {
         this.status = status;
+    }
+
+    public Long getMemberLevel() {
+        return memberLevel;
+    }
+
+    public void setMemberLevel(final Long memberLevel) {
+        this.memberLevel = memberLevel;
     }
 }

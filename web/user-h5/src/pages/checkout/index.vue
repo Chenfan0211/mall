@@ -290,7 +290,7 @@ onMounted(() => {
   padding-bottom: 224rpx;
   background:
     radial-gradient(circle at 88% 4%, rgba(255, 213, 166, 0.78), transparent 25%),
-    linear-gradient(180deg, #172033 0%, #25304a 340rpx, #f7f1ea 342rpx, #f7f1ea 100%);
+    linear-gradient(180deg, $c-text 0%, #25304a 340rpx, $c-bg 342rpx, $c-bg 100%);
 }
 
 .checkout-head {
@@ -324,7 +324,7 @@ onMounted(() => {
   height: 58rpx;
   min-height: 58rpx;
   padding: 0;
-  color: #172033 !important;
+  color: $c-text !important;
   background: rgba(255, 255, 255, 0.94) !important;
   border-radius: 50% !important;
   box-shadow: none;
@@ -377,7 +377,7 @@ onMounted(() => {
   margin-bottom: 0;
   padding: 30rpx;
   background: rgba(255, 255, 255, 0.96);
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 44rpx;
   box-shadow: 0 32rpx 60rpx rgba(23, 32, 51, 0.1);
 }
@@ -386,13 +386,13 @@ onMounted(() => {
 .station-abnormal-card {
   display: grid;
   gap: 10rpx;
-  color: #7b5f51;
+  color: $c-muted;
   background: #fff7f1;
 }
 
 .phone-auth-card b,
 .station-abnormal-card b {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
 }
 
@@ -410,8 +410,8 @@ onMounted(() => {
 }
 
 .station-abnormal-card {
-  color: #b42318;
-  background: #fff1e9;
+  color: $c-danger;
+  background: $c-primary-soft;
 }
 
 .checkout-card-head {
@@ -422,13 +422,13 @@ onMounted(() => {
 
 .checkout-card-head h3 {
   margin: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
 
 .checkout-card-head span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
 }
@@ -437,9 +437,9 @@ onMounted(() => {
 .checkout-station-actions button {
   min-height: 50rpx;
   padding: 0 18rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   font-size: 25rpx;
   box-shadow: none;
 }
@@ -456,7 +456,7 @@ onMounted(() => {
   width: 76rpx;
   min-width: 76rpx;
   height: 76rpx;
-  color: #d94b34;
+  color: $c-primary-deep;
   background: #fff0e8;
   border-radius: 28rpx;
   font-style: normal;
@@ -476,7 +476,7 @@ onMounted(() => {
 
 .checkout-station-main b {
   overflow: hidden;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
   text-overflow: ellipsis;
@@ -485,13 +485,13 @@ onMounted(() => {
 
 .checkout-station-main span {
   margin-top: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.42;
 }
 
 .checkout-station-main em {
-  color: #172033;
+  color: $c-text;
   font-style: normal;
   font-weight: 900;
 }
@@ -518,12 +518,12 @@ onMounted(() => {
 }
 
 .checkout-date-head b {
-  color: #172033;
+  color: $c-text;
   font-size: 25rpx;
 }
 
 .checkout-date-head span {
-  color: #e85d3f;
+  color: $c-primary;
   font-size: 25rpx;
   font-weight: 900;
 }
@@ -558,7 +558,7 @@ onMounted(() => {
 .checkout-product-main h4 {
   overflow: hidden;
   margin: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 27rpx;
   font-weight: 900;
   text-overflow: ellipsis;
@@ -570,7 +570,7 @@ onMounted(() => {
   display: block;
   overflow: hidden;
   margin: 8rpx 0 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -586,20 +586,20 @@ onMounted(() => {
 }
 
 .checkout-product-price b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 27rpx;
   font-weight: 900;
 }
 
 .checkout-product-price span {
   margin-top: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
 }
 
 .empty-line {
   padding: 28rpx 18rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -610,14 +610,14 @@ textarea {
 
 .checkout-remark-tip {
   margin-top: 12rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   line-height: 1.45;
 }
 
 .checkout-fee-card h3 {
   margin: 0 0 8rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -634,17 +634,17 @@ textarea {
 }
 
 .checkout-line span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .checkout-line b {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
 }
 
 .checkout-line.total b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 34rpx;
 }
 
@@ -674,13 +674,13 @@ textarea {
 }
 
 .checkout-bottom span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
 }
 
 .checkout-bottom b {
   margin-top: 4rpx;
-  color: #f20d0d;
+  color: $c-price;
   font-size: 38rpx;
   font-weight: 900;
 }
@@ -690,7 +690,7 @@ textarea {
   max-width: 440rpx;
   margin-top: 6rpx;
   overflow: hidden;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-style: normal;
   font-weight: 800;
@@ -700,14 +700,14 @@ textarea {
 }
 
 .checkout-bottom em.blocked {
-  color: #b42318;
+  color: $c-danger;
 }
 
 .checkout-submit {
   min-width: 0;
   min-height: 76rpx;
   border-radius: 36rpx !important;
-  background: linear-gradient(135deg, #d94b34, #f28a42) !important;
+  background: linear-gradient(135deg, $c-primary-deep, $c-primary-warm) !important;
   box-shadow: 0 20rpx 36rpx rgba(217, 75, 52, 0.22);
   font-size: 30rpx;
 }

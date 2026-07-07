@@ -1,6 +1,7 @@
 package com.mall.user.service;
 
 import com.mall.api.user.dto.UserAccountSecurityDTO;
+import com.mall.api.user.dto.UserProfileDTO;
 import com.mall.api.user.dto.UserPickupPersonDTO;
 import com.mall.api.user.dto.UserStationApplyDTO;
 import com.mall.api.user.vo.UserPickupPersonVO;
@@ -27,6 +28,8 @@ public interface UserProfileService {
     UserStationApplyDTO submitStationApply(UserStationApplyVO request);
 
     UserAccountSecurityDTO getAccountSecuritySummary(UserProfileQueryVO query);
+
+    UserProfileDTO getUserProfile(UserProfileQueryVO query);
 
     Boolean cancelAccount(UserProfileQueryVO query);
 }

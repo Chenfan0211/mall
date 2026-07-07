@@ -88,4 +88,11 @@ public class UserOrderController {
             @Valid @RequestBody final UserPaymentCreateVO request) {
         return Result.success(userOrderService.createPaymentTrade(id, request));
     }
+
+    @PostMapping("/{id}/payments/confirm")
+    public Result<PaymentTradeDTO> confirmPaymentTrade(
+            @PathVariable final Long id,
+            @Valid @RequestBody final UserPaymentCreateVO request) {
+        return Result.success(userOrderService.confirmPaymentTrade(id, request));
+    }
 }

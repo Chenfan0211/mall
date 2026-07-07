@@ -1,6 +1,6 @@
 page {
   min-height: 100%;
-  color: #172033;
+  color: $c-text;
   background: #efe6dd;
   font-family: "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
   font-size: 30rpx;
@@ -41,14 +41,34 @@ button {
   justify-content: center;
   min-height: 76rpx;
   margin: 0;
-  padding: 0 28rpx;
+  padding: 4rpx 28rpx;
   color: #ffffff;
-  background: #e85d3f;
+  background: $c-primary;
   border: 0;
   border-radius: 999rpx;
   font-size: 28rpx;
-  font-weight: 900;
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* Per-button horizontal alignment — overrides the centered default when the design
+   calls for left/right aligned labels (the flex layout, not just text-align). */
+button.align-left,
+.btn-left {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+button.align-right,
+.btn-right {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+button.align-between,
+.btn-between {
+  justify-content: space-between;
+  text-align: left;
 }
 
 button[disabled] {
@@ -65,9 +85,9 @@ textarea {
   width: 100%;
   min-height: 76rpx;
   padding: 0 24rpx;
-  color: #172033;
+  color: $c-text;
   background: #fffaf6;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 36rpx;
   font-size: 28rpx;
 }
@@ -89,7 +109,7 @@ image {
   margin: 0 auto;
   padding: 0 20rpx 156rpx;
   overflow-x: hidden;
-  background: linear-gradient(180deg, #fff8f2 0%, #f7f1ea 44%, #f4eadf 100%);
+  background: linear-gradient(180deg, #fff8f2 0%, $c-bg 44%, #f4eadf 100%);
 }
 
 .shop-page {
@@ -137,14 +157,14 @@ image {
   margin: 0 -20rpx;
   padding: 34rpx 24rpx 26rpx;
   color: #ffffff;
-  background: linear-gradient(135deg, #d94b34 0%, #f28a42 100%);
+  background: linear-gradient(135deg, $c-primary-deep 0%, $c-primary-warm 100%);
 }
 
 .dark-head {
   margin: 0 -20rpx;
   padding: 42rpx 24rpx 30rpx;
   color: #ffffff;
-  background: linear-gradient(135deg, #172033 0%, #25304a 100%);
+  background: linear-gradient(135deg, $c-text 0%, #25304a 100%);
 }
 
 .section,
@@ -152,14 +172,14 @@ image {
   margin-top: 18rpx;
   padding: 24rpx;
   background: rgba(255, 255, 255, 0.97);
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 12rpx 28rpx rgba(126, 76, 49, 0.08);
 }
 
 .title {
   display: block;
-  color: #172033;
+  color: $c-text;
   font-size: 34rpx;
   font-weight: 900;
   line-height: 1.25;
@@ -167,7 +187,7 @@ image {
 
 .subtle {
   display: block;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -176,7 +196,7 @@ image {
 .amount,
 .total,
 .product-price {
-  color: #e60012;
+  color: $c-price;
   font-weight: 900;
 }
 
@@ -186,9 +206,9 @@ image {
   justify-content: center;
   min-height: 48rpx;
   padding: 0 20rpx;
-  color: #c2412d;
-  background: #fff1e9;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary-ink;
+  background: $c-primary-soft;
+  border: 1rpx solid $c-primary-border;
   border-radius: 999rpx;
   font-size: 25rpx;
   font-weight: 900;
@@ -197,29 +217,29 @@ image {
 
 .pill.active {
   color: #ffffff;
-  background: #172033;
-  border-color: #172033;
+  background: $c-text;
+  border-color: $c-text;
 }
 
 .primary,
 button.primary {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   box-shadow: 0 10rpx 18rpx rgba(217, 75, 52, 0.22);
 }
 
 .plain,
 button.plain {
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: #fff2e9 !important;
-  border: 1rpx solid #f2d6c4;
+  border: 1rpx solid $c-primary-border;
   box-shadow: none;
 }
 
 .danger,
 button.danger {
   color: #ffffff !important;
-  background: #b42318 !important;
+  background: $c-danger !important;
 }
 
 .small,
@@ -235,7 +255,7 @@ button.small {
   justify-content: space-between;
   gap: 20rpx;
   padding: 22rpx 0;
-  border-bottom: 1rpx solid #f4e2d8;
+  border-bottom: 1rpx solid $c-line;
 }
 
 .row:last-child {
@@ -267,15 +287,6 @@ button.small {
   transform: translateX(-50%);
 }
 
-.user-tab-bar.shop-bottom {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  height: calc(144rpx + env(safe-area-inset-bottom));
-  min-height: calc(144rpx + env(safe-area-inset-bottom));
-  padding: 12rpx 0 calc(12rpx + env(safe-area-inset-bottom));
-  border-top-color: #e7e7e7;
-  background: #ffffff;
-}
-
 .tab-button {
   position: relative;
   display: flex;
@@ -294,24 +305,11 @@ button.small {
   line-height: 1.2;
 }
 
-.shop-bottom .tab-button {
-  min-height: 112rpx;
-  gap: 8rpx;
-  color: #4b4b4b !important;
-  font-size: 26rpx;
-  font-weight: 700;
-}
-
 .tab-button.active {
-  color: #e85d3f !important;
+  color: $c-primary !important;
   background: transparent !important;
   box-shadow: none;
   font-weight: 900;
-}
-
-.shop-bottom .tab-button.active {
-  color: #e85d3f !important;
-  background: transparent !important;
 }
 
 .tab-icon {
@@ -324,12 +322,6 @@ button.small {
   color: inherit;
 }
 
-.shop-bottom .tab-icon {
-  width: 56rpx;
-  height: 50rpx;
-  margin-bottom: 2rpx;
-}
-
 .tab-icon svg {
   width: 46rpx;
   height: 46rpx;
@@ -340,21 +332,10 @@ button.small {
   stroke-width: 2;
 }
 
-.shop-bottom .tab-icon svg {
-  width: 46rpx;
-  height: 46rpx;
-  stroke-width: 2;
-}
-
 .tab-label {
   color: inherit;
   font-size: 26rpx;
   font-weight: inherit;
-  line-height: 1.2;
-}
-
-.shop-bottom .tab-label {
-  font-size: 26rpx;
   line-height: 1.2;
 }
 
@@ -366,7 +347,7 @@ button.small {
   height: 38rpx;
   padding: 0 8rpx;
   color: #ffffff;
-  background: #c2412d;
+  background: $c-primary-ink;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-weight: 800;
@@ -379,7 +360,7 @@ button.small {
   min-width: 38rpx;
   height: 38rpx;
   padding: 0 8rpx;
-  background: #c2412d;
+  background: $c-primary-ink;
   font-size: 26rpx;
   line-height: 38rpx;
 }
@@ -397,8 +378,9 @@ button.small {
 
 .shop-bottom .tab-button {
   min-height: 116rpx;
+  gap: 8rpx;
   padding: 0;
-  color: #7b5f51 !important;
+  color: $c-muted !important;
   background: transparent !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -408,7 +390,7 @@ button.small {
 }
 
 .shop-bottom .tab-button.active {
-  color: #e85d3f !important;
+  color: $c-primary !important;
   background: transparent !important;
   font-weight: 900;
 }
@@ -453,7 +435,7 @@ button.small {
   gap: 12rpx;
   padding: 34rpx;
   background: rgba(255, 255, 255, 0.96);
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 12rpx 28rpx rgba(126, 76, 49, 0.08);
 }
@@ -463,21 +445,21 @@ button.small {
   width: 76rpx;
   height: 76rpx;
   place-items: center;
-  color: #d94b34;
-  background: #fff1e9;
+  color: $c-primary-deep;
+  background: $c-primary-soft;
   border-radius: 24rpx;
   font-size: 34rpx;
   font-weight: 900;
 }
 
 .empty-title {
-  color: #172033;
+  color: $c-text;
   font-size: 32rpx;
   font-weight: 900;
 }
 
 .empty-sub {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -489,7 +471,7 @@ button.small {
   margin-bottom: 14rpx;
   padding: 14rpx;
   background: rgba(255, 255, 255, 0.98);
-  border: 1rpx solid #eadfd7;
+  border: 1rpx solid $c-line;
   border-radius: 14rpx;
   box-shadow: 0 8rpx 18rpx rgba(126, 76, 49, 0.07);
 }
@@ -497,7 +479,7 @@ button.small {
 .service-page {
   min-height: 100vh;
   padding: 0 0 44rpx;
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .service-page.no-bottom {
@@ -507,12 +489,12 @@ button.small {
 .service-head {
   padding: 92rpx 28rpx 32rpx;
   color: #ffffff;
-  background: linear-gradient(135deg, #d94b34 0%, #ffb16f 100%);
+  background: linear-gradient(135deg, $c-primary-deep 0%, #ffb16f 100%);
   border-radius: 0;
 }
 
 .service-head.dark {
-  background: linear-gradient(135deg, #d94b34 0%, #ffb16f 100%);
+  background: linear-gradient(135deg, $c-primary-deep 0%, #ffb16f 100%);
 }
 
 .service-head .order-nav,
@@ -609,9 +591,9 @@ button.small {
 .pay-result-actions button {
   min-height: 68rpx;
   padding: 0 20rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   border-radius: 999rpx !important;
   box-shadow: none;
   font-size: 26rpx;
@@ -643,7 +625,7 @@ button.small {
 .apply-type-card,
 .order-info-card {
   background: #ffffff;
-  border: 1rpx solid #f1d8cb;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 16rpx 36rpx rgba(126, 76, 49, 0.08);
 }
@@ -707,7 +689,7 @@ button.small {
 .service-product-main b {
   display: block;
   overflow: hidden;
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
   line-height: 1.25;
@@ -719,7 +701,7 @@ button.small {
 .service-product-main p {
   margin-top: 8rpx;
   overflow: hidden;
-  color: #7b5f51;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
   text-overflow: ellipsis;
@@ -754,7 +736,7 @@ button.small {
   min-height: 68rpx;
   padding: 0;
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border: 0;
   border-radius: 999rpx !important;
   box-shadow: none;
@@ -763,8 +745,8 @@ button.small {
 }
 
 .service-action.danger {
-  color: #b42318 !important;
-  background: #fff1e9 !important;
+  color: $c-danger !important;
+  background: $c-primary-soft !important;
   border-color: #f5c2b7;
 }
 
@@ -797,9 +779,9 @@ button.small {
   flex: 0 0 auto;
   min-height: 58rpx;
   padding: 0 22rpx;
-  color: #8c6a58 !important;
+  color: $c-muted !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 999rpx !important;
   box-shadow: none;
   font-size: 26rpx;
@@ -807,14 +789,14 @@ button.small {
 
 .message-category-strip button.active {
   color: #ffffff !important;
-  background: #172033 !important;
-  border-color: #172033;
+  background: $c-text !important;
+  border-color: $c-text;
 }
 
 .message-read-all {
   width: 100%;
   min-height: 64rpx;
-  color: #1f8a70 !important;
+  color: $c-info !important;
   background: #ffffff !important;
   border: 1rpx solid rgba(31, 138, 112, 0.2);
   border-radius: 999rpx !important;
@@ -845,8 +827,8 @@ button.small {
 .message-row-top em {
   min-height: 42rpx;
   padding: 4rpx 14rpx;
-  color: #e85d3f;
-  background: #fff1e9;
+  color: $c-primary;
+  background: $c-primary-soft;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-style: normal;
@@ -856,19 +838,19 @@ button.small {
 
 .message-row-top span,
 .message-item > span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   line-height: 1.45;
 }
 
 .message-item b {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
 .message-actions-row span {
-  color: #e85d3f;
+  color: $c-primary;
   font-size: 25rpx;
   font-weight: 900;
 }
@@ -876,9 +858,9 @@ button.small {
 .message-actions-row button {
   min-height: 48rpx;
   padding: 0 16rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   border-radius: 999rpx;
   box-shadow: none;
   font-size: 26rpx;
@@ -903,7 +885,7 @@ button.small {
 .receiver-add-card b,
 .settings-card b {
   display: block;
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
@@ -913,7 +895,7 @@ button.small {
 .settings-card span {
   display: block;
   margin-top: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -931,8 +913,8 @@ button.small {
   align-items: center;
   min-height: 36rpx;
   padding: 0 12rpx;
-  color: #e85d3f;
-  background: #fff1e9;
+  color: $c-primary;
+  background: $c-primary-soft;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-style: normal;
@@ -956,7 +938,7 @@ button.small {
 
 .service-form-card h3 {
   margin: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -976,7 +958,7 @@ button.small {
 
 .apply-type-card.active,
 .apply-status-card.success {
-  border-color: #22a06b;
+  border-color: $c-success;
   background: #f0fff6;
 }
 
@@ -997,17 +979,17 @@ button.small {
   min-width: 58rpx;
   min-height: 42rpx;
   padding: 4rpx 12rpx;
-  color: #c2412d !important;
+  color: $c-primary-ink !important;
   background: rgba(255, 250, 246, 0.92) !important;
-  border: 1rpx solid #f2d6c4;
+  border: 1rpx solid $c-primary-border;
   border-radius: 7rpx;
   font-size: 25rpx;
 }
 
 .product-fav.active {
   color: #ffffff !important;
-  background: #172033 !important;
-  border-color: #172033;
+  background: $c-text !important;
+  border-color: $c-text;
 }
 
 .product-media {
@@ -1053,7 +1035,7 @@ button.small {
 .product-name {
   display: -webkit-box;
   overflow: hidden;
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
   line-height: 1.28;
@@ -1065,7 +1047,7 @@ button.small {
   display: block;
   overflow: hidden;
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1082,7 +1064,7 @@ button.small {
   min-height: 40rpx;
   padding: 4rpx 12rpx;
   color: #b73518;
-  background: #fff1e9;
+  background: $c-primary-soft;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-weight: 800;
@@ -1091,7 +1073,7 @@ button.small {
 
 .product-meta .danger {
   color: #ffffff;
-  background: #b42318;
+  background: $c-danger;
 }
 
 .product-bottom {
@@ -1169,7 +1151,7 @@ button.small {
 
 .station-panel-head h3 {
   margin: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 40rpx;
   font-weight: 900;
   line-height: 1.2;
@@ -1178,7 +1160,7 @@ button.small {
 .station-panel-head span {
   display: block;
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-weight: 800;
 }
@@ -1203,14 +1185,14 @@ button.small {
 }
 
 .sheet-title {
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
 
 .sheet-sub {
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
 }
 
@@ -1220,7 +1202,7 @@ button.small {
   height: 56rpx;
   min-height: 56rpx;
   padding: 0;
-  color: #172033 !important;
+  color: $c-text !important;
   background: #f3e8df !important;
   font-size: 34rpx;
 }
@@ -1235,18 +1217,18 @@ button.small {
   justify-content: stretch;
   min-height: 88rpx;
   padding: 16rpx;
-  color: #7b5f51 !important;
+  color: $c-muted !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 18rpx;
   text-align: left;
   box-shadow: none;
 }
 
 .sku-sheet-option.active {
-  color: #c2412d !important;
-  background: #fff1e9 !important;
-  border-color: #e85d3f;
+  color: $c-primary-ink !important;
+  background: $c-primary-soft !important;
+  border-color: $c-primary;
 }
 
 .sku-sheet-option text {
@@ -1276,7 +1258,7 @@ button.small {
   padding: 0 24rpx;
   color: #9a7868;
   background: #ffffff;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 40rpx;
   font-size: 26rpx;
 }
@@ -1320,9 +1302,9 @@ button.small {
   min-height: 58rpx;
   margin-right: 12rpx;
   padding: 0 22rpx;
-  color: #7b5f51 !important;
+  color: $c-muted !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 999rpx;
   box-shadow: none;
   font-size: 26rpx;
@@ -1333,8 +1315,8 @@ button.small {
 .station-city-row button.active,
 .entry-city-row button.active {
   color: #ffffff !important;
-  background: #e85d3f !important;
-  border-color: #e85d3f;
+  background: $c-primary !important;
+  border-color: $c-primary;
 }
 
 .station-city-row button.locating,
@@ -1361,17 +1343,17 @@ button.small {
   justify-self: stretch;
   min-height: 124rpx;
   padding: 24rpx;
-  color: #172033 !important;
+  color: $c-text !important;
   background: #ffffff !important;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   text-align: left;
   box-shadow: none;
 }
 
 .station-option.active {
-  border-color: #e85d3f;
-  background: #fff1e9 !important;
+  border-color: $c-primary;
+  background: $c-primary-soft !important;
 }
 
 .station-option > view {
@@ -1397,7 +1379,7 @@ button.small {
 
 .station-option b {
   margin-bottom: 8rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
   line-height: 1.25;
@@ -1405,7 +1387,7 @@ button.small {
 
 .station-option span {
   margin-top: 4rpx;
-  color: #7b5f51;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -1415,8 +1397,8 @@ button.small {
   min-width: 76rpx;
   min-height: 48rpx;
   padding: 0 14rpx;
-  color: #c2412d;
-  background: #fff1e9;
+  color: $c-primary-ink;
+  background: $c-primary-soft;
   border-radius: 999rpx;
   font-size: 26rpx;
   font-style: normal;
@@ -1451,14 +1433,14 @@ button.small {
 }
 
 .dialog-title {
-  color: #172033;
+  color: $c-text;
   font-size: 32rpx;
   font-weight: 900;
 }
 
 .dialog-sub {
   margin-top: 12rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.5;
 }

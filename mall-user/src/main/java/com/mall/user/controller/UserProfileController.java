@@ -1,6 +1,7 @@
 package com.mall.user.controller;
 
 import com.mall.api.user.dto.UserAccountSecurityDTO;
+import com.mall.api.user.dto.UserProfileDTO;
 import com.mall.api.user.dto.UserPickupPersonDTO;
 import com.mall.api.user.dto.UserStationApplyDTO;
 import com.mall.api.user.vo.UserPickupPersonVO;
@@ -76,6 +77,11 @@ public class UserProfileController {
     @GetMapping("/account/security-summary")
     public Result<UserAccountSecurityDTO> getAccountSecuritySummary(@Valid final UserProfileQueryVO query) {
         return Result.success(userProfileService.getAccountSecuritySummary(query));
+    }
+
+    @GetMapping("/profile")
+    public Result<UserProfileDTO> getUserProfile(@Valid final UserProfileQueryVO query) {
+        return Result.success(userProfileService.getUserProfile(query));
     }
 
     @PostMapping("/account/cancel")

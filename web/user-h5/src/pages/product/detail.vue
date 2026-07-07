@@ -41,9 +41,9 @@
     <view class="detail-card product-main-card">
       <h2>{{ productTitle }}</h2>
       <p v-if="productDesc">{{ productDesc }}</p>
-      <view class="supplier-line">商品供应商 <span>平台优选供应商</span></view>
+      <view class="supplier-line">商品供应商 <span>{{ supplierName }}</span></view>
       <view class="detail-meta-grid">
-        <span><b>产地</b>产地直采</span>
+        <span><b>产地</b>{{ originPlace }}</span>
         <span><b>购买人数</b><em>{{ selectedSkuSoldQty }}</em>人</span>
       </view>
       <button class="detail-rank-card" @click="openRank">
@@ -204,6 +204,8 @@ const heroPointerStartX = ref<number | undefined>();
 let heroAutoTimer: ReturnType<typeof setInterval> | undefined;
 const selectedSku = computed(() => (detail.value?.skus || []).find((item) => item.publishSkuId === selectedPublishSkuId.value));
 const productTitle = computed(() => detail.value?.product?.productName || '商品详情');
+const supplierName = computed(() => detail.value?.product?.supplierName || '平台优选');
+const originPlace = computed(() => detail.value?.product?.originPlace || '产地直采');
 const productDesc = computed(() => selectedSku.value?.skuName || '');
 const detailImages = computed(() => normalizeDetailImages(detail.value?.product?.imageJson, detail.value?.product?.mainImageUrl));
 const detailImage = computed(() => detailImages.value[heroImageIndex.value] || detailImages.value[0] || fallbackProductImages[0]);
@@ -678,7 +680,7 @@ onBeforeUnmount(() => {
   min-height: 100vh;
   padding: 0 0 160rpx;
   overflow-x: hidden;
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .detail-hero {
@@ -706,7 +708,7 @@ onBeforeUnmount(() => {
   top: 52rpx;
   z-index: 2;
   min-height: 62rpx;
-  color: #172033 !important;
+  color: $c-text !important;
   background: rgba(255, 255, 255, 0.94) !important;
   box-shadow: 0 8rpx 18rpx rgba(15, 23, 42, 0.18);
 }
@@ -730,7 +732,7 @@ onBeforeUnmount(() => {
 }
 
 .price-alert-btn.subscribed {
-  color: #e85d3f !important;
+  color: $c-primary !important;
 }
 
 .detail-dots {
@@ -765,7 +767,7 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 24rpx 36rpx 28rpx;
   color: #ffffff;
-  background: #e85d3f;
+  background: $c-primary;
   border-radius: 0 0 36rpx 36rpx;
   box-shadow: none;
 }
@@ -806,7 +808,7 @@ onBeforeUnmount(() => {
   margin: 20rpx 12rpx 0;
   padding: 24rpx;
   background: #ffffff;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 24rpx;
   box-shadow: 0 10rpx 24rpx rgba(126, 76, 49, 0.07);
 }
@@ -814,7 +816,7 @@ onBeforeUnmount(() => {
 .detail-card h2,
 .detail-card h3 {
   margin: 0;
-  color: #172033;
+  color: $c-text;
   font-weight: 900;
 }
 
@@ -829,7 +831,7 @@ onBeforeUnmount(() => {
 
 .detail-card p {
   margin: 12rpx 0 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.5;
 }
@@ -853,14 +855,14 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   margin-top: 18rpx;
   padding: 14rpx 16rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff8f2;
   border-radius: 18rpx;
   font-size: 26rpx;
 }
 
 .supplier-line span {
-  color: #172033;
+  color: $c-text;
   font-weight: 900;
 }
 
@@ -872,7 +874,7 @@ onBeforeUnmount(() => {
 .detail-meta-grid span {
   flex: 1;
   padding: 16rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fff7f1;
   border-radius: 18rpx;
   font-size: 25rpx;
@@ -881,12 +883,12 @@ onBeforeUnmount(() => {
 .detail-meta-grid b {
   display: block;
   margin-bottom: 6rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
 }
 
 .detail-meta-grid em {
-  color: #e85d3f;
+  color: $c-primary;
   font-style: normal;
   font-weight: 900;
 }
@@ -898,7 +900,7 @@ onBeforeUnmount(() => {
   min-height: 70rpx;
   margin-top: 16rpx;
   padding: 0 18rpx;
-  color: #172033 !important;
+  color: $c-text !important;
   background: #fff1da !important;
   border: 0;
   border-radius: 18rpx !important;
@@ -906,7 +908,7 @@ onBeforeUnmount(() => {
 }
 
 .detail-rank-card em {
-  color: #e85d3f;
+  color: $c-primary;
   font-style: normal;
   font-weight: 900;
 }
@@ -930,17 +932,17 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-height: 76rpx;
   padding: 12rpx 14rpx;
-  color: #7b5f51;
+  color: $c-muted;
   background: #fffaf6;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   text-align: center;
 }
 
 .sku-option.active {
-  color: #c2412d;
-  background: #fff1e9;
-  border-color: #e85d3f;
+  color: $c-primary-ink;
+  background: $c-primary-soft;
+  border-color: $c-primary;
   box-shadow: 0 16rpx 36rpx rgba(232, 93, 63, 0.12);
 }
 
@@ -978,7 +980,7 @@ onBeforeUnmount(() => {
   margin-right: 0;
   min-height: 48rpx;
   padding: 0;
-  color: #e85d3f !important;
+  color: $c-primary !important;
   background: transparent !important;
   font-size: 26rpx;
   white-space: nowrap;
@@ -1001,7 +1003,7 @@ onBeforeUnmount(() => {
 .detail-review-summary strong,
 .detail-review-summary b {
   display: block;
-  color: #e85d3f;
+  color: $c-primary;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -1009,7 +1011,7 @@ onBeforeUnmount(() => {
 .detail-review-summary small,
 .detail-review-summary span,
 .detail-review-summary em {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-style: normal;
 }
@@ -1062,12 +1064,12 @@ onBeforeUnmount(() => {
 .detail-review-head {
   justify-content: space-between;
   gap: 12rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
 }
 
 .detail-review-user {
-  color: #172033;
+  color: $c-text;
   font-weight: 900;
 }
 
@@ -1084,7 +1086,7 @@ onBeforeUnmount(() => {
 
 .detail-review-rebuy,
 .detail-review-satisfy {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   font-weight: 700;
 }
@@ -1140,7 +1142,7 @@ onBeforeUnmount(() => {
 .buyer-row {
   gap: 14rpx;
   padding: 14rpx;
-  color: #8c6a58;
+  color: $c-muted;
   background: #fffaf6;
   border-radius: 18rpx;
   font-size: 25rpx;
@@ -1152,7 +1154,7 @@ onBeforeUnmount(() => {
   min-width: 52rpx;
   height: 52rpx;
   color: #ffffff;
-  background: #e85d3f;
+  background: $c-primary;
   border-radius: 50%;
   font-weight: 900;
   place-items: center;
@@ -1166,20 +1168,20 @@ onBeforeUnmount(() => {
 .buyer-row b {
   display: block;
   margin-bottom: 4rpx;
-  color: #172033;
+  color: $c-text;
 }
 
 .buyer-row span {
   display: block;
   overflow: hidden;
-  color: #8c6a58;
+  color: $c-muted;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .buyer-row em {
   flex-shrink: 0;
-  color: #e85d3f;
+  color: $c-primary;
   font-style: normal;
   font-weight: 900;
 }
@@ -1190,7 +1192,7 @@ onBeforeUnmount(() => {
 }
 
 .recommend-section h3 span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-weight: 600;
 }
@@ -1230,13 +1232,13 @@ onBeforeUnmount(() => {
 
 .recommend-card b {
   margin-top: 12rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 25rpx;
 }
 
 .recommend-card p {
   margin: 6rpx 0 0;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -1266,7 +1268,7 @@ onBeforeUnmount(() => {
 
 .recommend-sale-meta b {
   margin: 0;
-  color: #1f8a70;
+  color: $c-info;
   font-size: inherit;
 }
 
@@ -1291,7 +1293,7 @@ onBeforeUnmount(() => {
 
 .recommend-price-stack span {
   display: block;
-  color: #f20d0d;
+  color: $c-price;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -1313,7 +1315,7 @@ onBeforeUnmount(() => {
   height: 54rpx;
   min-height: 54rpx;
   padding: 0;
-  background: #f20d0d !important;
+  background: $c-price !important;
   border-radius: 50% !important;
   place-items: center;
 }
@@ -1339,7 +1341,7 @@ onBeforeUnmount(() => {
   margin: 0 auto;
   padding: 20rpx 24rpx calc(20rpx + env(safe-area-inset-bottom));
   background: rgba(255, 255, 255, 0.98);
-  border-top: 1rpx solid #f0dfd6;
+  border-top: 1rpx solid $c-line;
   box-shadow: 0 -14rpx 30rpx rgba(23, 32, 51, 0.12);
 }
 
@@ -1352,13 +1354,13 @@ onBeforeUnmount(() => {
 
 .detail-bottom .cart-action {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
   border-radius: 999rpx 0 0 999rpx !important;
 }
 
 .detail-bottom .red {
   color: #ffffff !important;
-  background: #f20d0d !important;
+  background: $c-price !important;
   border-radius: 0 999rpx 999rpx 0 !important;
 }
 

@@ -21,6 +21,7 @@ import com.mall.user.entity.OrdOrder;
 import com.mall.user.entity.OrdOrderItem;
 import com.mall.user.entity.PrdCategory;
 import com.mall.user.entity.PrdProduct;
+import com.mall.user.entity.SupSupplier;
 import com.mall.user.entity.PrdSku;
 import com.mall.user.entity.SaleActivityPublishItem;
 import com.mall.user.entity.SalePublishPeriod;
@@ -35,6 +36,7 @@ import com.mall.user.mapper.OrdOrderItemMapper;
 import com.mall.user.mapper.OrdOrderMapper;
 import com.mall.user.mapper.PrdCategoryMapper;
 import com.mall.user.mapper.PrdProductMapper;
+import com.mall.user.mapper.SupSupplierMapper;
 import com.mall.user.mapper.PrdSkuMapper;
 import com.mall.user.mapper.SaleActivityPublishItemMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
@@ -88,6 +90,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     private final PrdCategoryMapper categoryMapper;
     private final SysFileAssetMapper fileAssetMapper;
     private final PrdProductMapper productMapper;
+    private final SupSupplierMapper supplierMapper;
     private final PrdSkuMapper skuMapper;
     private final SalePublishPeriodMapper periodMapper;
     private final SalePublishSkuMapper publishSkuMapper;
@@ -105,6 +108,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             final PrdCategoryMapper categoryMapper,
             final SysFileAssetMapper fileAssetMapper,
             final PrdProductMapper productMapper,
+            final SupSupplierMapper supplierMapper,
             final PrdSkuMapper skuMapper,
             final SalePublishPeriodMapper periodMapper,
             final SalePublishSkuMapper publishSkuMapper,
@@ -120,6 +124,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         this.categoryMapper = categoryMapper;
         this.fileAssetMapper = fileAssetMapper;
         this.productMapper = productMapper;
+        this.supplierMapper = supplierMapper;
         this.skuMapper = skuMapper;
         this.periodMapper = periodMapper;
         this.publishSkuMapper = publishSkuMapper;
@@ -174,6 +179,36 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .map(item -> toCategoryDTO(item, iconMap, buildAvailableChildren(categories, onlineCategoryIds, item.getId(), iconMap)))
                 .toList();
         return PageResult.of((long) matchedRoots.size(), pageList);
+    }
+
+    @Override
+    public List<String> hotKeywords(final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = query == null ? new UserProductQueryVO() : query;
+        final LambdaQueryWrapper<SalePublishProductItem> wrapper = new LambdaQueryWrapper<SalePublishProductItem>()
+                .eq(SalePublishProductItem::getStatus, ENABLED)
+                .eq(safeQuery.getCityId() != null, SalePublishProductItem::getCityId, safeQuery.getCityId())
+                .eq(safeQuery.getStationId() != null, SalePublishProductItem::getStationId, safeQuery.getStationId())
+                .orderByDesc(SalePublishProductItem::getSoldQty)
+                .orderByDesc(SalePublishProductItem::getId)
+                .last("LIMIT 40");
+        return publishProductItemMapper.selectList(wrapper).stream()
+                .map(item -> hotKeywordOf(item.getProductName()))
+                .filter(StringUtils::hasText)
+                .distinct()
+                .limit(10L)
+                .toList();
+    }
+
+    private String hotKeywordOf(final String productName) {
+        if (productName == null) {
+            return "";
+        }
+        String text = productName.trim();
+        final int space = text.indexOf(' ');
+        if (space > 0) {
+            text = text.substring(0, space);
+        }
+        return text.length() > 8 ? text.substring(0, 8) : text;
     }
 
     @Override
@@ -267,6 +302,12 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         safeQuery.setProductId(id);
         final UserProductDetailDTO detail = new UserProductDetailDTO();
         detail.setProduct(userConvert.toProductDTO(product));
+        if (detail.getProduct() != null && product.getSupplierId() != null) {
+            final SupSupplier supplier = supplierMapper.selectById(product.getSupplierId());
+            if (supplier != null) {
+                detail.getProduct().setSupplierName(supplier.getSupplierName());
+            }
+        }
         detail.setSkus(listProductSkus(safeQuery));
         detail.setFavoriteFlag(countFavorite(id, safeQuery.getUserId()) > 0L ? 1L : 0L);
         detail.setArrivalNoticeFlag(countArrivalNotice(id, safeQuery) > 0L ? 1L : 0L);
@@ -872,6 +913,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         dto.setSkuName(item.getSkuName());
         dto.setMainImageUrl(item.getMainImageUrl());
         dto.setSalePrice(item.getSalePrice());
+        dto.setMarketPrice(item.getMarketPrice());
         dto.setLimitQty(0L);
         dto.setMinBuyQty(1L);
         dto.setPlannedStockQty(zeroIfNull(item.getPlannedStockQty()));

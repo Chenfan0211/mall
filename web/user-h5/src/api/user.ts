@@ -85,6 +85,7 @@ export interface UserProductCardDTO {
     mainImageUrl?: string;
     saleSpecText?: string;
     salePrice: string;
+    marketPrice?: string;
     limitQty: number;
     minBuyQty: number;
     plannedStockQty: number;
@@ -126,6 +127,8 @@ export interface UserProductDetailDTO {
         imageJson?: string;
         auditStatus: number;
         saleStatus: number;
+        supplierName?: string;
+        originPlace?: string;
     };
     skus: UserProductSkuDTO[];
     favoriteFlag: number;
@@ -360,6 +363,21 @@ function buildSearch(query: Record<string, QueryValue>) {
     return search.toString();
 }
 
+type RequestPayload = Record<string, PayloadValue>;
+
+function post<T>(url: string, payload?: RequestPayload, options: ApiOptions = {}) {
+    return request<T>(url, { method: 'POST', body: payload, ...options });
+}
+
+function put<T>(url: string, payload?: RequestPayload, options: ApiOptions = {}) {
+    return request<T>(url, { method: 'PUT', body: payload, ...options });
+}
+
+function del<T>(url: string, payload?: RequestPayload, options: ApiOptions = {}) {
+    return request<T>(url, { method: 'DELETE', body: payload, ...options });
+}
+
+
 export function getHomeSummary(query: Record<string, QueryValue>, options: ApiOptions = {}) {
     return request<HomeSummary>(`/user/home/summary?${buildSearch(query)}`, options);
 }
@@ -391,6 +409,23 @@ export function getProductDetail(id: number, query: Record<string, QueryValue>, 
     return request<UserProductDetailDTO>(`/user/products/${id}?${buildSearch(query)}`, options);
 }
 
+export function getHotKeywords(query: Record<string, QueryValue> = {}, options: ApiOptions = {}) {
+    return request<string[]>(`/user/products/hot-keywords?${buildSearch(query)}`, options);
+}
+
+export interface UserProfileDTO {
+    userId: number;
+    nickname?: string;
+    avatarUrl?: string;
+    mobile?: string;
+    memberLevel?: number;
+    memberLevelName?: string;
+}
+
+export function getUserProfile(query: Record<string, QueryValue>, options: ApiOptions = {}) {
+    return request<UserProfileDTO>(`/user/profile?${buildSearch(query)}`, options);
+}
+
 export function getProductReviewStats(id: number, query: Record<string, QueryValue>, options: ApiOptions = {}) {
     return request<UserProductReviewStatsDTO>(`/user/products/${id}/review-stats?${buildSearch(query)}`, options);
 }
@@ -407,10 +442,7 @@ export function pageComments(query: Record<string, QueryValue>, options: ApiOpti
 }
 
 export function submitComment(payload: Record<string, PayloadValue>) {
-    return request<UserCommentDTO>('/user/products/comments', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserCommentDTO>('/user/products/comments', payload);
 }
 
 export function uploadUserImage(options: UploadImageOptions) {
@@ -460,16 +492,11 @@ export function pageFavorites(query: Record<string, QueryValue>, options: ApiOpt
 }
 
 export function favoriteProduct(payload: Record<string, PayloadValue>) {
-    return request<boolean>('/user/favorites', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>('/user/favorites', payload);
 }
 
 export function deleteFavorite(productId: number, query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/favorites/${productId}?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/favorites/${productId}?${buildSearch(query)}`);
 }
 
 export function pageBrowseHistory(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -477,15 +504,11 @@ export function pageBrowseHistory(query: Record<string, QueryValue>, options: Ap
 }
 
 export function clearBrowseHistory(query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/browse-history?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/browse-history?${buildSearch(query)}`);
 }
 
 export function deleteBrowseHistory(productId: number, query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/browse-history/${productId}?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/browse-history/${productId}?${buildSearch(query)}`);
 }
 
 export function pageProductNotices(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -493,16 +516,11 @@ export function pageProductNotices(query: Record<string, QueryValue>, options: A
 }
 
 export function subscribeArrivalNotice(productId: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/products/${productId}/arrival-notices`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>(`/user/products/${productId}/arrival-notices`, payload);
 }
 
 export function deleteProductNotice(noticeId: number, query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/product-notices/${noticeId}?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/product-notices/${noticeId}?${buildSearch(query)}`);
 }
 
 export function pageReceivers(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -510,30 +528,19 @@ export function pageReceivers(query: Record<string, QueryValue>, options: ApiOpt
 }
 
 export function createReceiver(payload: Record<string, PayloadValue>) {
-    return request<UserPickupPersonDTO>('/user/receivers', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserPickupPersonDTO>('/user/receivers', payload);
 }
 
 export function updateReceiverApi(id: number, payload: Record<string, PayloadValue>) {
-    return request<UserPickupPersonDTO>(`/user/receivers/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<UserPickupPersonDTO>(`/user/receivers/${id}`, payload);
 }
 
 export function deleteReceiverApi(id: number, query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/receivers/${id}?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/receivers/${id}?${buildSearch(query)}`);
 }
 
 export function setDefaultReceiverApi(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/receivers/${id}/default`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<boolean>(`/user/receivers/${id}/default`, payload);
 }
 
 export function pageStationApplies(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -545,10 +552,7 @@ export function getLatestStationApply(query: Record<string, QueryValue>, options
 }
 
 export function submitStationApply(payload: Record<string, PayloadValue>) {
-    return request<UserStationApplyDTO>('/user/station-applies', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserStationApplyDTO>('/user/station-applies', payload);
 }
 
 export function getAccountSecuritySummary(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -556,10 +560,7 @@ export function getAccountSecuritySummary(query: Record<string, QueryValue>, opt
 }
 
 export function cancelAccount(payload: Record<string, PayloadValue>) {
-    return request<boolean>('/user/account/cancel', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>('/user/account/cancel', payload);
 }
 
 export function pageCartItems(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -567,30 +568,19 @@ export function pageCartItems(query: Record<string, QueryValue>, options: ApiOpt
 }
 
 export function addCartItem(payload: Record<string, PayloadValue>) {
-    return request<UserCartItemDTO>('/user/cart/items', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserCartItemDTO>('/user/cart/items', payload);
 }
 
 export function updateCartItem(id: number, payload: Record<string, PayloadValue>) {
-    return request<UserCartItemDTO>(`/user/cart/items/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<UserCartItemDTO>(`/user/cart/items/${id}`, payload);
 }
 
 export function deleteCartItem(id: number, query: Record<string, QueryValue>) {
-    return request<boolean>(`/user/cart/items/${id}?${buildSearch(query)}`, {
-        method: 'DELETE'
-    });
+    return del<boolean>(`/user/cart/items/${id}?${buildSearch(query)}`);
 }
 
 export function selectCartItems(payload: Record<string, PayloadValue>) {
-    return request<boolean>('/user/cart/items/select', {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<boolean>('/user/cart/items/select', payload);
 }
 
 export function pageOrders(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -598,10 +588,7 @@ export function pageOrders(query: Record<string, QueryValue>, options: ApiOption
 }
 
 export function submitOrder(payload: Record<string, PayloadValue>) {
-    return request<UserOrderDTO>('/user/orders', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserOrderDTO>('/user/orders', payload);
 }
 
 export function pageOrderItems(query: Record<string, QueryValue>) {
@@ -613,31 +600,23 @@ export function listFulfillmentTracks(id: number, query: Record<string, QueryVal
 }
 
 export function createPaymentTrade(id: number, payload: Record<string, PayloadValue>) {
-    return request<UserPaymentTradeDTO>(`/user/orders/${id}/payments`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserPaymentTradeDTO>(`/user/orders/${id}/payments`, payload);
+}
+
+export function confirmPaymentTrade(id: number, payload: Record<string, PayloadValue>) {
+    return post<UserPaymentTradeDTO>(`/user/orders/${id}/payments/confirm`, payload);
 }
 
 export function cancelOrder(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/orders/${id}/cancel`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>(`/user/orders/${id}/cancel`, payload);
 }
 
 export function confirmOrderReceipt(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/orders/${id}/receipt`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>(`/user/orders/${id}/receipt`, payload);
 }
 
 export function reorder(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/orders/${id}/reorder`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>(`/user/orders/${id}/reorder`, payload);
 }
 
 export function pageAfterSales(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -645,10 +624,7 @@ export function pageAfterSales(query: Record<string, QueryValue>, options: ApiOp
 }
 
 export function applyAfterSale(payload: Record<string, PayloadValue>) {
-    return request<UserAfterSaleDTO>('/user/after-sales', {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<UserAfterSaleDTO>('/user/after-sales', payload);
 }
 
 export function getAfterSale(id: number, query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -664,10 +640,7 @@ export function listReturnRecords(id: number, query: Record<string, QueryValue>,
 }
 
 export function cancelAfterSale(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/after-sales/${id}/cancel`, {
-        method: 'POST',
-        body: JSON.stringify(payload)
-    });
+    return post<boolean>(`/user/after-sales/${id}/cancel`, payload);
 }
 
 export function pageMessages(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -675,15 +648,9 @@ export function pageMessages(query: Record<string, QueryValue>, options: ApiOpti
 }
 
 export function markMessageReadApi(id: number, payload: Record<string, PayloadValue>) {
-    return request<boolean>(`/user/messages/${id}/read`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<boolean>(`/user/messages/${id}/read`, payload);
 }
 
 export function markAllMessagesReadApi(payload: Record<string, PayloadValue>) {
-    return request<boolean>('/user/messages/read-all', {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-    });
+    return put<boolean>('/user/messages/read-all', payload);
 }

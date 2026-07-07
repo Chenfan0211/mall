@@ -315,7 +315,7 @@ onMounted(() => {
 .order-detail-page {
   min-height: 100vh;
   padding-bottom: 176rpx;
-  background: #f7f1ea;
+  background: $c-bg;
 }
 
 .order-detail-hero {
@@ -323,7 +323,7 @@ onMounted(() => {
   min-height: 356rpx;
   overflow: hidden;
   color: #ffffff;
-  background: #172033;
+  background: $c-text;
   border-radius: 0;
 }
 
@@ -377,7 +377,7 @@ onMounted(() => {
   height: 60rpx;
   min-height: 60rpx;
   padding: 0;
-  color: #d94b34 !important;
+  color: $c-primary-deep !important;
   background: rgba(255, 255, 255, 0.9) !important;
   border-radius: 50% !important;
   box-shadow: none;
@@ -470,14 +470,14 @@ onMounted(() => {
   margin-bottom: 0;
   padding: 24rpx;
   background: #ffffff;
-  border: 1rpx solid #f0dfd6;
+  border: 1rpx solid $c-line;
   border-radius: 28rpx;
   box-shadow: 0 12rpx 32rpx rgba(126, 76, 49, 0.07);
 }
 
 .order-info-card h3 {
   margin: 0 0 10rpx;
-  color: #172033;
+  color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
@@ -493,13 +493,13 @@ onMounted(() => {
 }
 
 .pickup-info-plain b {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
 .pickup-info-plain span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
   line-height: 1.42;
 }
@@ -516,20 +516,20 @@ onMounted(() => {
 }
 
 .detail-field span {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .detail-field b {
   min-width: 0;
-  color: #172033;
+  color: $c-text;
   font-size: 25rpx;
   font-weight: 900;
   text-align: right;
 }
 
 .detail-field.total b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 34rpx;
 }
 
@@ -561,12 +561,12 @@ onMounted(() => {
 }
 
 .order-product-date-row {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
 .order-product-date-row span {
-  color: #e85d3f;
+  color: $c-primary;
   font-weight: 900;
 }
 
@@ -579,13 +579,13 @@ onMounted(() => {
 }
 
 .order-product-main h4 {
-  color: #172033;
+  color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
 .order-product-main p {
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 26rpx;
 }
 
@@ -596,13 +596,13 @@ onMounted(() => {
 }
 
 .order-product-price-qty b {
-  color: #f20d0d;
+  color: $c-price;
   font-size: 28rpx;
 }
 
 .order-product-price-qty em {
   margin-left: 8rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-style: normal;
   font-size: 25rpx;
 }
@@ -616,9 +616,9 @@ onMounted(() => {
 .order-product-actions button {
   min-height: 48rpx;
   padding: 0 14rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   font-size: 26rpx;
   box-shadow: none;
 }
@@ -634,7 +634,7 @@ onMounted(() => {
   min-width: 18rpx;
   height: 18rpx;
   margin-top: 8rpx;
-  background: #e85d3f;
+  background: $c-primary;
   border-radius: 50%;
 }
 
@@ -645,14 +645,14 @@ onMounted(() => {
 }
 
 .timeline-row b {
-  color: #172033;
+  color: $c-text;
   font-size: 26rpx;
 }
 
 .timeline-row span,
 .timeline-row em {
   margin-top: 6rpx;
-  color: #8c6a58;
+  color: $c-muted;
   font-size: 25rpx;
   font-style: normal;
 }
@@ -670,7 +670,7 @@ onMounted(() => {
   margin: 0 auto;
   padding: 16rpx 24rpx 28rpx;
   background: rgba(255, 250, 247, 0.98);
-  border-top: 1rpx solid #f0dfd6;
+  border-top: 1rpx solid $c-line;
   box-shadow: 0 -14rpx 30rpx rgba(23, 32, 51, 0.12);
   backdrop-filter: blur(10rpx);
 }
@@ -678,9 +678,9 @@ onMounted(() => {
 .detail-action-row button {
   flex: 1;
   min-height: 76rpx;
-  color: #e85d3f !important;
-  background: #fff5f1 !important;
-  border: 1rpx solid #f2d6c4;
+  color: $c-primary !important;
+  background: $c-primary-softer !important;
+  border: 1rpx solid $c-primary-border;
   border-radius: 24rpx !important;
   font-size: 26rpx;
   box-shadow: none;
@@ -689,6 +689,6 @@ onMounted(() => {
 
 .detail-action-row button.primary {
   color: #ffffff !important;
-  background: #e85d3f !important;
+  background: $c-primary !important;
 }
 </style>

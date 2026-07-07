@@ -31,4 +31,6 @@ public interface UserOrderService {
     List<FulfillmentTrackDTO> listFulfillmentTracks(Long orderId, Long userId);
 
     PaymentTradeDTO createPaymentTrade(Long orderId, UserPaymentCreateVO request);
+
+    PaymentTradeDTO confirmPaymentTrade(Long orderId, UserPaymentCreateVO request);
 }
