@@ -54,3 +54,4 @@
 | 2026-07-05 | 接口/修正 | sys_file_asset | codex | 修复用户端 H5 乱码文案，新增订单评价和售后申请图片上传接口，上传图片复用 sys_file_asset 记录文件元数据 |
 | 2026-07-06 | 建表/初始化 | sale_publish_product_item, sale_activity_publish_item, sys_city, usr_station, prd_product, prd_sku, sale_publish_period, sale_publish_sku | codex | 新增团期发布商品展示宽表和活动发布商品绑定表，小程序商品列表、分类、搜索、活动页统一读取发布商品快照，并补齐广州/珠海测试自提点联调商品数据 |
 | 2026-07-06 | 初始化/修正 | prd_category, prd_product, prd_sku, sale_publish_period, sale_publish_sku, sale_publish_product_item, sale_activity_publish_item | codex | 恢复广州和珠海用户端当前在线团期，补齐 24 个前台二级展示类目，给珠海测试自提点追加商品数据并重建活动绑定，确保首页、分类页、活动页有足量真实接口数据 |
+| 2026-08-05 | 初始化 | sys_menu, sys_role_menu, sys_role_button | chenfan（Claude Code 协助） | 运营/仓库后台改版：admin 由「大页+Tab」重构为独立多页路由，补齐 35 条二级页面菜单（90xxxx 段）；wms 新增「采购到仓」页菜单；绑定 platform_admin 全量 admin 菜单、wms_supervisor 全量 wms 菜单；补充商品审核/团期发布下架、售后退款、提现审核/执行分账/佣金扣回、报表导出/权限分配/配置修改/任务触发、到货确认/出库发车/库存冻结等高风险按钮权限。仅新增不改既有行 |

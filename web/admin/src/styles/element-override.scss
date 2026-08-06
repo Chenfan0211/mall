@@ -1,0 +1,80 @@
+// ===== Element Plus 主题覆盖 · 对齐 B1 =====
+
+:root {
+  --el-color-primary: #3a56a8;
+  --el-color-primary-light-3: #6277bd;
+  --el-color-primary-light-5: #8b9bcf;
+  --el-color-primary-light-7: #b4bfe0;
+  --el-color-primary-light-8: #c9d1e9;
+  --el-color-primary-light-9: #eef1fa;
+  --el-color-primary-dark-2: #2f478f;
+
+  --el-color-success: #1f8f6a;
+  --el-color-warning: #bd8636;
+  --el-color-danger: #cc5560;
+  --el-color-error: #cc5560;
+
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+
+  --el-text-color-primary: #1a2233;
+  --el-text-color-regular: #3d475b;
+  --el-text-color-secondary: #8a93a7;
+  --el-border-color: rgba(22, 34, 61, 0.13);
+  --el-border-color-light: rgba(22, 34, 61, 0.08);
+  --el-fill-color-blank: #ffffff;
+
+  --el-font-family: var(--b1-font);
+}
+
+// 表格：表头 panel2 底、发丝边框、hover 主色浅底
+.el-table {
+  --el-table-header-bg-color: var(--b1-panel2);
+  --el-table-border-color: var(--b1-bd);
+  --el-table-row-hover-bg-color: var(--b1-pri-soft);
+  --el-table-text-color: var(--b1-text2);
+  --el-table-header-text-color: var(--b1-muted);
+  border-radius: var(--b1-rad);
+}
+
+.el-table th.el-table__cell {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+// 卡片/弹窗圆角与阴影
+.el-card {
+  border-color: var(--b1-bd);
+  border-radius: var(--b1-rad-lg);
+  box-shadow: var(--b1-sh1);
+}
+
+.el-dialog {
+  border-radius: var(--b1-rad-lg);
+  box-shadow: var(--b1-sh2);
+}
+
+.el-overlay {
+  background: rgba(22, 34, 61, 0.45);
+}
+
+// 输入/选择聚焦色
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--b1-pri) inset;
+}
+
+// 标签胶囊/圆角由业务组件控制，这里仅统一语义色
+.el-tag {
+  border-radius: 7px;
+}
+
+// Tabs 主色对齐
+.el-tabs__item.is-active {
+  color: var(--b1-pri);
+}
+
+.el-tabs__active-bar {
+  background: var(--b1-pri);
+}

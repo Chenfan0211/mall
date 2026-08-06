@@ -22,8 +22,11 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { passwordLogin } from '@/api/auth';
 import { useSessionStore } from '@/store/session';
+import { USE_MOCK } from '@/mock';
+import { roleCodeByUsername } from '@/mock/permission';
 
 const router = useRouter();
 const sessionStore = useSessionStore();
@@ -33,9 +36,21 @@ const form = reactive({
 });
 
 async function submit() {
-    const result = await passwordLogin({ ...form, portalCode: 'wms-admin' });
-    sessionStore.setSession(result.accessToken || result.token || '', result.account?.username || form.username);
-    router.push('/supervisor');
+    // 假数据模式：任意账号密码直接登录，不依赖后端
+    // 角色按用户名推断（wms_in=收货组、wms_out=出库组、wms_dlv=配送组），用于演示菜单/按钮权限；其余默认仓库主管
+    if (USE_MOCK) {
+        const username = form.username || '仓库主管';
+        sessionStore.setSession('mock-token', username, roleCodeByUsername(username));
+        router.push('/supervisor');
+        return;
+    }
+    try {
+        const result = await passwordLogin({ ...form, portalCode: 'wms-admin' });
+        sessionStore.setSession(result.accessToken || result.token || '', result.account?.username || form.username);
+        router.push('/supervisor');
+    } catch {
+        ElMessage.error('登录失败，请检查账号或后端服务');
+    }
 }
 </script>
 
@@ -47,7 +62,7 @@ async function submit() {
   padding: 40px;
   background:
     radial-gradient(circle at top right, rgba(23, 105, 170, 0.14), transparent 30%),
-    var(--wms-bg);
+    var(--b1-bg);
 }
 
 .login-card {
@@ -56,7 +71,7 @@ async function submit() {
   width: min(940px, 100%);
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid var(--wms-border);
+  border: 1px solid var(--b1-bd2);
   border-radius: 8px;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18);
 }
@@ -64,7 +79,7 @@ async function submit() {
 .login-copy {
   padding: 56px;
   color: #ffffff;
-  background: var(--wms-nav);
+  background: #152340;
 }
 
 .eyebrow {

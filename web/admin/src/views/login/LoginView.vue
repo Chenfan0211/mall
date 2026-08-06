@@ -22,8 +22,11 @@
 <script setup lang="ts">
 import { reactive } from 'vue';
 import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
 import { passwordLogin } from '@/api/auth';
 import { useSessionStore } from '@/store/session';
+import { USE_MOCK } from '@/mock';
+import { roleCodeByUsername } from '@/mock/permission';
 
 const router = useRouter();
 const sessionStore = useSessionStore();
@@ -33,9 +36,27 @@ const form = reactive({
 });
 
 async function submit() {
-    const result = await passwordLogin({ ...form, portalCode: 'admin' });
-    sessionStore.setSession(result.accessToken || result.token || '', result.account?.username || form.username);
-    router.push('/dashboard');
+    // 假数据模式：任意账号密码直接登录，不依赖后端
+    // 角色按用户名推断（如 op_hz=城市运营、fin_01=财务），用于演示菜单/按钮权限；其余默认平台管理员
+    if (USE_MOCK) {
+        const username = form.username || '运营';
+        sessionStore.setSession('mock-token', username, roleCodeByUsername(username));
+        router.push('/dashboard');
+        return;
+    }
+    try {
+        const result = await passwordLogin({ ...form, portalCode: 'admin' });
+        // 真实登录：token、角色、权限码全部取后端下发（authorities 驱动菜单/按钮/路由权限）
+        sessionStore.setRealSession(
+            result.accessToken || result.token || '',
+            result.account?.username || form.username,
+            result.roles?.[0]?.roleCode || 'PLATFORM_ADMIN',
+            result.authorities || []
+        );
+        router.push('/dashboard');
+    } catch {
+        ElMessage.error('登录失败，请检查账号或后端服务');
+    }
 }
 </script>
 
@@ -47,7 +68,7 @@ async function submit() {
   padding: 40px;
   background:
     radial-gradient(circle at top right, rgba(23, 105, 170, 0.14), transparent 30%),
-    var(--mall-bg);
+    var(--b1-bg);
 }
 
 .login-card {
@@ -56,7 +77,7 @@ async function submit() {
   width: min(940px, 100%);
   overflow: hidden;
   background: #ffffff;
-  border: 1px solid var(--mall-border);
+  border: 1px solid var(--b1-bd2);
   border-radius: 8px;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.18);
 }
@@ -64,7 +85,7 @@ async function submit() {
 .login-copy {
   padding: 56px;
   color: #ffffff;
-  background: var(--mall-nav);
+  background: #152340;
 }
 
 .eyebrow {

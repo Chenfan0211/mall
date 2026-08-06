@@ -1,0 +1,48 @@
+// ===== B1 墨蓝质感 · 设计 Token =====
+// 基准：design/design-system-B1.md
+
+:root {
+  // 品牌与强调色
+  --b1-pri: #3a56a8;
+  --b1-pri-soft: rgba(58, 86, 168, 0.09);
+  --b1-pri-strong: #2f478f;
+  --b1-brand-grad: linear-gradient(135deg, #5878cd, #3a56a8);
+
+  // 语义状态色
+  --b1-ok: #1f8f6a;
+  --b1-ok-soft: rgba(31, 143, 106, 0.12);
+  --b1-warn: #bd8636;
+  --b1-warn-soft: rgba(189, 134, 54, 0.14);
+  --b1-danger: #cc5560;
+  --b1-danger-soft: rgba(204, 85, 96, 0.12);
+  --b1-info: #3a56a8;
+  --b1-info-soft: rgba(58, 86, 168, 0.09);
+
+  // 中性色
+  --b1-bg: #f4f6fb;
+  --b1-panel: #ffffff;
+  --b1-panel2: #f8fafd;
+  --b1-text: #1a2233;
+  --b1-text2: #3d475b;
+  --b1-muted: #8a93a7;
+  --b1-bd: rgba(22, 34, 61, 0.08);
+  --b1-bd2: rgba(22, 34, 61, 0.13);
+
+  // 侧边栏
+  --b1-side: linear-gradient(178deg, #1c2c4a 0%, #152340 55%, #101c34 100%);
+  --b1-side-tx: #93a1bd;
+  --b1-side-hd: #6f7f9e;
+  --b1-side-act-bg: linear-gradient(90deg, rgba(88, 120, 205, 0.26), rgba(88, 120, 205, 0.06));
+  --b1-side-act-tx: #ffffff;
+  --b1-side-act-bar: #6f92e6;
+
+  // 尺寸/圆角/阴影
+  --b1-rad: 10px;
+  --b1-rad-lg: 16px;
+  --b1-rad-pill: 999px;
+  --b1-sh1: 0 1px 2px rgba(22, 34, 61, 0.05);
+  --b1-sh2: 0 1px 3px rgba(22, 34, 61, 0.06), 0 16px 42px -20px rgba(22, 34, 61, 0.22);
+
+  // 字体
+  --b1-font: -apple-system, "SF Pro Display", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}

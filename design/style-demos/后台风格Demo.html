@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>后台设计风格 Demo · 社区团购+WMS</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-size:var(--fs);transition:background .2s,color .2s}
+.switch{position:fixed;top:0;left:0;right:0;height:52px;background:#0b1220;display:flex;align-items:center;gap:10px;padding:0 18px;z-index:99}
+.switch b{color:#fff;font-size:14px;margin-right:6px}
+.switch button{border:1px solid #33415c;background:#182338;color:#cbd5e1;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:13px}
+.switch button.on{background:#4f46e5;border-color:#4f46e5;color:#fff}
+.switch small{color:#64748b;margin-left:auto;font-size:12px}
+body[data-theme=A]{--bg:#f7f9fc;--side:#ffffff;--sideTx:#5b6b82;--sideAct:#eef2ff;--sideActTx:#4f46e5;--sideBd:#eef1f6;--panel:#fff;--bd:#ebeff5;--text:#1e293b;--muted:#94a3b8;--pri:#4f46e5;--priSoft:#eef2ff;--ok:#10b981;--warn:#f59e0b;--danger:#ef4444;--rad:12px;--sh:0 1px 3px rgba(15,23,42,.05),0 10px 26px rgba(15,23,42,.05);--fs:14px;--pad:22px;--cardp:18px;--rowpy:13px;--brand:linear-gradient(135deg,#6366f1,#4f46e5)}
+body[data-theme=B]{--bg:#eef1f6;--side:#0f2740;--sideTx:#9fb1c8;--sideAct:#173453;--sideActTx:#fff;--sideBd:#173453;--panel:#fff;--bd:#dde4ec;--text:#1f2d3d;--muted:#6b7c93;--pri:#1e6fd9;--priSoft:#e8f1fd;--ok:#0f9d58;--warn:#d98a00;--danger:#d64545;--rad:8px;--sh:0 4px 18px rgba(16,42,73,.09);--fs:14px;--pad:20px;--cardp:18px;--rowpy:13px;--brand:linear-gradient(135deg,#2a80e6,#1657b8)}
+body[data-theme=C]{--bg:#f4f8f3;--side:#12261b;--sideTx:#a9c1b0;--sideAct:#1d3d29;--sideActTx:#fff;--sideBd:#1d3d29;--panel:#fff;--bd:#e5efe5;--text:#1f2a22;--muted:#7d8c81;--pri:#1f9d55;--priSoft:#e7f6ec;--ok:#16a34a;--warn:#ea9b1b;--danger:#dc4d3f;--rad:14px;--sh:0 6px 22px rgba(31,42,34,.08);--fs:14px;--pad:22px;--cardp:18px;--rowpy:13px;--brand:linear-gradient(135deg,#27b464,#1f9d55)}
+body[data-theme=D]{--bg:#eef0f3;--side:#1b1f27;--sideTx:#9aa2b1;--sideAct:#2a303c;--sideActTx:#fff;--sideBd:#2a303c;--panel:#fff;--bd:#e3e6ea;--text:#23272e;--muted:#8a919c;--pri:#2b6cb0;--priSoft:#e9f0f8;--ok:#2f855a;--warn:#b7791f;--danger:#c53030;--rad:6px;--sh:0 1px 2px rgba(0,0,0,.06);--fs:13px;--pad:14px;--cardp:13px;--rowpy:9px;--brand:linear-gradient(135deg,#3a7bc0,#2b6cb0)}
+/* MARK */
+.app{display:grid;grid-template-columns:230px 1fr;min-height:100vh;padding-top:52px}
+.side{background:var(--side);border-right:1px solid var(--sideBd);padding:16px 12px;position:sticky;top:52px;height:calc(100vh - 52px);overflow:auto}
+.logo{display:flex;align-items:center;gap:10px;padding:6px 8px 16px}
+.logo i{width:34px;height:34px;border-radius:9px;background:var(--brand);display:grid;place-items:center;color:#fff;font-weight:700;font-style:normal;font-size:15px}
+.logo span{color:var(--sideActTx);font-weight:700;font-size:15px}
+body[data-theme=A] .logo span{color:#1e293b}
+.grp{color:var(--muted);font-size:11px;padding:14px 10px 6px;letter-spacing:.05em}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:9px;color:var(--sideTx);font-size:13.5px;cursor:pointer;margin-bottom:2px}
+.nav em{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4;font-style:normal}
+.nav:hover{background:var(--sideAct)}
+.nav.on{background:var(--sideAct);color:var(--sideActTx);font-weight:600}
+.nav.on em{opacity:1;background:var(--pri)}
+.main{padding:var(--pad);overflow:auto}
+.crumb{color:var(--muted);font-size:12.5px;margin-bottom:6px}
+.head{display:flex;align-items:center;margin-bottom:18px}
+.head h1{font-size:20px;font-weight:700}
+.head .sub{color:var(--muted);font-size:13px;margin-top:3px}
+.head .act{margin-left:auto;display:flex;gap:10px}
+.btn{border:1px solid var(--bd);background:var(--panel);color:var(--text);padding:8px 15px;border-radius:9px;font-size:13px;cursor:pointer}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 6px 16px -6px var(--pri)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--bd);border-radius:var(--rad);padding:var(--cardp);box-shadow:var(--sh);position:relative;overflow:hidden}
+.card .k{color:var(--muted);font-size:12.5px}
+.card .v{font-size:26px;font-weight:700;margin-top:8px}
+.card .d{font-size:12px;margin-top:6px;color:var(--ok)}
+.card .d.dn{color:var(--danger)}
+.card i.bar{position:absolute;left:0;top:0;bottom:0;width:4px;font-style:normal}
+.card:nth-child(1) i.bar{background:var(--pri)}
+.card:nth-child(2) i.bar{background:var(--ok)}
+.card:nth-child(3) i.bar{background:var(--warn)}
+.card:nth-child(4) i.bar{background:var(--danger)}
+body[data-theme=D] .card .v{font-size:22px}
+.panel{background:var(--panel);border:1px solid var(--bd);border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden}
+.filter{display:flex;gap:10px;flex-wrap:wrap;padding:16px var(--cardp);border-bottom:1px solid var(--bd)}
+.filter input,.filter select{border:1px solid var(--bd);background:var(--bg);color:var(--text);padding:8px 12px;border-radius:8px;font-size:13px;min-width:150px}
+.filter .sp{margin-left:auto;display:flex;gap:8px}
+.ptitle{display:flex;align-items:center;padding:14px var(--cardp);gap:10px}
+.ptitle b{font-size:15px}
+.ptitle .cnt{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:11px var(--cardp);background:var(--bg);border-bottom:1px solid var(--bd);white-space:nowrap}
+td{padding:var(--rowpy) var(--cardp);font-size:13px;border-bottom:1px solid var(--bd)}
+tbody tr:hover{background:var(--priSoft)}
+tbody tr:last-child td{border-bottom:0}
+.tag{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+body[data-theme=D] .tag{border-radius:4px}
+.tag.b{background:var(--priSoft);color:var(--pri)}
+.tag.g{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.tag.y{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.tag.r{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+.tag em{width:6px;height:6px;border-radius:50%;background:currentColor;font-style:normal}
+.lnk{color:var(--pri);cursor:pointer;font-size:13px;margin-right:12px}
+.mono{font-variant-numeric:tabular-nums}
+.desc{position:fixed;right:16px;bottom:16px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;box-shadow:var(--sh);padding:14px 16px;max-width:300px;font-size:12.5px;color:var(--muted);line-height:1.7}
+.desc b{color:var(--text);display:block;margin-bottom:4px;font-size:13px}
+@media(max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}.app{grid-template-columns:64px 1fr}.nav span,.logo span,.grp{display:none}}
+</style>
+</head>
+<body data-theme="A">
+<div class="switch">
+  <b>后台设计风格</b>
+  <button data-t="A" class="on" onclick="pick('A')">A 清爽云白</button>
+  <button data-t="B" onclick="pick('B')">B 深蓝企业</button>
+  <button data-t="C" onclick="pick('C')">C 生鲜绿</button>
+  <button data-t="D" onclick="pick('D')">D 高密数据台</button>
+  <small>同一个「订单中心」页面 · 点按钮切换风格对比</small>
+</div>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><i>团</i><span>社区团购运营台</span></div>
+    <div class="grp">交易履约</div>
+    <div class="nav on"><em></em><span>订单中心</span></div>
+    <div class="nav"><em></em><span>售后中心</span></div>
+    <div class="nav"><em></em><span>履约跟踪</span></div>
+    <div class="nav"><em></em><span>缺货处理</span></div>
+    <div class="grp">商品与团期</div>
+    <div class="nav"><em></em><span>商品中心</span></div>
+    <div class="nav"><em></em><span>团期管理</span></div>
+    <div class="grp">财务风控</div>
+    <div class="nav"><em></em><span>分账中心</span></div>
+    <div class="nav"><em></em><span>提现审核</span></div>
+    <div class="nav"><em></em><span>对账中心</span></div>
+  </aside>
+  <main class="main">
+    <div class="crumb">交易履约 / 订单中心</div>
+    <div class="head">
+      <div><h1>订单中心</h1><div class="sub">支付到自提全链路订单，按订单商品维度履约</div></div>
+      <div class="act"><button class="btn">导出</button><button class="btn pri">刷新数据</button></div>
+    </div>
+    <div class="cards">
+      <div class="card"><i class="bar"></i><div class="k">今日订单</div><div class="v mono">1,284</div><div class="d">↑ 12.4% 环比昨日</div></div>
+      <div class="card"><i class="bar"></i><div class="k">已支付待发货</div><div class="v mono">376</div><div class="d">↑ 5.1%</div></div>
+      <div class="card"><i class="bar"></i><div class="k">待自提</div><div class="v mono">208</div><div class="d dn">↓ 2.3%</div></div>
+      <div class="card"><i class="bar"></i><div class="k">今日退款</div><div class="v mono">17</div><div class="d dn">退款率 1.3%</div></div>
+    </div>
+    <div class="panel">
+      <div class="filter">
+        <input placeholder="订单号 / 手机号">
+        <select><option>全部状态</option><option>已支付</option><option>拣货中</option><option>配送中</option><option>待自提</option></select>
+        <select><option>全部团期</option></select>
+        <select><option>全部自提点</option></select>
+        <div class="sp"><button class="btn">重置</button><button class="btn pri">查询</button></div>
+      </div>
+      <div class="ptitle"><b>订单列表</b><span class="cnt">共 1,284 条</span></div>
+      <table>
+        <thead><tr><th>订单号</th><th>团期</th><th>用户</th><th>自提点</th><th>金额</th><th>主状态</th><th>履约</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">ORD20260709001</td><td>周三蔬果团</td><td>王**（138****2011）</td><td>幸福里自提点</td><td class="mono">¥86.50</td><td><span class="tag g"><em></em>已支付</span></td><td><span class="tag b">待出库</span></td><td><span class="lnk">详情</span><span class="lnk">履约</span></td></tr>
+          <tr><td class="mono">ORD20260709002</td><td>周三蔬果团</td><td>李**（139****8830）</td><td>阳光社区点</td><td class="mono">¥142.00</td><td><span class="tag y"><em></em>拣货中</span></td><td><span class="tag b">配送中</span></td><td><span class="lnk">详情</span><span class="lnk">履约</span></td></tr>
+          <tr><td class="mono">ORD20260709003</td><td>爆款肉禽团</td><td>张**（137****1265）</td><td>幸福里自提点</td><td class="mono">¥58.80</td><td><span class="tag b"><em></em>配送中</span></td><td><span class="tag g">待自提</span></td><td><span class="lnk">详情</span><span class="lnk">履约</span></td></tr>
+          <tr><td class="mono">ORD20260709004</td><td>周三蔬果团</td><td>陈**（135****7788）</td><td>翠湖花园点</td><td class="mono">¥33.20</td><td><span class="tag g"><em></em>待自提</span></td><td><span class="tag g">待自提</span></td><td><span class="lnk">详情</span><span class="lnk">履约</span></td></tr>
+          <tr><td class="mono">ORD20260709005</td><td>爆款肉禽团</td><td>赵**（136****4402）</td><td>阳光社区点</td><td class="mono">¥215.60</td><td><span class="tag r"><em></em>已取消</span></td><td><span class="tag r">已退款</span></td><td><span class="lnk">详情</span><span class="lnk">流水</span></td></tr>
+          <tr><td class="mono">ORD20260709006</td><td>周三蔬果团</td><td>孙**（133****9011）</td><td>幸福里自提点</td><td class="mono">¥77.00</td><td><span class="tag g"><em></em>已完成</span></td><td><span class="tag g">已自提</span></td><td><span class="lnk">详情</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+<div class="desc" id="desc"><b>A · 清爽云白</b>紫靛主色 + 大留白 + 柔和阴影，现代 SaaS 观感，轻快耐看。</div>
+<script>
+var D={A:['A · 清爽云白','紫靛主色 + 大留白 + 柔和阴影，现代 SaaS 观感，轻快耐看。'],
+B:['B · 深蓝企业','深蓝侧边栏 + 蓝色主色，沉稳专业，传统运营后台熟悉的企业感。'],
+C:['C · 生鲜绿','墨绿侧边栏 + 生鲜绿主色，贴合社区团购生鲜调性，温暖有辨识度。'],
+D:['D · 高密数据台','紧凑间距 + 小圆角 + 高信息密度，一屏塞更多单据，适合海量订单运营。']};
+function pick(t){document.body.dataset.theme=t;
+document.querySelectorAll('.switch button').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
+document.getElementById('desc').innerHTML='<b>'+D[t][0]+'</b>'+D[t][1];}
+</script>
+</body>
+</html>

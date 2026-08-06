@@ -39,9 +39,11 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   min-height: 76rpx;
   margin: 0;
   padding: 4rpx 28rpx;
+  overflow: visible;
   color: #ffffff;
   background: $c-primary;
   border: 0;
@@ -49,6 +51,17 @@ button {
   font-size: 28rpx;
   font-weight: 700;
   line-height: 1.2;
+  text-align: center;
+  white-space: normal;
+}
+
+button > text,
+button > span,
+button > view {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 /* Per-button horizontal alignment — overrides the centered default when the design
@@ -68,6 +81,21 @@ button.align-right,
 button.align-between,
 .btn-between {
   justify-content: space-between;
+  text-align: left;
+}
+
+button.align-left > text,
+button.align-left > span,
+button.align-left > view,
+.btn-left > text,
+.btn-left > span,
+.btn-left > view,
+button.align-between > text,
+button.align-between > span,
+button.align-between > view,
+.btn-between > text,
+.btn-between > span,
+.btn-between > view {
   text-align: left;
 }
 
@@ -1450,6 +1478,135 @@ button.small {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
   margin-top: 24rpx;
+}
+
+/* Button text safety baseline for user H5.
+   Page-level styles often set fixed heights or legacy line-height values; this
+   keeps command labels centered and prevents short Chinese labels from being clipped. */
+uni-button:not(.align-left):not(.align-right):not(.align-between),
+button:not(.align-left):not(.align-right):not(.align-between):not(.station-option),
+.primary:not(.align-left):not(.align-right):not(.align-between),
+.plain:not(.align-left):not(.align-right):not(.align-between),
+.danger:not(.align-left):not(.align-right):not(.align-between),
+.small:not(.align-left):not(.align-right):not(.align-between),
+.service-action,
+.message-category-strip button,
+.message-actions-row button,
+.service-toolbar button,
+.pay-result-actions button,
+.dialog-actions button,
+.receiver-actions button,
+.detail-action-row button,
+.order-product-actions button,
+.tab-button,
+.sheet-submit,
+.add-btn,
+.product-fav,
+.product-fav-btn,
+.recommend-bottom button,
+.qty button,
+.cart-bulk-actions button,
+.cart-invalid-group-head button,
+.review-nav button,
+.review-nav uni-button,
+.review-tabs uni-button,
+.review-tag-grid button,
+.detail-review-title uni-button,
+.detail-review-tags uni-button,
+.phone-auth-card button,
+.checkout-station-actions button,
+.after-sale-select-row button,
+.after-sale-qty-control button,
+.reason-grid button,
+.after-sale-proof-grid button,
+.order-empty button,
+.sheet-close,
+.sku-sheet-close,
+.review-nav button,
+.review-nav uni-button,
+.order-back,
+.order-detail-back,
+.detail-back,
+.review-back,
+.activity-back,
+.payment-back,
+.checkout-back,
+.search-back,
+.rank-back {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 0;
+  text-align: center !important;
+  line-height: 1.2 !important;
+}
+
+.sheet-close,
+.sku-sheet-close,
+.order-back,
+.order-detail-back,
+.detail-back,
+.review-back,
+.activity-back,
+.payment-back,
+.checkout-back,
+.search-back,
+.rank-back {
+  padding: 0 !important;
+  flex: 0 0 auto;
+  overflow: visible !important;
+  font-size: 40rpx !important;
+  line-height: 1 !important;
+}
+
+.review-nav uni-button {
+  width: 64rpx !important;
+  min-width: 64rpx !important;
+  height: 64rpx !important;
+  min-height: 64rpx !important;
+  overflow: visible !important;
+  border-radius: 50% !important;
+  font-size: 36rpx !important;
+  line-height: 1 !important;
+}
+
+button:not(.align-left):not(.align-right):not(.align-between) > text,
+button:not(.align-left):not(.align-right):not(.align-between) > span,
+button:not(.align-left):not(.align-right):not(.align-between) > view,
+uni-button:not(.align-left):not(.align-right):not(.align-between) > text,
+uni-button:not(.align-left):not(.align-right):not(.align-between) > span,
+uni-button:not(.align-left):not(.align-right):not(.align-between) > view,
+.service-action > text,
+.service-action > span,
+.service-action > view,
+.tab-button > text,
+.tab-button > span,
+.tab-button > view,
+.sheet-submit > text,
+.sheet-submit > span,
+.sheet-submit > view,
+.add-btn > text,
+.add-btn > span,
+.add-btn > view,
+.product-fav-btn > text,
+.product-fav-btn > span,
+.product-fav-btn > view {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.tab-button {
+  flex-direction: column !important;
+}
+
+.tab-label,
+.tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
 }
 
 @media (min-width: 700px) {

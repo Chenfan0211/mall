@@ -13,8 +13,15 @@ export default defineConfig({
     server: {
         port: 5173,
         proxy: {
+            // 联调默认指向实验机 nginx(:80)，由其转发 /api → mall-gateway:18000。
+            // 本地起网关时用 VITE_PROXY_TARGET=http://localhost:18000 覆盖即可。
             '/api': {
-                target: 'http://localhost:18000',
+                target: process.env.VITE_PROXY_TARGET || 'http://192.168.28.242',
+                changeOrigin: true
+            },
+            // 商品图片等静态资源同样走实验机 nginx，避免跨域被浏览器 ORB 拦截
+            '/static': {
+                target: process.env.VITE_STATIC_TARGET || 'http://192.168.28.242',
                 changeOrigin: true
             }
         }

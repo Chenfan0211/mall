@@ -7736,4 +7736,136 @@ SET sku_id = 819161,
     update_time = NOW()
 WHERE id = 819181;
 
+-- ----------------------------
+-- 运营/仓库后台改版：菜单二级页 + 角色菜单/按钮权限补充
+-- 日期：2026-08-05
+-- 操作人：chenfan（Claude Code 协助）
+-- 变更：admin 由「大页+Tab」重构为独立多页路由，补齐二级页面菜单；wms 新增「采购到仓」页；
+--       补充 platform_admin / wms_supervisor 菜单绑定与关键高风险按钮权限。
+-- 说明：仅新增（SQL 只进不出），ID 使用未占用的 90xxxx 段，不改动既有行。
+-- ----------------------------
+
+-- 1) admin 二级页面菜单（menu_type=2，父级为既有一级目录 30001-30008）
+INSERT INTO sys_menu
+(id, parent_id, portal_code, menu_code, menu_name, route_path, menu_type, sort_no, visible_status, status, create_time, update_time, is_deleted)
+VALUES
+(901001, 30001, 'admin', 'admin_dashboard_home', '运营驾驶舱', '/dashboard', 2, 11, 1, 1, NOW(), NOW(), 0),
+(901002, 30001, 'admin', 'admin_op_todo', '待办中心', '/operation/todo', 2, 12, 1, 1, NOW(), NOW(), 0),
+(901003, 30001, 'admin', 'admin_op_exception', '异常中心', '/operation/exception', 2, 13, 1, 1, NOW(), NOW(), 0),
+(901004, 30001, 'admin', 'admin_op_city_rank', '城市排行', '/operation/city-rank', 2, 14, 1, 1, NOW(), NOW(), 0),
+(901011, 30002, 'admin', 'admin_product_center', '商品中心', '/product-sale', 2, 21, 1, 1, NOW(), NOW(), 0),
+(901012, 30002, 'admin', 'admin_product_period', '团期管理', '/product/group-period', 2, 22, 1, 1, NOW(), NOW(), 0),
+(901021, 30003, 'admin', 'admin_order_center', '订单中心', '/fulfillment', 2, 31, 1, 1, NOW(), NOW(), 0),
+(901022, 30003, 'admin', 'admin_fulfill_track', '履约跟踪', '/fulfillment/track', 2, 32, 1, 1, NOW(), NOW(), 0),
+(901023, 30003, 'admin', 'admin_after_sale_center', '售后中心', '/fulfillment/after-sale', 2, 33, 1, 1, NOW(), NOW(), 0),
+(901024, 30003, 'admin', 'admin_shortage', '缺货处理', '/fulfillment/shortage', 2, 34, 1, 1, NOW(), NOW(), 0),
+(901031, 30004, 'admin', 'admin_station_center', '自提点管理', '/station-leader', 2, 41, 1, 1, NOW(), NOW(), 0),
+(901032, 30004, 'admin', 'admin_leader_audit', '团长审核', '/station/leader-audit', 2, 42, 1, 1, NOW(), NOW(), 0),
+(901033, 30004, 'admin', 'admin_station_leave', '休假管理', '/station/leave', 2, 43, 1, 1, NOW(), NOW(), 0),
+(901034, 30004, 'admin', 'admin_sign_track', '签收到店追踪', '/station/sign-track', 2, 44, 1, 1, NOW(), NOW(), 0),
+(901035, 30004, 'admin', 'admin_leader_score', '团长评分', '/station/leader-score', 2, 45, 1, 1, NOW(), NOW(), 0),
+(901041, 30005, 'admin', 'admin_supplier_center', '供应商管理', '/supplier-purchase', 2, 51, 1, 1, NOW(), NOW(), 0),
+(901042, 30005, 'admin', 'admin_purchase_coord', '采购协同', '/supplier/purchase-order', 2, 52, 1, 1, NOW(), NOW(), 0),
+(901043, 30005, 'admin', 'admin_supplier_delivery', '送货单追踪', '/supplier/delivery', 2, 53, 1, 1, NOW(), NOW(), 0),
+(901044, 30005, 'admin', 'admin_supplier_after_sale', '供应商售后', '/supplier/after-sale', 2, 54, 1, 1, NOW(), NOW(), 0),
+(901045, 30005, 'admin', 'admin_supplier_settle', '供应商结算', '/supplier/settlement', 2, 55, 1, 1, NOW(), NOW(), 0),
+(901051, 30006, 'admin', 'admin_split_center', '分账中心', '/finance-risk', 2, 61, 1, 1, NOW(), NOW(), 0),
+(901052, 30006, 'admin', 'admin_commission', '分佣中心', '/finance/commission', 2, 62, 1, 1, NOW(), NOW(), 0),
+(901053, 30006, 'admin', 'admin_withdraw', '提现审核', '/finance/withdraw', 2, 63, 1, 1, NOW(), NOW(), 0),
+(901054, 30006, 'admin', 'admin_reconciliation', '对账中心', '/finance/reconciliation', 2, 64, 1, 1, NOW(), NOW(), 0),
+(901055, 30006, 'admin', 'admin_risk_fund', '异常资金', '/finance/risk-fund', 2, 65, 1, 1, NOW(), NOW(), 0),
+(901056, 30006, 'admin', 'admin_risk_rules', '风控规则', '/finance/risk-rules', 2, 66, 1, 1, NOW(), NOW(), 0),
+(901061, 30007, 'admin', 'admin_user_center', '用户中心', '/user-marketing', 2, 71, 1, 1, NOW(), NOW(), 0),
+(901062, 30007, 'admin', 'admin_comment', '评论中心', '/marketing/comment', 2, 72, 1, 1, NOW(), NOW(), 0),
+(901063, 30007, 'admin', 'admin_activity', '活动运营', '/marketing/activity', 2, 73, 1, 1, NOW(), NOW(), 0),
+(901064, 30007, 'admin', 'admin_message_reach', '消息触达', '/marketing/message', 2, 74, 1, 1, NOW(), NOW(), 0),
+(901071, 30008, 'admin', 'admin_report_center', '报表中心', '/report-system', 2, 81, 1, 1, NOW(), NOW(), 0),
+(901072, 30008, 'admin', 'admin_system_permission', '权限与账号', '/system/permission', 2, 82, 1, 1, NOW(), NOW(), 0),
+(901073, 30008, 'admin', 'admin_system_config', '基础配置', '/system/config', 2, 83, 1, 1, NOW(), NOW(), 0),
+(901074, 30008, 'admin', 'admin_system_job', '系统任务', '/system/job', 2, 84, 1, 1, NOW(), NOW(), 0),
+(901075, 30008, 'admin', 'admin_system_log', '操作日志', '/system/log', 2, 85, 1, 1, NOW(), NOW(), 0),
+-- wms 新增二级页：采购到仓（父级为既有目录 31002 wms_purchase）
+(901101, 31002, 'wms-admin', 'wms_purchase_inbound', '采购到仓', '/purchase-inbound', 2, 21, 1, 1, NOW(), NOW(), 0);
+
+-- 2) 角色菜单绑定：平台管理员(20001) 全量 admin 菜单；仓库主管(21001) 全量 wms 菜单
+INSERT INTO sys_role_menu
+(id, role_id, menu_id, create_time, update_time, is_deleted)
+VALUES
+(902001, 20001, 30001, NOW(), NOW(), 0),
+(902002, 20001, 30002, NOW(), NOW(), 0),
+(902003, 20001, 30003, NOW(), NOW(), 0),
+(902004, 20001, 30004, NOW(), NOW(), 0),
+(902005, 20001, 30005, NOW(), NOW(), 0),
+(902006, 20001, 30006, NOW(), NOW(), 0),
+(902007, 20001, 30007, NOW(), NOW(), 0),
+(902008, 20001, 30008, NOW(), NOW(), 0),
+(902009, 20001, 901001, NOW(), NOW(), 0),
+(902010, 20001, 901002, NOW(), NOW(), 0),
+(902011, 20001, 901003, NOW(), NOW(), 0),
+(902012, 20001, 901004, NOW(), NOW(), 0),
+(902013, 20001, 901011, NOW(), NOW(), 0),
+(902014, 20001, 901012, NOW(), NOW(), 0),
+(902015, 20001, 901021, NOW(), NOW(), 0),
+(902016, 20001, 901022, NOW(), NOW(), 0),
+(902017, 20001, 901023, NOW(), NOW(), 0),
+(902018, 20001, 901024, NOW(), NOW(), 0),
+(902019, 20001, 901031, NOW(), NOW(), 0),
+(902020, 20001, 901032, NOW(), NOW(), 0),
+(902021, 20001, 901033, NOW(), NOW(), 0),
+(902022, 20001, 901034, NOW(), NOW(), 0),
+(902023, 20001, 901035, NOW(), NOW(), 0),
+(902024, 20001, 901041, NOW(), NOW(), 0),
+(902025, 20001, 901042, NOW(), NOW(), 0),
+(902026, 20001, 901043, NOW(), NOW(), 0),
+(902027, 20001, 901044, NOW(), NOW(), 0),
+(902028, 20001, 901045, NOW(), NOW(), 0),
+(902029, 20001, 901051, NOW(), NOW(), 0),
+(902030, 20001, 901052, NOW(), NOW(), 0),
+(902031, 20001, 901053, NOW(), NOW(), 0),
+(902032, 20001, 901054, NOW(), NOW(), 0),
+(902033, 20001, 901055, NOW(), NOW(), 0),
+(902034, 20001, 901056, NOW(), NOW(), 0),
+(902035, 20001, 901061, NOW(), NOW(), 0),
+(902036, 20001, 901062, NOW(), NOW(), 0),
+(902037, 20001, 901063, NOW(), NOW(), 0),
+(902038, 20001, 901064, NOW(), NOW(), 0),
+(902039, 20001, 901071, NOW(), NOW(), 0),
+(902040, 20001, 901072, NOW(), NOW(), 0),
+(902041, 20001, 901073, NOW(), NOW(), 0),
+(902042, 20001, 901074, NOW(), NOW(), 0),
+(902043, 20001, 901075, NOW(), NOW(), 0),
+(902101, 21001, 31001, NOW(), NOW(), 0),
+(902102, 21001, 31002, NOW(), NOW(), 0),
+(902103, 21001, 31003, NOW(), NOW(), 0),
+(902104, 21001, 31004, NOW(), NOW(), 0),
+(902105, 21001, 31005, NOW(), NOW(), 0),
+(902106, 21001, 31006, NOW(), NOW(), 0),
+(902107, 21001, 31007, NOW(), NOW(), 0),
+(902108, 21001, 31008, NOW(), NOW(), 0),
+(902109, 21001, 31009, NOW(), NOW(), 0),
+(902110, 21001, 31010, NOW(), NOW(), 0),
+(902111, 21001, 31011, NOW(), NOW(), 0),
+(902112, 21001, 31012, NOW(), NOW(), 0),
+(902113, 21001, 31013, NOW(), NOW(), 0),
+(902114, 21001, 901101, NOW(), NOW(), 0);
+
+-- 3) 关键高风险按钮权限（risk_level=2 为高风险，须留痕审计）
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(903001, 20004, 'admin', 'admin_product_sale', 'product_audit', '商品审核', 2, 1, NOW(), NOW(), 0),
+(903002, 20004, 'admin', 'admin_product_sale', 'period_publish', '团期发布', 2, 1, NOW(), NOW(), 0),
+(903003, 20004, 'admin', 'admin_product_sale', 'period_offline', '团期下架', 2, 1, NOW(), NOW(), 0),
+(903004, 20007, 'admin', 'admin_fulfillment', 'aftersale_refund', '售后退款', 2, 1, NOW(), NOW(), 0),
+(903005, 20006, 'admin', 'admin_finance_risk', 'withdraw_audit', '提现审核', 2, 1, NOW(), NOW(), 0),
+(903006, 20006, 'admin', 'admin_finance_risk', 'split_execute', '执行分账', 2, 1, NOW(), NOW(), 0),
+(903007, 20006, 'admin', 'admin_finance_risk', 'commission_clawback', '佣金扣回', 2, 1, NOW(), NOW(), 0),
+(903008, 20001, 'admin', 'admin_report_system', 'report_export', '导出报表', 2, 1, NOW(), NOW(), 0),
+(903009, 20001, 'admin', 'admin_report_system', 'role_perm_assign', '分配角色权限', 2, 1, NOW(), NOW(), 0),
+(903010, 20001, 'admin', 'admin_report_system', 'config_update', '修改基础配置', 2, 1, NOW(), NOW(), 0),
+(903011, 20001, 'admin', 'admin_report_system', 'job_trigger', '手动触发任务', 2, 1, NOW(), NOW(), 0),
+(903012, 21001, 'wms-admin', 'wms_purchase_inbound', 'po_arrival_confirm', '确认到货', 2, 1, NOW(), NOW(), 0),
+(903013, 21001, 'wms-admin', 'wms_loading', 'confirm_outbound', '确认出库发车', 2, 1, NOW(), NOW(), 0),
+(903014, 21001, 'wms-admin', 'wms_inventory', 'stock_freeze', '库存冻结调整', 2, 1, NOW(), NOW(), 0);
+
 SET FOREIGN_KEY_CHECKS = 1;
