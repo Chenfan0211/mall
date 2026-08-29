@@ -191,6 +191,13 @@ public class WmsOutboundController {
         return Result.success(wmsOutboundService.getReturnHandover(id));
     }
 
+    @PostMapping("/returns/{id}/handover")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:return:handover')")
+    public Result<ReturnHandoverDTO> confirmReturnHandover(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.confirmReturnHandover(id, command));
+    }
+
     @GetMapping("/operation-logs")
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:operation-log:view')")
     public Result<PageResult<WmsOperationLogDTO>> pageOperationLogs(@Valid final WmsOutboundQueryVO query) {

@@ -68,6 +68,14 @@ public class StationOrderController {
         return Result.success(stationOrderService.confirmPickup(id, request));
     }
 
+    @PostMapping("/orders/{orderId}/items/{itemId}/pickup")
+    public Result<OrderItemDTO> confirmPickupByOrder(
+            @PathVariable final Long orderId,
+            @PathVariable final Long itemId,
+            @Valid @RequestBody(required = false) final StationPickupConfirmVO request) {
+        return Result.success(stationOrderService.confirmPickup(orderId, itemId, request));
+    }
+
     @GetMapping("/deliveries")
     public Result<PageResult<DeliveryOrderDTO>> pageDeliveryOrders(@Valid final StationDeliveryQueryVO query) {
         return Result.success(stationOrderService.pageDeliveryOrders(query));

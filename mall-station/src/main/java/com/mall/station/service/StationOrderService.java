@@ -29,6 +29,8 @@ public interface StationOrderService {
 
     OrderItemDTO confirmPickup(Long id, StationPickupConfirmVO request);
 
+    OrderItemDTO confirmPickup(Long orderId, Long itemId, StationPickupConfirmVO request);
+
     PageResult<DeliveryOrderDTO> pageDeliveryOrders(StationDeliveryQueryVO query);
 
     DeliveryOrderDTO getDeliveryOrder(Long id);

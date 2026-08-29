@@ -225,6 +225,22 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
     }
 
     @Override
+    @Transactional
+    public OrderItemDTO confirmPickup(final Long orderId, final Long itemId, final StationPickupConfirmVO request) {
+        if (orderId == null || itemId == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单和商品ID不能为空");
+        }
+        final OrdOrderItem item = orderItemMapper.selectById(itemId);
+        if (item == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "订单商品不存在");
+        }
+        if (!Objects.equals(orderId, item.getOrderId())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "订单商品不属于当前订单");
+        }
+        return confirmPickup(itemId, request);
+    }
+
+    @Override
     public PageResult<DeliveryOrderDTO> pageDeliveryOrders(final StationDeliveryQueryVO query) {
         final StationDeliveryQueryVO safeQuery = query == null ? new StationDeliveryQueryVO() : query;
         final List<Long> deliveryIds = listDeliveryIdsByStation(safeQuery.getStationId());

@@ -396,6 +396,44 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         return wmsConvert.toDeliveryStationDTO(station);
     }
 
+    @Override
+    @Transactional
+    public ReturnHandoverDTO confirmReturnHandover(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsReturnHandover handover = returnHandoverMapper.selectById(id);
+        if (handover == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "回仓交接单不存在");
+        }
+        if (!Objects.equals(handover.getDriverAccountId(), command.getAccountId())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该回仓交接单");
+        }
+        if (Long.valueOf(20L).equals(handover.getStatus()) || Long.valueOf(30L).equals(handover.getStatus())) {
+            return wmsConvert.toReturnHandoverDTO(handover);
+        }
+        if (!Long.valueOf(10L).equals(handover.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可确认回仓");
+        }
+        final WmsDeliveryOrder delivery = deliveryOrderMapper.selectById(handover.getDeliveryId());
+        if (delivery == null || delivery.getStatus() == null || delivery.getStatus() < 20L) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "配送尚未发车，不能回仓交接");
+        }
+        final WmsDeliveryStation station = deliveryStationMapper.selectOne(new LambdaQueryWrapper<WmsDeliveryStation>()
+                .eq(WmsDeliveryStation::getDeliveryId, handover.getDeliveryId())
+                .eq(WmsDeliveryStation::getStationId, handover.getStationId()));
+        if (station == null || station.getStatus() == null || station.getStatus() < 20L) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "自提点尚未到站，不能回仓交接");
+        }
+        final long before = zero(handover.getStatus());
+        handover.setStatus(20L);
+        handover.setSupervisorAccountId(command.getAccountId());
+        handover.setConfirmTime(LocalDateTime.now());
+        handover.setRemark("司机回仓交接确认");
+        returnHandoverMapper.updateById(handover);
+        writeOperationLog(handover.getWarehouseId(), command, "RETURN_HANDOVER", handover.getReturnNo(), before,
+                20L, "CONFIRM_RETURN_HANDOVER");
+        return wmsConvert.toReturnHandoverDTO(handover);
+    }
+
     private void requireCommand(final WmsCommandVO command) {
         if (command == null || command.getAccountId() == null || !StringUtils.hasText(command.getIdempotentKey())) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "操作账号和幂等键不能为空");

@@ -6,6 +6,7 @@ import com.mall.api.wms.dto.PutawayTaskDTO;
 import com.mall.api.wms.dto.QualityFileDTO;
 import com.mall.api.wms.dto.ReceiveRecordDTO;
 import com.mall.api.wms.vo.WmsInboundQueryVO;
+import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.page.PageResult;
 
 public interface WmsInboundService {
@@ -29,4 +30,8 @@ public interface WmsInboundService {
     PageResult<PutawayTaskDTO> pagePutawayTasks(WmsInboundQueryVO query);
 
     PutawayTaskDTO getPutawayTask(Long id);
+
+    InboundOrderDTO receiveInbound(Long id, WmsCommandVO command);
+
+    PutawayTaskDTO confirmPutaway(Long id, WmsCommandVO command);
 }

@@ -10,6 +10,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.api.wms.dto.WaveBatchDTO;
 import com.mall.api.wms.dto.DeliveryOrderDTO;
 import com.mall.api.wms.dto.DeliveryStationDTO;
+import com.mall.api.wms.dto.ReturnHandoverDTO;
 import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.page.PageResult;
@@ -20,6 +21,7 @@ import com.mall.wms.entity.WmsPickTask;
 import com.mall.wms.entity.WmsDeliveryOrder;
 import com.mall.wms.entity.WmsDeliveryStation;
 import com.mall.wms.entity.WmsDriverSignRecord;
+import com.mall.wms.entity.WmsReturnHandover;
 import com.mall.wms.mapper.WmsDeliveryOrderMapper;
 import com.mall.wms.mapper.WmsDeliveryStationMapper;
 import com.mall.wms.mapper.WmsDriverSignRecordMapper;
@@ -242,6 +244,58 @@ class WmsOutboundServiceImplTest {
 
         assertThrows(BusinessException.class,
                 () -> wmsOutboundService.arriveStation(786102L, command(700099L, "ARRIVE-786102-2")));
+    }
+
+    @Test
+    void confirmReturnHandover_beforeStationArrival_rejected() {
+        final WmsReturnHandover handover = new WmsReturnHandover();
+        handover.setId(789001L);
+        handover.setDeliveryId(786002L);
+        handover.setStationId(720001L);
+        handover.setDriverAccountId(700011L);
+        handover.setStatus(10L);
+        when(returnHandoverMapper.selectById(789001L)).thenReturn(handover);
+        final WmsDeliveryOrder delivery = new WmsDeliveryOrder();
+        delivery.setId(786002L);
+        delivery.setStatus(20L);
+        when(deliveryOrderMapper.selectById(786002L)).thenReturn(delivery);
+        final WmsDeliveryStation station = new WmsDeliveryStation();
+        station.setStatus(10L);
+        when(deliveryStationMapper.selectOne(any())).thenReturn(station);
+
+        assertThrows(BusinessException.class,
+                () -> wmsOutboundService.confirmReturnHandover(789001L, command(700011L, "RETURN-789001-1")));
+    }
+
+    @Test
+    void confirmReturnHandover_updatesStatusAndIsIdempotent() {
+        final WmsReturnHandover handover = new WmsReturnHandover();
+        handover.setId(789002L);
+        handover.setReturnNo("RET-789002");
+        handover.setDeliveryId(786002L);
+        handover.setStationId(720001L);
+        handover.setWarehouseId(50001L);
+        handover.setDriverAccountId(700011L);
+        handover.setStatus(10L);
+        when(returnHandoverMapper.selectById(789002L)).thenReturn(handover);
+        final WmsDeliveryOrder delivery = new WmsDeliveryOrder();
+        delivery.setId(786002L);
+        delivery.setStatus(20L);
+        when(deliveryOrderMapper.selectById(786002L)).thenReturn(delivery);
+        final WmsDeliveryStation station = new WmsDeliveryStation();
+        station.setStatus(20L);
+        when(deliveryStationMapper.selectOne(any())).thenReturn(station);
+        when(returnHandoverMapper.updateById(handover)).thenReturn(1);
+        final ReturnHandoverDTO dto = new ReturnHandoverDTO();
+        when(wmsConvert.toReturnHandoverDTO(handover)).thenReturn(dto);
+
+        assertEquals(dto, wmsOutboundService.confirmReturnHandover(789002L,
+                command(700011L, "RETURN-789002-1")));
+        assertEquals(20L, handover.getStatus());
+        verify(returnHandoverMapper).updateById(handover);
+
+        assertEquals(dto, wmsOutboundService.confirmReturnHandover(789002L,
+                command(700011L, "RETURN-789002-1")));
     }
 
     private WmsCommandVO command(final Long accountId, final String idempotentKey) {

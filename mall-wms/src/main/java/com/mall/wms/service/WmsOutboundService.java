@@ -70,4 +70,6 @@ public interface WmsOutboundService {
     DeliveryOrderDTO startDelivery(Long id, WmsCommandVO command);
 
     DeliveryStationDTO arriveStation(Long id, WmsCommandVO command);
+
+    ReturnHandoverDTO confirmReturnHandover(Long id, WmsCommandVO command);
 }

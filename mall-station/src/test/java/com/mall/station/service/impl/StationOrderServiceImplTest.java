@@ -184,6 +184,17 @@ class StationOrderServiceImplTest {
     }
 
     @Test
+    void confirmPickupByOrder_rejectsMismatchedOrder() {
+        final OrdOrderItem item = new OrdOrderItem();
+        item.setId(762002L);
+        item.setOrderId(761005L);
+        when(orderItemMapper.selectById(762002L)).thenReturn(item);
+
+        assertThrows(BusinessException.class,
+                () -> stationOrderService.confirmPickup(761006L, 762002L, null));
+    }
+
+    @Test
     void confirmArrival_arrived_success() {
         final WmsDeliveryStation station = new WmsDeliveryStation();
         station.setId(786102L);

@@ -6,6 +6,7 @@ import com.mall.api.wms.dto.PutawayTaskDTO;
 import com.mall.api.wms.dto.QualityFileDTO;
 import com.mall.api.wms.dto.ReceiveRecordDTO;
 import com.mall.api.wms.vo.WmsInboundQueryVO;
+import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
 import com.mall.wms.service.WmsInboundService;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @Validated
 @RestController
@@ -86,5 +89,19 @@ public class WmsInboundController {
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:putaway:view')")
     public Result<PutawayTaskDTO> getPutawayTask(@PathVariable final Long id) {
         return Result.success(wmsInboundService.getPutawayTask(id));
+    }
+
+    @PostMapping("/orders/{id}/receive")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:receive:confirm')")
+    public Result<InboundOrderDTO> receiveInbound(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsInboundService.receiveInbound(id, command));
+    }
+
+    @PostMapping("/putaway-tasks/{id}/confirm")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:putaway:confirm')")
+    public Result<PutawayTaskDTO> confirmPutaway(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsInboundService.confirmPutaway(id, command));
     }
 }
