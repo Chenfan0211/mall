@@ -6,6 +6,7 @@ import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.payment.dto.RefundTradeDTO;
 import com.mall.api.payment.vo.PaymentCallbackVO;
 import com.mall.api.payment.vo.RefundExecuteVO;
+import com.mall.api.payment.event.PaymentSuccessEvent;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.result.CommonErrorCode;
 import com.mall.payment.convert.PaymentConvert;
@@ -19,9 +20,11 @@ import com.mall.payment.service.PaymentCommandService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 @Transactional
@@ -41,6 +44,7 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
     private final PayRefundTradeMapper refundTradeMapper;
     private final PayFundFlowMapper fundFlowMapper;
     private final PaymentConvert paymentConvert;
+    private ApplicationEventPublisher eventPublisher;
 
     public PaymentCommandServiceImpl(
             final PayTradeMapper payTradeMapper,
@@ -53,6 +57,11 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
         this.paymentConvert = paymentConvert;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setEventPublisher(final ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
     @Override
     public PaymentTradeDTO handleCallback(final PaymentCallbackVO request) {
         validateCallback(request);
@@ -61,7 +70,11 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
         if (trade == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在");
         }
-        if (trade.getTradeStatus().equals(request.getTradeStatus())
+        if (request.getPayAmount() != null && (trade.getPayAmount() == null
+                || trade.getPayAmount().compareTo(request.getPayAmount()) != 0)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "支付回调金额不匹配");
+        }
+        if (Objects.equals(trade.getTradeStatus(), request.getTradeStatus())
                 && StringUtils.hasText(trade.getChannelTradeNo())
                 && trade.getChannelTradeNo().equals(request.getChannelTradeNo())) {
             return paymentConvert.toPaymentTradeDTO(trade);
@@ -84,7 +97,39 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
         payTradeMapper.updateById(trade);
         if (TRADE_SUCCESS.equals(request.getTradeStatus())) {
             insertPayFlow(trade, now);
+            if (eventPublisher != null) {
+                final PaymentSuccessEvent event = new PaymentSuccessEvent();
+                event.setMsgId("PAY-" + trade.getPayNo() + "-SUCCESS");
+                event.setTraceId(request.getChannelTradeNo());
+                event.setPayNo(trade.getPayNo());
+                event.setOrderNo(trade.getOrderNo());
+                event.setAmount(trade.getPayAmount());
+                event.setOccurredAt(now);
+                eventPublisher.publishEvent(event);
+            }
         }
+        return paymentConvert.toPaymentTradeDTO(trade);
+    }
+
+    @Override
+    public PaymentTradeDTO cancel(final String payNo, final String idempotentKey) {
+        if (!StringUtils.hasText(payNo) || !StringUtils.hasText(idempotentKey)) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "支付单号和幂等键不能为空");
+        }
+        final PayTrade trade = payTradeMapper.selectOne(new LambdaQueryWrapper<PayTrade>()
+                .eq(PayTrade::getPayNo, payNo));
+        if (trade == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在");
+        }
+        if (TRADE_CLOSED.equals(trade.getTradeStatus())) {
+            return paymentConvert.toPaymentTradeDTO(trade);
+        }
+        if (!TRADE_WAIT.equals(trade.getTradeStatus()) && !TRADE_PROCESSING.equals(trade.getTradeStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前支付状态不能取消");
+        }
+        trade.setTradeStatus(TRADE_CLOSED);
+        trade.setUpdateTime(LocalDateTime.now());
+        payTradeMapper.updateById(trade);
         return paymentConvert.toPaymentTradeDTO(trade);
     }
 
@@ -96,6 +141,9 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
         final PayRefundTrade refund = refundTradeMapper.selectById(refundId);
         if (refund == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "退款单不存在");
+        }
+        if (REFUND_SUCCESS.equals(refund.getRefundStatus())) {
+            return paymentConvert.toRefundTradeDTO(refund);
         }
         if (refund.getRefundAmount() == null || refund.getRefundAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "退款金额必须大于0");
@@ -118,9 +166,6 @@ public class PaymentCommandServiceImpl implements PaymentCommandService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (refundedAmount.add(refund.getRefundAmount()).compareTo(payTrade.getPayAmount()) > 0) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "累计退款金额不能超过实付金额");
-        }
-        if (REFUND_SUCCESS.equals(refund.getRefundStatus())) {
-            return paymentConvert.toRefundTradeDTO(refund);
         }
         if (!REFUND_WAIT.equals(refund.getRefundStatus()) && !REFUND_PROCESSING.equals(refund.getRefundStatus())
                 && !REFUND_FAILED.equals(refund.getRefundStatus())) {

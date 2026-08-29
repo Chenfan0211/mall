@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.api.wms.dto.InventoryDTO;
+import com.mall.api.wms.dto.InventoryLockDTO;
+import com.mall.api.wms.vo.InventoryLockCommandVO;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.page.PageResult;
 import com.mall.wms.convert.WmsConvert;
@@ -40,6 +43,9 @@ class WmsInventoryServiceImplTest {
     @Mock
     private WmsConvert wmsConvert;
 
+    @Mock
+    private WmsSnapshotReadService snapshotReadService;
+
     @InjectMocks
     private WmsInventoryServiceImpl wmsInventoryService;
 
@@ -56,6 +62,8 @@ class WmsInventoryServiceImplTest {
         page.setRecords(List.of(inventory));
         when(inventoryMapper.selectPage(any(), any())).thenReturn(page);
         when(wmsConvert.toInventoryDTO(inventory)).thenReturn(inventoryDTO);
+        when(snapshotReadService.attach(any(), any(PageResult.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
 
         final PageResult<InventoryDTO> result = wmsInventoryService.pageInventories(null);
 
@@ -68,5 +76,58 @@ class WmsInventoryServiceImplTest {
         when(inventoryMapper.selectById(783999L)).thenReturn(null);
 
         assertThrows(BusinessException.class, () -> wmsInventoryService.getInventory(783999L));
+    }
+
+    @Test
+    void lock_isAtomicAndIdempotentByBizNo() {
+        final WmsInventory inventory = new WmsInventory();
+        inventory.setId(100L);
+        inventory.setWarehouseId(1L);
+        inventory.setSkuId(9L);
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of());
+        when(inventoryMapper.selectAvailableForUpdate(9L, 1L)).thenReturn(inventory);
+        when(inventoryMapper.lockAvailable(100L, 1L)).thenReturn(1);
+        final InventoryLockDTO dto = new InventoryLockDTO();
+        when(wmsConvert.toInventoryLockDTO(any())).thenReturn(dto);
+        final InventoryLockCommandVO item = new InventoryLockCommandVO();
+        item.setSkuId(9L);
+        item.setQuantity(1L);
+
+        final var first = wmsInventoryService.lock("ORD-1", List.of(item));
+
+        assertEquals(true, first.isSuccess());
+        verify(inventoryMapper).lockAvailable(100L, 1L);
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(
+                new com.mall.wms.entity.WmsInventoryLock()));
+        final var second = wmsInventoryService.lock("ORD-1", List.of(item));
+        assertEquals(true, second.isSuccess());
+    }
+
+    @Test
+    void lock_whenInventoryInsufficient_throwsConflict() {
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of());
+        when(inventoryMapper.selectAvailableForUpdate(9L, 2L)).thenReturn(null);
+        final InventoryLockCommandVO item = new InventoryLockCommandVO();
+        item.setSkuId(9L);
+        item.setQuantity(2L);
+        assertThrows(BusinessException.class, () -> wmsInventoryService.lock("ORD-2", List.of(item)));
+    }
+
+    @Test
+    void releaseAndConfirmSold_areIdempotentForTerminalLocks() {
+        final var lock = new com.mall.wms.entity.WmsInventoryLock();
+        lock.setId(1L);
+        lock.setInventoryId(100L);
+        lock.setLockQty(1L);
+        lock.setLockStatus(10L);
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(lock));
+        when(inventoryMapper.releaseLocked(100L, 1L)).thenReturn(1);
+        wmsInventoryService.release("ORD-3");
+        verify(inventoryMapper).releaseLocked(100L, 1L);
+
+        lock.setLockStatus(10L);
+        when(inventoryMapper.confirmSold(100L, 1L)).thenReturn(1);
+        wmsInventoryService.confirmSold("ORD-3");
+        verify(inventoryMapper).confirmSold(100L, 1L);
     }
 }

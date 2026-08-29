@@ -4,6 +4,9 @@ import com.mall.api.wms.dto.InventoryDTO;
 import com.mall.api.wms.dto.InventoryLockDTO;
 import com.mall.api.wms.dto.InventoryLogDTO;
 import com.mall.api.wms.dto.StocktakeOrderDTO;
+import com.mall.api.wms.dto.InventoryLockResult;
+import com.mall.api.wms.vo.InventoryLockRequestVO;
+import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.api.wms.vo.WmsInventoryQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
@@ -12,6 +15,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -49,6 +54,27 @@ public class WmsInventoryController {
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:inventory-lock:view')")
     public Result<InventoryLockDTO> getInventoryLock(@PathVariable final Long id) {
         return Result.success(wmsInventoryService.getInventoryLock(id));
+    }
+
+    @PostMapping("/locks")
+    @PreAuthorize("hasAuthority('wms:inventory-lock:create')")
+    public Result<InventoryLockResult> lock(@Valid @RequestBody final InventoryLockRequestVO request) {
+        return Result.success(wmsInventoryService.lock(request.getBizNo(), request.getItems()));
+    }
+
+    @PostMapping("/locks/{bizNo}/release")
+    @PreAuthorize("hasAuthority('wms:inventory-lock:release')")
+    public Result<Boolean> release(@PathVariable final String bizNo, @Valid @RequestBody final WmsCommandVO command) {
+        wmsInventoryService.release(bizNo);
+        return Result.success(Boolean.TRUE);
+    }
+
+    @PostMapping("/locks/{bizNo}/confirm-sold")
+    @PreAuthorize("hasAuthority('wms:inventory-lock:confirm-sold')")
+    public Result<Boolean> confirmSold(@PathVariable final String bizNo,
+            @Valid @RequestBody final WmsCommandVO command) {
+        wmsInventoryService.confirmSold(bizNo);
+        return Result.success(Boolean.TRUE);
     }
 
     @GetMapping("/logs")

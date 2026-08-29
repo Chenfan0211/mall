@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import java.util.Map;
 
 @Validated
 @RestController
@@ -21,9 +24,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final com.mall.trade.service.OrderCommandService orderCommandService;
 
-    public OrderController(final OrderService orderService) {
+    public OrderController(final OrderService orderService,
+            final com.mall.trade.service.OrderCommandService orderCommandService) {
         this.orderService = orderService;
+        this.orderCommandService = orderCommandService;
     }
 
     @GetMapping
@@ -42,5 +48,14 @@ public class OrderController {
     @PreAuthorize("hasAuthority('trade:order:view')")
     public Result<List<OrderStatusLogDTO>> listStatusLogs(@PathVariable final Long id) {
         return Result.success(orderService.listStatusLogs(id));
+    }
+
+    @PostMapping("/{orderNo}/mark-paid")
+    @PreAuthorize("hasAuthority('trade:order:mark-paid')")
+    public Result<OrderDTO> markPaid(@PathVariable final String orderNo,
+            @RequestBody final Map<String, String> request) {
+        final String payNo = request == null ? null : request.get("payNo");
+        final String idempotentKey = request == null ? null : request.get("idempotentKey");
+        return Result.success(orderCommandService.markPaid(orderNo, payNo, idempotentKey));
     }
 }
