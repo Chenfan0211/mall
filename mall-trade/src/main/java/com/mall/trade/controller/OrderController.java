@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import java.util.Map;
+import org.springframework.beans.factory.ObjectProvider;
 
 @Validated
 @RestController
@@ -24,10 +25,10 @@ import java.util.Map;
 public class OrderController {
 
     private final OrderService orderService;
-    private final com.mall.trade.service.OrderCommandService orderCommandService;
+    private final ObjectProvider<com.mall.trade.service.OrderCommandService> orderCommandService;
 
     public OrderController(final OrderService orderService,
-            final com.mall.trade.service.OrderCommandService orderCommandService) {
+            final ObjectProvider<com.mall.trade.service.OrderCommandService> orderCommandService) {
         this.orderService = orderService;
         this.orderCommandService = orderCommandService;
     }
@@ -56,6 +57,11 @@ public class OrderController {
             @RequestBody final Map<String, String> request) {
         final String payNo = request == null ? null : request.get("payNo");
         final String idempotentKey = request == null ? null : request.get("idempotentKey");
-        return Result.success(orderCommandService.markPaid(orderNo, payNo, idempotentKey));
+        final com.mall.trade.service.OrderCommandService commandService = orderCommandService.getIfAvailable();
+        if (commandService == null) {
+            throw new com.mall.common.exception.BusinessException(
+                    com.mall.common.result.CommonErrorCode.SYSTEM_ERROR, "订单命令服务未启用");
+        }
+        return Result.success(commandService.markPaid(orderNo, payNo, idempotentKey));
     }
 }
