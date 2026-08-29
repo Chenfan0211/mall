@@ -76,6 +76,10 @@ public class OutboxPublisher {
         return published;
     }
 
+    public int publishPending(final int limit) {
+        return publishPending(LocalDateTime.now(), limit);
+    }
+
     private EventEnvelope toEnvelope(final OutboxEvent row) {
         return new EventEnvelope(row.getMsgId(), row.getTraceId(), row.getBizKey(), row.getEventType(),
                 row.getEventVersion(), row.getOccurredAt(), row.getPayload());
