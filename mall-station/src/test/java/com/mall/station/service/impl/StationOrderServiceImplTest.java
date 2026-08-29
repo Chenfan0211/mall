@@ -195,6 +195,22 @@ class StationOrderServiceImplTest {
     }
 
     @Test
+    void confirmPickup_withStation_requiresArrival() {
+        final OrdOrderItem item = new OrdOrderItem();
+        item.setId(762003L);
+        item.setOrderId(761005L);
+        item.setStationId(720001L);
+        item.setQty(1L);
+        item.setPickedQty(0L);
+        item.setRefundedQty(0L);
+        item.setFulfillStatus(60L);
+        when(orderItemMapper.selectById(762003L)).thenReturn(item);
+        when(deliveryStationMapper.selectCount(any())).thenReturn(0L);
+
+        assertThrows(BusinessException.class, () -> stationOrderService.confirmPickup(762003L, null));
+    }
+
+    @Test
     void confirmArrival_arrived_success() {
         final WmsDeliveryStation station = new WmsDeliveryStation();
         station.setId(786102L);

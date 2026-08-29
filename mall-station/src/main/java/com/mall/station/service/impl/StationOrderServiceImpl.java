@@ -198,6 +198,7 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
         if (Objects.equals(item.getFulfillStatus(), FULFILL_PICKED)) {
             return stationConvert.toOrderItemDTO(item);
         }
+        ensureStationArrived(item);
         if (!Objects.equals(item.getFulfillStatus(), FULFILL_WAIT_PICKUP)) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "只有待自提订单商品才能核销");
         }
@@ -553,6 +554,18 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "核销数量必须大于0");
         }
         return request.getPickedQty();
+    }
+
+    private void ensureStationArrived(final OrdOrderItem item) {
+        if (item.getStationId() == null) {
+            return;
+        }
+        final long arrived = deliveryStationMapper.selectCount(new LambdaQueryWrapper<WmsDeliveryStation>()
+                .eq(WmsDeliveryStation::getStationId, item.getStationId())
+                .in(WmsDeliveryStation::getStatus, List.of(DELIVERY_ARRIVED, DELIVERY_COMPLETED)));
+        if (arrived <= 0L) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "配送尚未到达自提点，不能核销");
+        }
     }
 
     private void insertStatusLog(
