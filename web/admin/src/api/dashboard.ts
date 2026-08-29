@@ -619,6 +619,20 @@ export function pageWithdraws(query: Record<string, string | number | undefined>
     return request<PageResult<WithdrawApplyDTO>>(`/finance/withdraws?${search.toString()}`);
 }
 
+export function auditWithdraw(id: number, approved: boolean, remark?: string) {
+    return request<WithdrawApplyDTO>(`/finance/withdraws/${id}/audit`, {
+        method: 'POST',
+        body: JSON.stringify({ approved, remark })
+    });
+}
+
+export function executeWithdraw(id: number, success: boolean, channelPayNo?: string, failReason?: string) {
+    return request<WithdrawApplyDTO>(`/finance/withdraws/${id}/pay`, {
+        method: 'POST',
+        body: JSON.stringify({ success, channelPayNo, failReason })
+    });
+}
+
 export function pageCommissions(query: Record<string, string | number | undefined>) {
     const search = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => {

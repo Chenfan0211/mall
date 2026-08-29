@@ -34,7 +34,7 @@
               <span v-perm="'finance:withdraw:approve'" class="lnk" @click="audit(row, '通过')">通过</span>
               <span v-perm="'finance:withdraw:approve'" class="lnk lnk--danger" @click="audit(row, '驳回')">驳回</span>
             </template>
-            <span v-if="row.auditStatus === 20 && row.payStatus !== 30" v-perm="'finance:withdraw:pay'" class="lnk" @click="pay(row)">转账</span>
+            <span v-if="row.auditStatus === 20 && row.payStatus !== 30 && row.payStatus !== 20" v-perm="'finance:withdraw:pay'" class="lnk" @click="pay(row)">转账</span>
             <span v-if="row.auditRemark" class="lnk lnk--muted" @click="showRemark(row)">备注</span>
           </template>
         </el-table-column>
@@ -47,10 +47,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { pageWithdraws, type WithdrawApplyDTO } from '@/api/dashboard';
+import { auditWithdraw, executeWithdraw, pageWithdraws, type WithdrawApplyDTO } from '@/api/dashboard';
 
 const loading = ref(false);
 const rows = ref<WithdrawApplyDTO[]>([]);
@@ -92,14 +93,35 @@ async function load() {
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.subjectType = undefined; filter.auditStatus = undefined; query.pageNum = 1; load(); }
 
-// 提现审核/转账为资金高风险动作，写接口未就绪：仅二次确认，不伪造成功态
-function audit(row: WithdrawApplyDTO, label: string) {
-    ElMessageBox.confirm(`确认${label}提现「${row.withdrawNo}」金额 ¥${fmtAmt(row.withdrawAmount)}？`, `${label}确认`, { type: 'warning' })
-        .then(() => ElMessage.info(`${label}动作已提交（提现审核写接口待接入，未变更后端状态）`)).catch(() => {});
+async function audit(row: WithdrawApplyDTO, label: string) {
+    try {
+        let remark = '';
+        if (label === '驳回') {
+            const result = await ElMessageBox.prompt('请输入驳回原因，便于申请人处理', '驳回提现', {
+                confirmButtonText: '确认驳回', cancelButtonText: '取消', inputPattern: /\S+/, inputErrorMessage: '驳回原因不能为空'
+            });
+            remark = result.value;
+        } else {
+            await ElMessageBox.confirm(`确认通过提现「${row.withdrawNo}」金额 ¥${fmtAmt(row.withdrawAmount)}？`, '通过确认', { type: 'warning' });
+        }
+        await auditWithdraw(row.id, label === '通过', remark);
+        ElMessage.success(`提现${label}成功`);
+        await load();
+    } catch {
+        // 用户取消确认时不提示；请求层已展示业务错误。
+    }
 }
-function pay(row: WithdrawApplyDTO) {
-    ElMessageBox.confirm(`确认对「${row.withdrawNo}」发起转账 ¥${fmtAmt(row.withdrawAmount)}？`, '转账确认', { type: 'warning' })
-        .then(() => ElMessage.info('转账已提交（打款写接口待接入，未变更后端状态）')).catch(() => {});
+async function pay(row: WithdrawApplyDTO) {
+    try {
+        const result = await ElMessageBox.prompt('请输入渠道打款流水号', `确认转账 ¥${fmtAmt(row.withdrawAmount)}`, {
+            confirmButtonText: '确认打款', cancelButtonText: '取消', inputPattern: /\S+/, inputErrorMessage: '渠道流水号不能为空'
+        });
+        await executeWithdraw(row.id, true, result.value);
+        ElMessage.success('提现打款成功');
+        await load();
+    } catch {
+        // 用户取消确认时不提示；请求层已展示业务错误。
+    }
 }
 function showRemark(row: WithdrawApplyDTO) { ElMessageBox.alert(row.auditRemark || '—', `审核备注 · ${row.withdrawNo}`, { type: 'info' }); }
 onMounted(load);
