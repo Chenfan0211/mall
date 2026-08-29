@@ -13,6 +13,13 @@ import com.mall.api.wms.dto.ReturnHandoverDTO;
 import com.mall.api.wms.dto.WaveBatchDTO;
 import com.mall.api.wms.dto.WmsOperationLogDTO;
 import com.mall.api.wms.vo.WmsOutboundQueryVO;
+import com.mall.api.wms.vo.WmsCommandVO;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.mall.common.exception.BusinessException;
+import com.mall.common.result.CommonErrorCode;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
 import com.mall.common.page.PageResult;
 import com.mall.wms.convert.WmsConvert;
 import com.mall.wms.entity.WmsDeliveryOrder;
@@ -58,6 +65,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     private final WmsReturnHandoverMapper returnHandoverMapper;
     private final WmsOperationLogMapper operationLogMapper;
     private final WmsConvert wmsConvert;
+    private final WmsSnapshotReadService snapshotReadService;
 
     public WmsOutboundServiceImpl(
             final WmsWaveBatchMapper waveBatchMapper,
@@ -71,7 +79,8 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
             final WmsDriverSignRecordMapper driverSignRecordMapper,
             final WmsReturnHandoverMapper returnHandoverMapper,
             final WmsOperationLogMapper operationLogMapper,
-            final WmsConvert wmsConvert) {
+            final WmsConvert wmsConvert,
+            final WmsSnapshotReadService snapshotReadService) {
         this.waveBatchMapper = waveBatchMapper;
         this.pickTaskMapper = pickTaskMapper;
         this.pickItemMapper = pickItemMapper;
@@ -84,6 +93,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         this.returnHandoverMapper = returnHandoverMapper;
         this.operationLogMapper = operationLogMapper;
         this.wmsConvert = wmsConvert;
+        this.snapshotReadService = snapshotReadService;
     }
 
     @Override
@@ -118,12 +128,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getLineId() != null, WmsPickTask::getLineId, safeQuery.getLineId())
                 .eq(safeQuery.getStatus() != null, WmsPickTask::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsPickTask::getId);
-        return toPage(safeQuery, pickTaskMapper, wrapper, wmsConvert::toPickTaskDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.PICK_TASK,
+                toPage(safeQuery, pickTaskMapper, wrapper, wmsConvert::toPickTaskDTO));
     }
 
     @Override
     public PickTaskDTO getPickTask(final Long id) {
-        return getById(id, pickTaskMapper, wmsConvert::toPickTaskDTO, "PickTask");
+        return snapshotReadService.attach(WmsSnapshotReadService.PICK_TASK,
+                getById(id, pickTaskMapper, wmsConvert::toPickTaskDTO, "PickTask"));
     }
 
     @Override
@@ -133,12 +145,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getPickId() != null, WmsPickItem::getPickId, safeQuery.getPickId())
                 .eq(safeQuery.getSkuId() != null, WmsPickItem::getSkuId, safeQuery.getSkuId())
                 .orderByDesc(WmsPickItem::getId);
-        return toPage(safeQuery, pickItemMapper, wrapper, wmsConvert::toPickItemDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.PICK_ITEM,
+                toPage(safeQuery, pickItemMapper, wrapper, wmsConvert::toPickItemDTO));
     }
 
     @Override
     public PickItemDTO getPickItem(final Long id) {
-        return getById(id, pickItemMapper, wmsConvert::toPickItemDTO, "PickItem");
+        return snapshotReadService.attach(WmsSnapshotReadService.PICK_ITEM,
+                getById(id, pickItemMapper, wmsConvert::toPickItemDTO, "PickItem"));
     }
 
     @Override
@@ -157,12 +171,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                         safeQuery.getDeliveryDate())
                 .eq(safeQuery.getStatus() != null, WmsLoadingOrder::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsLoadingOrder::getId);
-        return toPage(safeQuery, loadingOrderMapper, wrapper, wmsConvert::toLoadingOrderDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.LOADING_ORDER,
+                toPage(safeQuery, loadingOrderMapper, wrapper, wmsConvert::toLoadingOrderDTO));
     }
 
     @Override
     public LoadingOrderDTO getLoadingOrder(final Long id) {
-        return getById(id, loadingOrderMapper, wmsConvert::toLoadingOrderDTO, "LoadingOrder");
+        return snapshotReadService.attach(WmsSnapshotReadService.LOADING_ORDER,
+                getById(id, loadingOrderMapper, wmsConvert::toLoadingOrderDTO, "LoadingOrder"));
     }
 
     @Override
@@ -173,12 +189,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getStationId() != null, WmsLoadingItem::getStationId, safeQuery.getStationId())
                 .eq(safeQuery.getSkuId() != null, WmsLoadingItem::getSkuId, safeQuery.getSkuId())
                 .orderByDesc(WmsLoadingItem::getId);
-        return toPage(safeQuery, loadingItemMapper, wrapper, wmsConvert::toLoadingItemDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.LOADING_ITEM,
+                toPage(safeQuery, loadingItemMapper, wrapper, wmsConvert::toLoadingItemDTO));
     }
 
     @Override
     public LoadingItemDTO getLoadingItem(final Long id) {
-        return getById(id, loadingItemMapper, wmsConvert::toLoadingItemDTO, "LoadingItem");
+        return snapshotReadService.attach(WmsSnapshotReadService.LOADING_ITEM,
+                getById(id, loadingItemMapper, wmsConvert::toLoadingItemDTO, "LoadingItem"));
     }
 
     @Override
@@ -193,13 +211,217 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getLineId() != null, WmsOutboundOrder::getLineId, safeQuery.getLineId())
                 .eq(safeQuery.getStatus() != null, WmsOutboundOrder::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsOutboundOrder::getId);
-        return toPage(safeQuery, outboundOrderMapper, wrapper, wmsConvert::toOutboundOrderDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.OUTBOUND_ORDER,
+                toPage(safeQuery, outboundOrderMapper, wrapper, wmsConvert::toOutboundOrderDTO));
     }
 
     @Override
     public OutboundOrderDTO getOutboundOrder(final Long id) {
-        return getById(id, outboundOrderMapper, wmsConvert::toOutboundOrderDTO, "OutboundOrder");
+        return snapshotReadService.attach(WmsSnapshotReadService.OUTBOUND_ORDER,
+                getById(id, outboundOrderMapper, wmsConvert::toOutboundOrderDTO, "OutboundOrder"));
     }
+
+    @Override
+    @Transactional
+    public PickTaskDTO completePick(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsPickTask task = pickTaskMapper.selectById(id);
+        if (task == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "拣货任务不存在");
+        }
+        if (task.getStatus() != null && task.getStatus() == 30L) {
+            return wmsConvert.toPickTaskDTO(task);
+        }
+        if (task.getStatus() == null || (task.getStatus() != 10L && task.getStatus() != 20L)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可完成拣货");
+        }
+        final long actualQty = command.getActualQty() == null ? zero(task.getRequiredQty()) : command.getActualQty();
+        if (actualQty != zero(task.getRequiredQty())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "实拣数量必须等于应拣数量，差异请先走缺货处理");
+        }
+        final long before = zero(task.getStatus());
+        task.setActualQty(actualQty);
+        task.setShortageQty(0L);
+        task.setStatus(30L);
+        task.setCompleteTime(LocalDateTime.now());
+        pickTaskMapper.updateById(task);
+        writeOperationLog(task.getWarehouseId(), command, "PICK_TASK", task.getPickNo(), before, 30L,
+                "COMPLETE_PICK");
+        return wmsConvert.toPickTaskDTO(task);
+    }
+
+    @Override
+    @Transactional
+    public LoadingOrderDTO completeLoading(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsLoadingOrder loading = loadingOrderMapper.selectById(id);
+        if (loading == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "装车单不存在");
+        }
+        if (loading.getStatus() != null && loading.getStatus() >= 20L) {
+            return wmsConvert.toLoadingOrderDTO(loading);
+        }
+        if (!Long.valueOf(10L).equals(loading.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可装车");
+        }
+        final List<WmsPickTask> picks = pickTaskMapper.selectList(new LambdaQueryWrapper<WmsPickTask>()
+                .eq(WmsPickTask::getWaveId, loading.getWaveId())
+                .eq(WmsPickTask::getWarehouseId, loading.getWarehouseId()));
+        if (picks.isEmpty() || picks.stream().anyMatch(pick -> !Long.valueOf(30L).equals(pick.getStatus()))) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "拣货未全部完成，不能装车");
+        }
+        final long before = zero(loading.getStatus());
+        loading.setActualQty(command.getActualQty() == null ? zero(loading.getRequiredQty()) : command.getActualQty());
+        loading.setStatus(20L);
+        loading.setLoadAccountId(command.getAccountId());
+        loading.setLoadTime(LocalDateTime.now());
+        loadingOrderMapper.updateById(loading);
+        writeOperationLog(loading.getWarehouseId(), command, "LOADING_ORDER", loading.getLoadingNo(), before, 20L,
+                "COMPLETE_LOADING");
+        return wmsConvert.toLoadingOrderDTO(loading);
+    }
+
+    @Override
+    @Transactional
+    public OutboundOrderDTO confirmOutbound(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsOutboundOrder outbound = outboundOrderMapper.selectById(id);
+        if (outbound == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "出库单不存在");
+        }
+        if (Long.valueOf(20L).equals(outbound.getStatus())) {
+            return wmsConvert.toOutboundOrderDTO(outbound);
+        }
+        if (!Long.valueOf(10L).equals(outbound.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可确认出库");
+        }
+        final WmsLoadingOrder loading = loadingOrderMapper.selectById(outbound.getLoadingId());
+        if (loading == null || !Long.valueOf(20L).equals(loading.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "未完成装车，不能确认出库");
+        }
+        final long before = zero(outbound.getStatus());
+        outbound.setStatus(20L);
+        outbound.setOutboundAccountId(command.getAccountId());
+        outbound.setOutboundTime(LocalDateTime.now());
+        outbound.setIdempotentKey(command.getIdempotentKey());
+        outboundOrderMapper.updateById(outbound);
+        loading.setStatus(30L);
+        loading.setOutboundAccountId(command.getAccountId());
+        loading.setOutboundTime(LocalDateTime.now());
+        loadingOrderMapper.updateById(loading);
+        writeOperationLog(outbound.getWarehouseId(), command, "OUTBOUND_ORDER", outbound.getOutboundNo(), before, 20L,
+                "CONFIRM_OUTBOUND");
+        return wmsConvert.toOutboundOrderDTO(outbound);
+    }
+
+    @Override
+    @Transactional
+    public DeliveryOrderDTO startDelivery(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsDeliveryOrder delivery = deliveryOrderMapper.selectById(id);
+        if (delivery == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送单不存在");
+        }
+        if (!Objects.equals(delivery.getDriverAccountId(), command.getAccountId())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该配送单");
+        }
+        if (Long.valueOf(20L).equals(delivery.getStatus())) {
+            return wmsConvert.toDeliveryOrderDTO(delivery);
+        }
+        if (!Long.valueOf(10L).equals(delivery.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可发车");
+        }
+        final WmsOutboundOrder outbound = outboundOrderMapper.selectById(delivery.getOutboundId());
+        if (outbound == null || !Long.valueOf(20L).equals(outbound.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "出库未完成，不能发车");
+        }
+        final long before = zero(delivery.getStatus());
+        delivery.setStatus(20L);
+        delivery.setStartTime(LocalDateTime.now());
+        deliveryOrderMapper.updateById(delivery);
+        writeOperationLog(delivery.getWarehouseId(), command, "DELIVERY_ORDER", delivery.getDeliveryNo(), before,
+                20L, "START_DELIVERY");
+        return wmsConvert.toDeliveryOrderDTO(delivery);
+    }
+
+    @Override
+    @Transactional
+    public DeliveryStationDTO arriveStation(final Long id, final WmsCommandVO command) {
+        requireCommand(command);
+        final WmsDeliveryStation station = deliveryStationMapper.selectById(id);
+        if (station == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送自提点不存在");
+        }
+        final WmsDeliveryOrder delivery = deliveryOrderMapper.selectById(station.getDeliveryId());
+        if (delivery == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送单不存在");
+        }
+        if (!Objects.equals(delivery.getDriverAccountId(), command.getAccountId())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该配送线路");
+        }
+        if (Long.valueOf(20L).equals(station.getStatus()) || Long.valueOf(30L).equals(station.getStatus())) {
+            return wmsConvert.toDeliveryStationDTO(station);
+        }
+        if (!Long.valueOf(10L).equals(station.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可签到");
+        }
+        if (!Long.valueOf(20L).equals(delivery.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "配送单未发车，不能到站签到");
+        }
+        final WmsDriverSignRecord existing = driverSignRecordMapper.selectOne(new LambdaQueryWrapper<WmsDriverSignRecord>()
+                .eq(WmsDriverSignRecord::getSignNo, command.getIdempotentKey()));
+        if (existing != null) {
+            if (!Objects.equals(existing.getDeliveryId(), station.getDeliveryId())
+                    || !Objects.equals(existing.getStationId(), station.getStationId())) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "幂等键已用于其他签到");
+            }
+            return wmsConvert.toDeliveryStationDTO(station);
+        }
+        final LocalDateTime now = LocalDateTime.now();
+        final long before = zero(station.getStatus());
+        station.setStatus(20L);
+        station.setArriveTime(now);
+        deliveryStationMapper.updateById(station);
+        final WmsDriverSignRecord sign = new WmsDriverSignRecord();
+        sign.setId(IdWorker.getId());
+        sign.setSignNo(command.getIdempotentKey());
+        sign.setDeliveryId(station.getDeliveryId());
+        sign.setStationId(station.getStationId());
+        sign.setDriverAccountId(command.getAccountId());
+        sign.setSignType(1L);
+        sign.setRemark("司机到站签到");
+        driverSignRecordMapper.insert(sign);
+        writeOperationLog(delivery.getWarehouseId(), command, "DELIVERY_STATION", String.valueOf(station.getId()),
+                before, 20L, "ARRIVE_STATION");
+        return wmsConvert.toDeliveryStationDTO(station);
+    }
+
+    private void requireCommand(final WmsCommandVO command) {
+        if (command == null || command.getAccountId() == null || !StringUtils.hasText(command.getIdempotentKey())) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "操作账号和幂等键不能为空");
+        }
+    }
+
+    private void writeOperationLog(final Long warehouseId, final WmsCommandVO command, final String bizType,
+            final String bizNo, final long before, final long after, final String action) {
+        final WmsOperationLog log = new WmsOperationLog();
+        log.setId(IdWorker.getId());
+        log.setLogNo("WMS" + IdWorker.getIdStr());
+        log.setWarehouseId(warehouseId);
+        log.setAccountId(command.getAccountId());
+        log.setRoleCode("warehouse");
+        log.setModuleCode("wms");
+        log.setActionCode(action);
+        log.setBizType(bizType);
+        log.setBizNo(bizNo);
+        log.setBeforeStatus(before);
+        log.setAfterStatus(after);
+        log.setReason("幂等键:" + command.getIdempotentKey());
+        log.setResultStatus(1L);
+        operationLogMapper.insert(log);
+    }
+
+    private long zero(final Long value) { return value == null ? 0L : value; }
 
     @Override
     public PageResult<DeliveryOrderDTO> pageDeliveryOrders(final WmsOutboundQueryVO query) {
@@ -218,12 +440,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                         safeQuery.getDeliveryDate())
                 .eq(safeQuery.getStatus() != null, WmsDeliveryOrder::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsDeliveryOrder::getId);
-        return toPage(safeQuery, deliveryOrderMapper, wrapper, wmsConvert::toDeliveryOrderDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.DELIVERY_ORDER,
+                toPage(safeQuery, deliveryOrderMapper, wrapper, wmsConvert::toDeliveryOrderDTO));
     }
 
     @Override
     public DeliveryOrderDTO getDeliveryOrder(final Long id) {
-        return getById(id, deliveryOrderMapper, wmsConvert::toDeliveryOrderDTO, "DeliveryOrder");
+        return snapshotReadService.attach(WmsSnapshotReadService.DELIVERY_ORDER,
+                getById(id, deliveryOrderMapper, wmsConvert::toDeliveryOrderDTO, "DeliveryOrder"));
     }
 
     @Override
@@ -236,12 +460,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getStatus() != null, WmsDeliveryStation::getStatus, safeQuery.getStatus())
                 .orderByAsc(WmsDeliveryStation::getDeliverySort)
                 .orderByDesc(WmsDeliveryStation::getId);
-        return toPage(safeQuery, deliveryStationMapper, wrapper, wmsConvert::toDeliveryStationDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.DELIVERY_STATION,
+                toPage(safeQuery, deliveryStationMapper, wrapper, wmsConvert::toDeliveryStationDTO));
     }
 
     @Override
     public DeliveryStationDTO getDeliveryStation(final Long id) {
-        return getById(id, deliveryStationMapper, wmsConvert::toDeliveryStationDTO, "DeliveryStation");
+        return snapshotReadService.attach(WmsSnapshotReadService.DELIVERY_STATION,
+                getById(id, deliveryStationMapper, wmsConvert::toDeliveryStationDTO, "DeliveryStation"));
     }
 
     @Override
@@ -284,12 +510,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                         safeQuery.getReasonType())
                 .eq(safeQuery.getStatus() != null, WmsReturnHandover::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsReturnHandover::getId);
-        return toPage(safeQuery, returnHandoverMapper, wrapper, wmsConvert::toReturnHandoverDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.RETURN_HANDOVER,
+                toPage(safeQuery, returnHandoverMapper, wrapper, wmsConvert::toReturnHandoverDTO));
     }
 
     @Override
     public ReturnHandoverDTO getReturnHandover(final Long id) {
-        return getById(id, returnHandoverMapper, wmsConvert::toReturnHandoverDTO, "ReturnHandover");
+        return snapshotReadService.attach(WmsSnapshotReadService.RETURN_HANDOVER,
+                getById(id, returnHandoverMapper, wmsConvert::toReturnHandoverDTO, "ReturnHandover"));
     }
 
     @Override
@@ -312,12 +540,14 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
                 .eq(safeQuery.getResultStatus() != null, WmsOperationLog::getResultStatus,
                         safeQuery.getResultStatus())
                 .orderByDesc(WmsOperationLog::getId);
-        return toPage(safeQuery, operationLogMapper, wrapper, wmsConvert::toWmsOperationLogDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.OPERATION_LOG,
+                toPage(safeQuery, operationLogMapper, wrapper, wmsConvert::toWmsOperationLogDTO));
     }
 
     @Override
     public WmsOperationLogDTO getOperationLog(final Long id) {
-        return getById(id, operationLogMapper, wmsConvert::toWmsOperationLogDTO, "WmsOperationLog");
+        return snapshotReadService.attach(WmsSnapshotReadService.OPERATION_LOG,
+                getById(id, operationLogMapper, wmsConvert::toWmsOperationLogDTO, "WmsOperationLog"));
     }
 
     private WmsOutboundQueryVO safeQuery(final WmsOutboundQueryVO query) {

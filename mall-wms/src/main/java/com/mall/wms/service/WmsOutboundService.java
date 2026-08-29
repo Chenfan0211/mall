@@ -12,6 +12,7 @@ import com.mall.api.wms.dto.ReturnHandoverDTO;
 import com.mall.api.wms.dto.WaveBatchDTO;
 import com.mall.api.wms.dto.WmsOperationLogDTO;
 import com.mall.api.wms.vo.WmsOutboundQueryVO;
+import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.page.PageResult;
 
 public interface WmsOutboundService {
@@ -59,4 +60,14 @@ public interface WmsOutboundService {
     PageResult<WmsOperationLogDTO> pageOperationLogs(WmsOutboundQueryVO query);
 
     WmsOperationLogDTO getOperationLog(Long id);
+
+    PickTaskDTO completePick(Long id, WmsCommandVO command);
+
+    LoadingOrderDTO completeLoading(Long id, WmsCommandVO command);
+
+    OutboundOrderDTO confirmOutbound(Long id, WmsCommandVO command);
+
+    DeliveryOrderDTO startDelivery(Long id, WmsCommandVO command);
+
+    DeliveryStationDTO arriveStation(Long id, WmsCommandVO command);
 }

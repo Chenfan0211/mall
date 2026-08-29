@@ -1,13 +1,16 @@
 package com.mall.wms.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.mall.api.wms.dto.DeliveryOrderDTO;
+import com.mall.api.wms.dto.DeliveryStationDTO;
 import com.mall.api.wms.dto.WaveBatchDTO;
 import com.mall.common.page.PageResult;
 import com.mall.common.web.GlobalExceptionHandler;
@@ -59,6 +62,38 @@ class WmsOutboundControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.deliveryNo").value("WMS_DELIVERY_TEST_WAIT"));
+    }
+
+    @Test
+    void startDelivery_success() throws Exception {
+        final DeliveryOrderDTO dto = new DeliveryOrderDTO();
+        dto.setId(786001L);
+        dto.setStatus(20L);
+        when(wmsOutboundService.startDelivery(eq(786001L), any())).thenReturn(dto);
+
+        mockMvc.perform(post("/api/wms/outbound/deliveries/786001/start")
+                        .contentType("application/json")
+                        .content("{\"accountId\":700011,\"idempotentKey\":\"START-786001-1\"}")
+                        .with(user("tester").authorities(() -> "wms:delivery:start")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.status").value(20));
+    }
+
+    @Test
+    void arriveStation_success() throws Exception {
+        final DeliveryStationDTO dto = new DeliveryStationDTO();
+        dto.setId(786101L);
+        dto.setStatus(20L);
+        when(wmsOutboundService.arriveStation(eq(786101L), any())).thenReturn(dto);
+
+        mockMvc.perform(post("/api/wms/outbound/delivery-stations/786101/arrive")
+                        .contentType("application/json")
+                        .content("{\"accountId\":700011,\"idempotentKey\":\"ARRIVE-786101-1\"}")
+                        .with(user("tester").authorities(() -> "wms:delivery-station:arrive")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.status").value(20));
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.mall.api.wms.dto.ReturnHandoverDTO;
 import com.mall.api.wms.dto.WaveBatchDTO;
 import com.mall.api.wms.dto.WmsOperationLogDTO;
 import com.mall.api.wms.vo.WmsOutboundQueryVO;
+import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
 import com.mall.wms.service.WmsOutboundService;
@@ -19,6 +20,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -58,6 +61,12 @@ public class WmsOutboundController {
         return Result.success(wmsOutboundService.getPickTask(id));
     }
 
+    @PostMapping("/picks/{id}/complete")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:pick:complete')")
+    public Result<PickTaskDTO> completePick(@PathVariable final Long id, @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.completePick(id, command));
+    }
+
     @GetMapping("/pick-items")
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:pick-item:view')")
     public Result<PageResult<PickItemDTO>> pagePickItems(@Valid final WmsOutboundQueryVO query) {
@@ -80,6 +89,13 @@ public class WmsOutboundController {
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:loading:view')")
     public Result<LoadingOrderDTO> getLoadingOrder(@PathVariable final Long id) {
         return Result.success(wmsOutboundService.getLoadingOrder(id));
+    }
+
+    @PostMapping("/loading-orders/{id}/complete")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:loading:complete')")
+    public Result<LoadingOrderDTO> completeLoading(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.completeLoading(id, command));
     }
 
     @GetMapping("/loading-items")
@@ -106,6 +122,13 @@ public class WmsOutboundController {
         return Result.success(wmsOutboundService.getOutboundOrder(id));
     }
 
+    @PostMapping("/orders/{id}/confirm")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:outbound:confirm')")
+    public Result<OutboundOrderDTO> confirmOutbound(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.confirmOutbound(id, command));
+    }
+
     @GetMapping("/deliveries")
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:delivery:view')")
     public Result<PageResult<DeliveryOrderDTO>> pageDeliveryOrders(@Valid final WmsOutboundQueryVO query) {
@@ -118,6 +141,13 @@ public class WmsOutboundController {
         return Result.success(wmsOutboundService.getDeliveryOrder(id));
     }
 
+    @PostMapping("/deliveries/{id}/start")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:delivery:start')")
+    public Result<DeliveryOrderDTO> startDelivery(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.startDelivery(id, command));
+    }
+
     @GetMapping("/delivery-stations")
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:delivery-station:view')")
     public Result<PageResult<DeliveryStationDTO>> pageDeliveryStations(@Valid final WmsOutboundQueryVO query) {
@@ -128,6 +158,13 @@ public class WmsOutboundController {
     @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:delivery-station:view')")
     public Result<DeliveryStationDTO> getDeliveryStation(@PathVariable final Long id) {
         return Result.success(wmsOutboundService.getDeliveryStation(id));
+    }
+
+    @PostMapping("/delivery-stations/{id}/arrive")
+    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:delivery-station:arrive')")
+    public Result<DeliveryStationDTO> arriveStation(@PathVariable final Long id,
+            @Valid @RequestBody final WmsCommandVO command) {
+        return Result.success(wmsOutboundService.arriveStation(id, command));
     }
 
     @GetMapping("/driver-sign-records")
