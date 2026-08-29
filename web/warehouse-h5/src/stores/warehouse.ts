@@ -303,11 +303,11 @@ interface WarehouseSession {
     loginUsername?: string;
     loginPortalCode?: string;
     selectedRole?: WarehouseRole;
-    accountId?: number;
 }
 
 const ROLE_KEY = 'mall_warehouse_h5_role';
 const TOKEN_KEY = 'mall_warehouse_h5_token';
+const REFRESH_TOKEN_KEY = 'mall_warehouse_h5_refresh_token';
 const SESSION_KEY = 'mall_warehouse_h5_session';
 const PENDING_TASK_KEY = 'mall_warehouse_h5_pending_task';
 const PENDING_ACTION_KEY = 'mall_warehouse_h5_pending_action';
@@ -390,6 +390,7 @@ export function logoutWarehouse() {
 
 export function clearWarehouseSession() {
     uni.removeStorageSync(TOKEN_KEY);
+    uni.removeStorageSync(REFRESH_TOKEN_KEY);
     uni.removeStorageSync(ROLE_KEY);
     uni.removeStorageSync(SESSION_KEY);
     uni.removeStorageSync(PENDING_TASK_KEY);

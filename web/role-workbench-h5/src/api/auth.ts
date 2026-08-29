@@ -11,6 +11,7 @@ export interface LoginPayload {
 export interface LoginResult {
     accessToken?: string;
     token?: string;
+    refreshToken?: string;
     account?: {
         id?: number;
         username?: string;

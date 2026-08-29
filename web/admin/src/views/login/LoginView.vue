@@ -20,13 +20,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { reactive } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
 import { passwordLogin } from '@/api/auth';
 import { useSessionStore } from '@/store/session';
-import { USE_MOCK } from '@/mock';
-import { roleCodeByUsername } from '@/mock/permission';
 
 const router = useRouter();
 const sessionStore = useSessionStore();
@@ -36,22 +34,15 @@ const form = reactive({
 });
 
 async function submit() {
-    // 假数据模式：任意账号密码直接登录，不依赖后端
-    // 角色按用户名推断（如 op_hz=城市运营、fin_01=财务），用于演示菜单/按钮权限；其余默认平台管理员
-    if (USE_MOCK) {
-        const username = form.username || '运营';
-        sessionStore.setSession('mock-token', username, roleCodeByUsername(username));
-        router.push('/dashboard');
-        return;
-    }
     try {
         const result = await passwordLogin({ ...form, portalCode: 'admin' });
-        // 真实登录：token、角色、权限码全部取后端下发（authorities 驱动菜单/按钮/路由权限）
-        sessionStore.setRealSession(
+        sessionStore.setSession(
             result.accessToken || result.token || '',
             result.account?.username || form.username,
             result.roles?.[0]?.roleCode || 'PLATFORM_ADMIN',
-            result.authorities || []
+            result.roles?.[0]?.roleName || '平台管理员',
+            result.authorities || [],
+            result.refreshToken || ''
         );
         router.push('/dashboard');
     } catch {

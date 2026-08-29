@@ -6,6 +6,8 @@ interface ApiResult<T> {
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 const TOKEN_KEY = 'mall_role_h5_token';
+const REFRESH_TOKEN_KEY = 'mall_role_h5_refresh_token';
+let refreshPromise: Promise<string> | null = null;
 const SERVICE_UNAVAILABLE_MESSAGE = '服务暂时不可用，请稍后重试';
 const DATA_UNAVAILABLE_MESSAGE = '数据暂不可用，请稍后重试';
 
@@ -59,22 +61,57 @@ export function setToken(token: string) {
 
 export function clearToken() {
     uni.removeStorageSync(TOKEN_KEY);
+    uni.removeStorageSync(REFRESH_TOKEN_KEY);
+}
+
+function refreshToken() {
+    if (refreshPromise) return refreshPromise;
+    const refresh = uni.getStorageSync(REFRESH_TOKEN_KEY) as string;
+    if (!refresh) return Promise.reject(new Error('登录已过期'));
+    refreshPromise = new Promise<string>((resolve, reject) => {
+        uni.request({
+            url: `${API_BASE_URL}/auth/refresh`,
+            method: 'POST',
+            data: { refreshToken: refresh },
+            header: { 'Content-Type': 'application/json' },
+            success(response) {
+                const body = response.data as ApiResult<{ accessToken?: string; refreshToken?: string }>;
+                const token = body?.data?.accessToken;
+                if (response.statusCode < 200 || response.statusCode >= 300 || String(body?.code) !== '0' || !token) {
+                    reject(new Error(body?.message || '登录已过期'));
+                    return;
+                }
+                setToken(token);
+                if (body.data?.refreshToken) uni.setStorageSync(REFRESH_TOKEN_KEY, body.data.refreshToken);
+                resolve(token);
+            },
+            fail: reject
+        });
+    }).finally(() => { refreshPromise = null; });
+    return refreshPromise;
 }
 
 export function request<T>(url: string, options: UniApp.RequestOptions = {}): Promise<T> {
-    const token = getToken();
     return new Promise((resolve, reject) => {
-        uni.request({
+        const attempt = (refreshed = false) => uni.request({
             ...options,
             url: `${API_BASE_URL}${url}`,
             header: {
                 'Content-Type': 'application/json',
-                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
                 ...(options.header || {})
             },
             success(response) {
                 const result = response.data as ApiResult<T>;
                 if (response.statusCode < 200 || response.statusCode >= 300) {
+                    if (response.statusCode === 401 && !refreshed && !/\/auth\//i.test(url)) {
+                        refreshToken().then(() => attempt(true)).catch(() => {
+                            clearToken();
+                            uni.reLaunch({ url: '/pages/login/index' });
+                            reject(new Error('登录已过期'));
+                        });
+                        return;
+                    }
                     const fallback = response.statusCode >= 500 ? SERVICE_UNAVAILABLE_MESSAGE : DATA_UNAVAILABLE_MESSAGE;
                     const message = sanitizeMessage(getResponseMessage(response.data), fallback);
                     uni.showToast({ title: message, icon: 'none' });
@@ -95,5 +132,6 @@ export function request<T>(url: string, options: UniApp.RequestOptions = {}): Pr
                 reject(new Error(message));
             }
         });
+        attempt();
     });
 }

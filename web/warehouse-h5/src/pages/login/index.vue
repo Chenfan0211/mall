@@ -75,6 +75,7 @@ async function submit() {
             selectedRole: role,
             accountId: Number(result.account?.id || 0)
         });
+        if (result.refreshToken) uni.setStorageSync('mall_warehouse_h5_refresh_token', result.refreshToken);
         uni.showToast({ title: '登录成功', icon: 'none' });
         uni.switchTab({ url: '/pages/workbench/index' });
     } catch (error) {

@@ -13,43 +13,43 @@
         <el-form-item label="密码">
           <el-input v-model="form.password" type="password" show-password placeholder="请输入密码" />
         </el-form-item>
-        <el-button type="primary" size="large" class="login-button" @click="submit">登录</el-button>
+        <el-button type="primary" size="large" class="login-button" :loading="loading" @click="submit">登录</el-button>
       </el-form>
     </section>
   </main>
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
 import { passwordLogin } from '@/api/auth';
 import { useSessionStore } from '@/store/session';
-import { USE_MOCK } from '@/mock';
-import { roleCodeByUsername } from '@/mock/permission';
 
 const router = useRouter();
 const sessionStore = useSessionStore();
+const loading = ref(false);
 const form = reactive({
     username: '',
     password: ''
 });
 
 async function submit() {
-    // 假数据模式：任意账号密码直接登录，不依赖后端
-    // 角色按用户名推断（wms_in=收货组、wms_out=出库组、wms_dlv=配送组），用于演示菜单/按钮权限；其余默认仓库主管
-    if (USE_MOCK) {
-        const username = form.username || '仓库主管';
-        sessionStore.setSession('mock-token', username, roleCodeByUsername(username));
-        router.push('/supervisor');
+    if (!form.username || !form.password) {
+        ElMessage.warning('请输入账号和密码');
         return;
     }
+    loading.value = true;
     try {
         const result = await passwordLogin({ ...form, portalCode: 'wms-admin' });
-        sessionStore.setSession(result.accessToken || result.token || '', result.account?.username || form.username);
+        const token = result.accessToken || result.token || '';
+        if (!token) throw new Error('登录接口未返回 Token');
+        sessionStore.setSession(token, result.account?.username || form.username, result.roles?.[0]?.roleCode || '', result.authorities || [], Number(result.account?.id || 0), result.refreshToken || '');
         router.push('/supervisor');
     } catch {
         ElMessage.error('登录失败，请检查账号或后端服务');
+    } finally {
+        loading.value = false;
     }
 }
 </script>

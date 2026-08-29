@@ -113,6 +113,7 @@ async function submit() {
         }
         setToken(token);
         setRoleToken(token);
+        if (result.refreshToken) uni.setStorageSync('mall_role_h5_refresh_token', result.refreshToken);
         applyLoginResult(result, form.username);
         uni.reLaunch({ url: '/pages/workbench/index' });
     } catch (error) {
