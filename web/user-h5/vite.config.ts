@@ -4,7 +4,7 @@ import uni from '@dcloudio/vite-plugin-uni';
 import { defineConfig } from 'vite';
 
 const uniPlugin = typeof uni === 'function' ? uni : uni.default;
-const USER_H5_API_TARGET = process.env.VITE_USER_H5_PROXY_TARGET || 'http://192.168.28.242';
+const USER_H5_API_TARGET = process.env.VITE_USER_H5_PROXY_TARGET || 'http://localhost:8888';
 
 function writeProxyFailure(res: ServerResponse) {
     if (res.headersSent || res.destroyed) {
@@ -29,7 +29,7 @@ export default defineConfig({
         }
     },
     server: {
-        host: true,
+        host: '127.0.0.1',
         port: 5175,
         proxy: {
             '/api': {

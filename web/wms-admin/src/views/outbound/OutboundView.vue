@@ -17,13 +17,13 @@
         <el-table-column prop="outboundNo" label="出库单号" width="170" />
         <el-table-column prop="loadingNo" label="来源装车单" width="160" />
         <el-table-column prop="line" label="配送线路" width="120" />
-        <el-table-column label="出库数" width="100"><template #default="{ row }"><span class="mono">{{ row.outboundQty || '-' }}</span></template></el-table-column>
+        <el-table-column label="出库数" width="100"><template #default="{ row }"><span class="mono">{{ row.outboundQty ?? 0 }}</span></template></el-table-column>
         <el-table-column prop="outboundTime" label="出库时间" width="130" />
         <el-table-column prop="operator" label="操作人" width="100" />
         <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="outboundStatusMap[row.status].text" :type="outboundStatusMap[row.status].type" /></template></el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <span v-if="row.status === 'wait'" v-perm="'wms:outbound:confirm'" class="lnk" @click="doOutbound(row)">确认出库</span>
+          <el-button v-if="row.status === 'wait'" link type="primary" @click="doOutbound(row)">确认出库</el-button>
             <span v-else class="muted">已出库</span>
             <span class="lnk" @click="openDetail(row)">明细</span>
           </template>
@@ -52,12 +52,16 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { outboundRows, outboundStatusMap, outboundItems, type OutboundRow } from '@/mock/wms';
+import { outboundRows, outboundStatusMap, outboundItems, type OutboundRow } from '@/data/wms';
+import { confirmOutbound } from '@/api/wms';
+import { useSessionStore } from '@/store/session';
 
 const kw = ref(''); const status = ref('');
+const session = useSessionStore();
 const rows = computed(() => outboundRows.filter((r) =>
     (!kw.value || r.outboundNo.includes(kw.value) || r.loadingNo.includes(kw.value) || r.line.includes(kw.value)) &&
     (!status.value || r.status === status.value)));
@@ -71,7 +75,11 @@ function openDetail(row: OutboundRow) { cur.value = row; drawer.value = true; }
 function doOutbound(row: OutboundRow) {
     if (row.status === 'done') { ElMessage.warning('该装车单已出库，不可重复出库'); return; }
     ElMessageBox.confirm(`确认「${row.outboundNo}」出库？须确认对应装车单已装车发车，出库后扣减库存并生成流水，不可重复出库。`, '确认出库', { type: 'warning' })
-        .then(() => ElMessage.success('已出库（示例，已做重复出库保护）')).catch(() => {});
+        .then(async () => {
+            await confirmOutbound(row.id, { accountId: session.accountId, idempotentKey: `wms-outbound-${row.id}-${Date.now()}` });
+            ElMessage.success('出库已确认');
+            window.location.reload();
+        }).catch(() => {});
 }
 </script>
 

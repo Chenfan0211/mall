@@ -1,20 +1,57 @@
 import { fileURLToPath, URL } from 'node:url';
 import vue from '@vitejs/plugin-vue';
+import Components from 'unplugin-vue-components/vite';
+import { ElementPlusResolver } from 'unplugin-vue-components/resolvers';
 import { defineConfig } from 'vite';
+
+function vendorChunk(id: string) {
+    const normalizedId = id.replace(/\\/g, '/');
+    if (!normalizedId.includes('/node_modules/')) return undefined;
+    if (normalizedId.includes('/node_modules/zrender/')) return 'charts-renderer';
+    if (normalizedId.includes('/node_modules/echarts/')) return 'charts';
+    if (normalizedId.includes('/node_modules/@element-plus/icons-vue/') || normalizedId.includes('/node_modules/lucide-vue-next/')) return 'icons';
+    if (
+        normalizedId.includes('/node_modules/element-plus/es/hooks/')
+        || normalizedId.includes('/node_modules/element-plus/es/utils/')
+        || normalizedId.includes('/node_modules/element-plus/es/constants/')
+        || normalizedId.includes('/node_modules/element-plus/es/tokens/')
+    ) return 'element-plus-runtime';
+    if (
+        normalizedId.includes('/node_modules/vue/')
+        || normalizedId.includes('/node_modules/@vue/')
+        || normalizedId.includes('/node_modules/vue-router/')
+        || normalizedId.includes('/node_modules/pinia/')
+    ) return 'vue-vendor';
+    return undefined;
+}
 
 export default defineConfig({
     base: process.env.VITE_PUBLIC_BASE || '/',
-    plugins: [vue()],
+    plugins: [
+        vue(),
+        Components({
+            dts: false,
+            resolvers: [ElementPlusResolver()]
+        })
+    ],
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))
+        }
+    },
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: vendorChunk,
+                onlyExplicitManualChunks: true
+            }
         }
     },
     server: {
         port: 5174,
         proxy: {
             '/api': {
-                target: 'http://localhost:18000',
+                target: process.env.VITE_PROXY_TARGET || 'http://localhost:8888',
                 changeOrigin: true
             }
         }

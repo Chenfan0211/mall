@@ -24,10 +24,10 @@
         <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="pickStatusMap[row.status].text" :type="pickStatusMap[row.status].type" /></template></el-table-column>
         <el-table-column label="操作" width="190" fixed="right">
           <template #default="{ row }">
-            <span v-if="row.status === 'picking'" class="lnk" @click="reinspect(row)">提交复检</span>
-            <span v-if="row.status === 'reinspect'" class="lnk" @click="finish(row)">复检通过</span>
-            <span v-if="row.status === 'shortage'" class="lnk lnk--danger" @click="handleShortage(row)">处理缺货</span>
-            <span class="lnk" @click="msg('明细 ' + row.pickNo)">明细</span>
+            <el-button v-if="row.status === 'picking' || row.status === 'reinspect'" link type="primary" @click="finish(row)">完成拣货</el-button>
+            <span v-else-if="row.status === 'shortage'" class="muted danger-muted">缺货待处理</span>
+            <span v-else class="muted">无需操作</span>
+            <span class="muted">明细只读</span>
           </template>
         </el-table-column>
       </el-table>
@@ -36,31 +36,30 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { pickRows, pickStatusMap, type PickRow } from '@/mock/wms';
+import { pickRows, pickStatusMap, type PickRow } from '@/data/wms';
+import { completePick } from '@/api/wms';
+import { useSessionStore } from '@/store/session';
 
 const kw = ref(''); const status = ref('');
+const session = useSessionStore();
 const rows = computed(() => pickRows.filter((r) =>
     (!kw.value || r.pickNo.includes(kw.value) || r.waveNo.includes(kw.value) || r.line.includes(kw.value)) &&
     (!status.value || r.status === status.value)));
 
 function reset() { kw.value = status.value = ''; }
-function reinspect(row: PickRow) {
-    ElMessageBox.confirm(`「${row.pickNo}」提交复检？复检通过后方可进入装车环节。`, '提交复检', { type: 'warning' })
-        .then(() => ElMessage.success('已提交复检（示例）')).catch(() => {});
-}
-function finish(row: PickRow) {
-    if (row.shortageQty > 0) { ElMessage.warning('存在缺货，请先处理缺货再完成'); return; }
+async function finish(row: PickRow) {
+    if (Number(row.shortageQty) > 0) { ElMessage.warning('存在缺货，请先处理缺货再完成'); return; }
     ElMessageBox.confirm(`「${row.pickNo}」复检通过并完成拣货？`, '复检通过', { type: 'warning' })
-        .then(() => ElMessage.success('拣货已完成（示例）')).catch(() => {});
+        .then(async () => {
+            await completePick(row.id, { accountId: session.accountId, idempotentKey: `wms-pick-${row.id}-${Date.now()}`, actualQty: Number(row.actualQty) });
+            ElMessage.success('拣货已完成');
+            window.location.reload();
+        }).catch(() => {});
 }
-function handleShortage(row: PickRow) {
-    ElMessageBox.confirm(`「${row.pickNo}」缺货 ${row.shortageQty}，处理方式将同步至运营缺货中心并触发补货 / 部分履约，不允许带缺货直接完成。`, '处理缺货', { type: 'warning' })
-        .then(() => ElMessage.success('已提交缺货处理（示例，同步缺货中心）')).catch(() => {});
-}
-function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 </script>
 
 <style scoped lang="scss">
@@ -68,6 +67,8 @@ function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 .phead { display: flex; align-items: center; gap: 10px; padding: 16px 20px; b { font-size: 15px; font-weight: 650; } .cnt { font-size: 12px; color: var(--b1-muted); } }
 .danger { color: var(--b1-danger); font-weight: 650; }
 .lnk { margin-right: 12px; font-size: 13px; font-weight: 500; color: var(--b1-pri); cursor: pointer; }
+.muted { margin-right: 12px; font-size: 13px; color: var(--b1-muted); }
+.danger-muted { color: var(--b1-danger); }
 .lnk--danger { color: var(--b1-danger); }
 .lnk:hover { text-decoration: underline; }
 </style>

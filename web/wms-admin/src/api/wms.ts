@@ -5,6 +5,23 @@ export interface PageResult<T> {
     list: T[];
 }
 
+export interface WmsBusinessSnapshotDTO {
+    productName?: string;
+    skuNo?: string;
+    skuName?: string;
+    specText?: string;
+    unitName?: string;
+    barcode?: string;
+    imageUrl?: string;
+    supplierName?: string;
+    stationName?: string;
+    stationAddress?: string;
+    stationContactName?: string;
+    stationContactMobile?: string;
+    accountName?: string;
+    locationName?: string;
+}
+
 export interface InboundOrderDTO {
     id: number;
     inboundNo: string;
@@ -14,6 +31,19 @@ export interface InboundOrderDTO {
     status: number;
     receiveTime?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
+}
+
+export interface InboundItemDTO {
+    id: number;
+    inboundId: number;
+    skuId: number;
+    expectedQty: number;
+    receivedQty: number;
+    rejectedQty: number;
+    damagedQty: number;
+    batchNo?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface InventoryDTO {
@@ -28,6 +58,7 @@ export interface InventoryDTO {
     lockedQty: number;
     availableQty: number;
     frozenQty: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface WaveBatchDTO {
@@ -52,13 +83,17 @@ export interface PickTaskDTO {
     status: number;
     completeTime?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface PickItemDTO {
     id: number;
     pickId: number;
     skuId: number;
-    qty: number;
+    requiredQty: number;
+    actualQty: number;
+    shortageQty: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface LoadingOrderDTO {
@@ -77,6 +112,7 @@ export interface LoadingOrderDTO {
     outboundAccountId?: number;
     outboundTime?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface LoadingItemDTO {
@@ -84,7 +120,10 @@ export interface LoadingItemDTO {
     loadingId: number;
     stationId: number;
     skuId: number;
-    qty: number;
+    requiredQty: number;
+    actualQty: number;
+    outboundQty: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface OutboundOrderDTO {
@@ -95,6 +134,9 @@ export interface OutboundOrderDTO {
     lineId: number;
     outboundQty: number;
     status: number;
+    outboundAccountId?: number;
+    outboundTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface DeliveryOrderDTO {
@@ -105,6 +147,7 @@ export interface DeliveryOrderDTO {
     driverAccountId?: number;
     deliveryDate?: string;
     status: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface DeliveryStationDTO {
@@ -112,6 +155,7 @@ export interface DeliveryStationDTO {
     deliveryId: number;
     stationId: number;
     status: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface DriverSignRecordDTO {
@@ -138,6 +182,7 @@ export interface ReturnHandoverDTO {
     confirmTime?: string;
     remark?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface InventoryLockDTO {
@@ -169,6 +214,7 @@ export interface InventoryLogDTO {
     operatorAccountId?: number;
     remark?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface StocktakeOrderDTO {
@@ -190,6 +236,7 @@ export interface WarehouseDTO {
     warehouseType: number;
     managerAccountId: number;
     status: number;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface ZoneDTO {
@@ -241,6 +288,8 @@ export interface WmsOperationLogDTO {
     bizType: string;
     bizNo: string;
     resultStatus: number;
+    createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
 }
 
 export interface PutawayTaskDTO {
@@ -258,6 +307,61 @@ export interface PutawayTaskDTO {
     assignAccountId?: number;
     completeTime?: string;
     createTime?: string;
+    snapshot?: WmsBusinessSnapshotDTO;
+}
+
+export interface SupplierPurchaseDTO {
+    id: number;
+    purchaseNo: string;
+    supplierId: number;
+    warehouseId: number;
+    expectedArrivalTime?: string;
+    purchaseStatus: number;
+}
+
+export interface SupplierDTO {
+    id: number;
+    supplierName: string;
+}
+
+export interface SupplierPurchaseItemDTO {
+    id: number;
+    purchaseId: number;
+    skuId: number;
+    purchaseQty: number;
+    receivedQty: number;
+}
+
+export interface SupplierDeliveryDTO {
+    id: number;
+    deliveryNo: string;
+    purchaseId: number;
+    purchaseNo: string;
+    supplierId: number;
+    warehouseId: number;
+    expectedArrivalTime?: string;
+    status: number;
+}
+
+export interface WmsTodoDTO {
+    taskType: string;
+    taskId: number;
+    bizNo: string;
+    status: number;
+    title: string;
+    createTime?: string;
+}
+
+export interface WmsWorkbenchDTO {
+    pendingInbound: number;
+    pendingPutaway: number;
+    pendingPick: number;
+    pendingLoading: number;
+    pendingReturn: number;
+    frozenInventory: number;
+    completedToday: number;
+    todos: WmsTodoDTO[];
+    outboundTrend: Array<{ date: string; orderCount: number; outboundQty: number }>;
 }
 
 function buildSearch(query: Record<string, string | number | undefined>) {
@@ -272,6 +376,10 @@ function buildSearch(query: Record<string, string | number | undefined>) {
 
 export function pageInboundOrders(query: Record<string, string | number | undefined>) {
     return request<PageResult<InboundOrderDTO>>(`/wms/inbound/orders?${buildSearch(query)}`);
+}
+
+export function pageInboundItems(query: Record<string, string | number | undefined>) {
+    return request<PageResult<InboundItemDTO>>(`/wms/inbound/items?${buildSearch(query)}`);
 }
 
 export function pagePutawayTasks(query: Record<string, string | number | undefined>) {
@@ -356,4 +464,46 @@ export function pageReturnHandovers(query: Record<string, string | number | unde
 
 export function pageOperationLogs(query: Record<string, string | number | undefined>) {
     return request<PageResult<WmsOperationLogDTO>>(`/wms/outbound/operation-logs?${buildSearch(query)}`);
+}
+
+export function pageSupplierPurchases(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SupplierPurchaseDTO>>(`/supplier/purchases?${buildSearch(query)}`);
+}
+
+export function pageSuppliers(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SupplierDTO>>(`/supplier/profiles?${buildSearch(query)}`);
+}
+
+export function pageSupplierPurchaseItems(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SupplierPurchaseItemDTO>>(`/supplier/purchases/items?${buildSearch(query)}`);
+}
+
+export function pageSupplierDeliveries(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SupplierDeliveryDTO>>(`/supplier/deliveries?${buildSearch(query)}`);
+}
+
+export function getWmsWorkbench(warehouseId?: number) {
+    return request<WmsWorkbenchDTO>(`/wms/read-model/workbench?${buildSearch({ warehouseId })}`);
+}
+
+export interface WmsCommandPayload {
+    accountId: number;
+    idempotentKey: string;
+    actualQty?: number;
+}
+
+function command(path: string, payload: WmsCommandPayload) {
+    return request(path, { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function completePick(id: number, payload: WmsCommandPayload) {
+    return command(`/wms/outbound/picks/${id}/complete`, payload);
+}
+
+export function completeLoading(id: number, payload: WmsCommandPayload) {
+    return command(`/wms/outbound/loading-orders/${id}/complete`, payload);
+}
+
+export function confirmOutbound(id: number, payload: WmsCommandPayload) {
+    return command(`/wms/outbound/orders/${id}/confirm`, payload);
 }

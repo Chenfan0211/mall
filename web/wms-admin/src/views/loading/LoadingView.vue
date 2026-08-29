@@ -22,16 +22,16 @@
         <el-table-column prop="line" label="配送线路" width="120" />
         <el-table-column prop="driver" label="司机" width="100" />
         <el-table-column label="应装" width="80"><template #default="{ row }"><span class="mono">{{ row.requiredQty }}</span></template></el-table-column>
-        <el-table-column label="实装" width="80"><template #default="{ row }"><span class="mono">{{ row.actualQty || '-' }}</span></template></el-table-column>
+        <el-table-column label="实装" width="80"><template #default="{ row }"><span class="mono">{{ row.actualQty ?? 0 }}</span></template></el-table-column>
         <el-table-column prop="loadTime" label="装车时间" width="130" />
         <el-table-column label="状态" width="130"><template #default="{ row }"><BTag :text="loadingStatusMap[row.status].text" :type="loadingStatusMap[row.status].type" /></template></el-table-column>
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
-            <span v-if="row.status === 'wait_load'" class="lnk" @click="startLoad(row)">开始装车</span>
-            <span v-if="row.status === 'loading'" class="lnk" @click="finishLoad(row)">装车完成</span>
-            <span v-if="row.status === 'loaded'" v-perm="'wms:loading:dispatch'" class="lnk lnk--go" @click="depart(row)">确认发车出库</span>
+          <el-button v-if="row.status === 'loading'" link type="primary" @click="finishLoad(row)">完成装车</el-button>
+          <span v-else-if="row.status === 'wait_load'" class="muted">待开始装车</span>
+          <span v-else-if="row.status === 'loaded'" class="muted">待发车</span>
             <span v-if="row.status === 'outbound'" class="muted">已发车</span>
-            <span class="lnk" @click="msg('明细 ' + row.loadingNo)">明细</span>
+            <span class="muted">明细只读</span>
           </template>
         </el-table-column>
       </el-table>
@@ -40,31 +40,29 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { loadingRows, loadingStatusMap, type LoadingRow } from '@/mock/wms';
+import { loadingRows, loadingStatusMap, type LoadingRow } from '@/data/wms';
+import { completeLoading } from '@/api/wms';
+import { useSessionStore } from '@/store/session';
 
 const kw = ref(''); const status = ref('');
+const session = useSessionStore();
 const rows = computed(() => loadingRows.filter((r) =>
     (!kw.value || r.loadingNo.includes(kw.value) || r.waveNo.includes(kw.value) || r.line.includes(kw.value)) &&
     (!status.value || r.status === status.value)));
 
 function reset() { kw.value = status.value = ''; }
-function startLoad(row: LoadingRow) {
-    ElMessageBox.confirm(`「${row.loadingNo}」开始装车？`, '开始装车', { type: 'warning' })
-        .then(() => ElMessage.success('已开始装车（示例）')).catch(() => {});
-}
 function finishLoad(row: LoadingRow) {
     ElMessageBox.confirm(`「${row.loadingNo}」确认装车完成？完成后司机方可发车。`, '装车完成', { type: 'warning' })
-        .then(() => ElMessage.success('已装车待发（示例）')).catch(() => {});
+        .then(async () => {
+            await completeLoading(row.id, { accountId: session.accountId, idempotentKey: `wms-loading-${row.id}-${Date.now()}`, actualQty: Number(row.actualQty) });
+            ElMessage.success('装车已完成');
+            window.location.reload();
+        }).catch(() => {});
 }
-function depart(row: LoadingRow) {
-    if (row.status !== 'loaded') { ElMessage.error('装车未完成，禁止发车出库'); return; }
-    ElMessageBox.confirm(`「${row.loadingNo}」确认司机发车出库？将生成出库单并扣减库存、记录发车打卡。`, '确认发车出库', { type: 'warning' })
-        .then(() => ElMessage.success('已发车出库（示例，留痕）')).catch(() => {});
-}
-function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 </script>
 
 <style scoped lang="scss">
