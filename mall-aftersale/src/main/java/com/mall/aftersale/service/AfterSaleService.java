@@ -13,4 +13,8 @@ public interface AfterSaleService {
     AfterSaleDTO getAfterSale(Long id);
 
     List<AfterSaleAuditLogDTO> listAuditLogs(Long afterSaleId);
+
+    AfterSaleDTO approveAfterSale(Long id);
+
+    AfterSaleDTO rejectAfterSale(Long id);
 }

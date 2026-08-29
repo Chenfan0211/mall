@@ -54,10 +54,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BKpiCard } from '@/components/common';
-import { pageAfterSales, type AfterSaleDTO } from '@/api/dashboard';
+import { approveAfterSale, pageAfterSales, rejectAfterSale, type AfterSaleDTO } from '@/api/dashboard';
 
 const loading = ref(false);
 const rows = ref<AfterSaleDTO[]>([]);
@@ -109,10 +110,17 @@ async function loadCounts() {
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.afterSaleType = filter.status = undefined; query.pageNum = 1; load(); }
 
-// 审核/退款为高风险资金动作，接口就绪前仅二次确认提示，不伪造成功态
-function audit(row: AfterSaleDTO, label: string) {
-    ElMessageBox.confirm(`确认${label}售后单「${row.afterSaleNo}」？`, `售后${label}`, { type: 'warning' })
-        .then(() => ElMessage.info(`${label}待接 /aftersale/after-sales/{id}/audit 接口`)).catch(() => {});
+async function audit(row: AfterSaleDTO, label: string) {
+    const action = label === '通过' ? approveAfterSale : rejectAfterSale;
+    try {
+        await ElMessageBox.confirm(`确认${label}售后单「${row.afterSaleNo}」？`, `售后${label}`, { type: 'warning' });
+        await action(row.id);
+        ElMessage.success(`${label}成功`);
+        await load();
+        await loadCounts();
+    } catch {
+        // 用户取消或请求失败都不额外提示，交给已有消息层处理
+    }
 }
 function retry(row: AfterSaleDTO) {
     ElMessageBox.confirm(`确认对「${row.afterSaleNo}」重新发起退款？`, '重试退款', { type: 'warning' })

@@ -4,6 +4,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,5 +57,33 @@ class AfterSaleControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"))
                 .andExpect(jsonPath("$.message").value("pageSize:每页数量不能超过200"));
+    }
+
+    @Test
+    void approveAfterSale_success() throws Exception {
+        final AfterSaleDTO afterSaleDTO = new AfterSaleDTO();
+        afterSaleDTO.setId(767001L);
+        afterSaleDTO.setAfterSaleNo("AFS_TEST_WAIT_AUDIT");
+        when(afterSaleService.approveAfterSale(767001L)).thenReturn(afterSaleDTO);
+
+        mockMvc.perform(post("/api/aftersale/after-sales/767001/audit")
+                        .with(user("tester").authorities(() -> "aftersale:audit")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.afterSaleNo").value("AFS_TEST_WAIT_AUDIT"));
+    }
+
+    @Test
+    void rejectAfterSale_success() throws Exception {
+        final AfterSaleDTO afterSaleDTO = new AfterSaleDTO();
+        afterSaleDTO.setId(767006L);
+        afterSaleDTO.setAfterSaleNo("AFS_TEST_REJECTED");
+        when(afterSaleService.rejectAfterSale(767006L)).thenReturn(afterSaleDTO);
+
+        mockMvc.perform(patch("/api/aftersale/after-sales/767006/audit")
+                        .with(user("tester").authorities(() -> "aftersale:audit")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.afterSaleNo").value("AFS_TEST_REJECTED"));
     }
 }

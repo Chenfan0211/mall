@@ -12,6 +12,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -42,5 +44,17 @@ public class AfterSaleController {
     @PreAuthorize("hasAuthority('aftersale:audit-log:view')")
     public Result<List<AfterSaleAuditLogDTO>> listAuditLogs(@PathVariable final Long id) {
         return Result.success(afterSaleService.listAuditLogs(id));
+    }
+
+    @PostMapping("/{id}/audit")
+    @PreAuthorize("hasAuthority('aftersale:audit')")
+    public Result<AfterSaleDTO> approveAfterSale(@PathVariable final Long id) {
+        return Result.success(afterSaleService.approveAfterSale(id));
+    }
+
+    @PatchMapping("/{id}/audit")
+    @PreAuthorize("hasAuthority('aftersale:audit')")
+    public Result<AfterSaleDTO> rejectAfterSale(@PathVariable final Long id) {
+        return Result.success(afterSaleService.rejectAfterSale(id));
     }
 }

@@ -1,5 +1,4 @@
 import { request } from '@/utils/request';
-import { USE_MOCK, mockDelay } from '@/mock';
 
 export interface OperationTodoCard {
     id: number;
@@ -219,7 +218,10 @@ export interface StationLeaveDTO {
     leaveNo: string;
     stationId: number;
     leaderId: number;
-    status: number;
+    startTime?: string;
+    endTime?: string;
+    reason?: string;
+    auditStatus: number;
 }
 
 export interface SupplierProfileDTO {
@@ -317,10 +319,93 @@ export interface FinanceAccountDTO {
     status: number;
 }
 
-// ===== 运营驾驶舱切片：假数据 / 真实接口切换（USE_MOCK 关闭即走后端）=====
+export interface ReconciliationBatchDTO {
+    id: number;
+    reconcileNo: string;
+    channelType: number;
+    reconcileDate?: string;
+    totalCount: number;
+    successCount: number;
+    diffCount: number;
+    totalAmount: string | number;
+    diffAmount: string | number;
+    status: number;
+    createTime?: string;
+}
 
-// 驾驶舱趋势与金额型 KPI（GMV/订单/退款率/近7日趋势）。
-// ⚠️ 后端缺口：该数据属报表域，mall-operation/summary 不提供，需 mall-report 提供统计接口后接入。
+export interface SupplierSettlementDTO {
+    id: number;
+    settlementNo: string;
+    supplierId: number;
+    periodStartDate?: string;
+    periodEndDate?: string;
+    purchaseAmount: string | number;
+    diffAmount: string | number;
+    payableAmount: string | number;
+    status: number;
+    createTime?: string;
+}
+
+export interface SystemAccountDTO {
+    id: number;
+    accountNo: string;
+    username: string;
+    mobile?: string;
+    accountType: number;
+    loginPortalCode: string;
+    subjectType?: number;
+    subjectId?: number;
+    status: number;
+    lastLoginTime?: string;
+    remark?: string;
+}
+
+export interface SystemRoleDTO {
+    id: number;
+    roleCode: string;
+    roleName: string;
+    portalCode: string;
+    roleType: number;
+    status: number;
+    remark?: string;
+}
+
+export interface SystemMenuDTO {
+    id: number;
+    parentId?: number;
+    portalCode: string;
+    menuCode: string;
+    menuName: string;
+    routePath?: string;
+    menuType: number;
+    sortNo: number;
+    visibleStatus: number;
+    status: number;
+}
+
+export interface SystemDictItemDTO {
+    id: number;
+    dictCode: string;
+    itemCode: string;
+    itemName: string;
+    itemValue: number;
+    sortNo: number;
+    status: number;
+}
+
+export interface DriverSignRecordDTO {
+    id: number;
+    signNo: string;
+    deliveryId: number;
+    stationId: number;
+    driverAccountId: number;
+    signType: number;
+    longitude?: string | number;
+    latitude?: string | number;
+    remark?: string;
+    createTime?: string;
+}
+
 export interface DashboardTrend {
     gmvToday: string;
     gmvDelta: string;
@@ -333,48 +418,38 @@ export interface DashboardTrend {
     orders: number[];
 }
 
-const mockDashboardTrend: DashboardTrend = {
-    gmvToday: '¥42.6万', gmvDelta: '+12.4%',
-    ordersToday: '1,284', ordersDelta: '+8.1%',
-    refundRate: '1.3%', refundDelta: '-0.4%',
-    days: ['7/2', '7/3', '7/4', '7/5', '7/6', '7/7', '7/8'],
-    gmv: [32, 38, 30, 42, 40, 44, 43],
-    orders: [980, 1120, 940, 1260, 1180, 1305, 1284]
-};
+interface DashboardSnapshotDTO {
+    statDate: string;
+    metricJson: string;
+}
 
-const mockDashboardSummary: OperationDashboardSummary = {
-    pendingTodoCount: 8, processingTodoCount: 3, timeoutTodoCount: 2, highPriorityTodoCount: 3,
-    pendingExceptionCount: 4, processingExceptionCount: 2, highPriorityExceptionCount: 2, closedExceptionCount: 5,
-    urgentTodos: [
-        { id: 1, todoNo: 'TODO20260708001', title: '土鸡蛋破损退款待审核', priority: 0, processRoleCode: 'AFTERSALE', status: 2, dueTime: '2026-07-08 18:00' },
-        { id: 5, todoNo: 'TODO20260708005', title: '冷鲜猪肉 超期采购单审核', priority: 0, processRoleCode: 'PURCHASER', status: 0, dueTime: '2026-07-08 20:00' },
-        { id: 2, todoNo: 'TODO20260708002', title: '幸福里自提点提现 ¥2,300', priority: 1, processRoleCode: 'FINANCE', status: 0, dueTime: '2026-07-09 12:00' },
-        { id: 4, todoNo: 'TODO20260708004', title: '翠湖花园点 团长入驻申请', priority: 1, processRoleCode: 'CITY_OP', status: 0, dueTime: '2026-07-10 10:00' },
-        { id: 3, todoNo: 'TODO20260708003', title: '本地番茄 上架审核', priority: 2, processRoleCode: 'CITY_OP', status: 1, dueTime: '2026-07-09 18:00' }
-    ],
-    warningExceptions: [
-        { id: 1, exceptionNo: 'EX20260708001', title: '冷鲜猪肉库存告急，预计 2 天断货', priority: 0, sourceModule: '库存', status: 0 },
-        { id: 2, exceptionNo: 'EX20260708002', title: '土鸡蛋批量破损，涉及 12 单', priority: 0, sourceModule: '履约', status: 1 }
-    ]
-};
+function parseMetric(json: string) {
+    try { return JSON.parse(json || '{}') as Record<string, number>; } catch { return {}; }
+}
 
-export function getDashboardTrend() {
-    // 恒为 mock，直至 mall-report 统计接口就绪
-    return mockDelay(mockDashboardTrend);
+export async function getDashboardTrend(): Promise<DashboardTrend> {
+    const result = await request<PageResult<DashboardSnapshotDTO>>('/report/dashboard/trends?pageNum=1&pageSize=200&reportType=1&status=1');
+    const list = [...result.list].reverse();
+    const metrics = list.map((item) => parseMetric(item.metricJson));
+    const latest = metrics[metrics.length - 1] || {};
+    return {
+        gmvToday: latest.pay_amount == null ? '-' : `¥${latest.pay_amount}`,
+        gmvDelta: '-',
+        ordersToday: latest.order_count == null ? '-' : String(latest.order_count),
+        ordersDelta: '-',
+        refundRate: latest.refund_rate == null ? '-' : `${latest.refund_rate}%`,
+        refundDelta: '-',
+        days: list.map((item) => item.statDate),
+        gmv: metrics.map((item) => Number(item.pay_amount || 0)),
+        orders: metrics.map((item) => Number(item.order_count || 0))
+    };
 }
 
 export function getOperationDashboardSummary() {
-    if (USE_MOCK) return mockDelay(mockDashboardSummary);
     return request<OperationDashboardSummary>('/operation/dashboard/summary');
 }
 
 export function pageOperationTodos(query: OperationTodoQuery) {
-    if (USE_MOCK) {
-        const list = mockDashboardSummary.urgentTodos.map((t) => ({
-            ...t, todoType: 0, sourceBizType: '', sourceBizNo: '', createTime: t.dueTime
-        })) as TodoDTO[];
-        return mockDelay<PageResult<TodoDTO>>({ total: list.length, list });
-    }
     const search = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '') {
@@ -446,6 +521,14 @@ export function pageAfterSales(query: Record<string, string | number | undefined
     return request<PageResult<AfterSaleDTO>>(`/aftersale/after-sales?${search.toString()}`);
 }
 
+export function approveAfterSale(id: number) {
+    return request<AfterSaleDTO>(`/aftersale/after-sales/${id}/audit`, { method: 'POST' });
+}
+
+export function rejectAfterSale(id: number) {
+    return request<AfterSaleDTO>(`/aftersale/after-sales/${id}/audit`, { method: 'PATCH' });
+}
+
 export function pageStockouts(query: Record<string, string | number | undefined>) {
     const search = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => {
@@ -457,12 +540,6 @@ export function pageStockouts(query: Record<string, string | number | undefined>
 }
 
 export function pageOperationExceptions(query: Record<string, string | number | undefined>) {
-    if (USE_MOCK) {
-        const list = mockDashboardSummary.warningExceptions.map((e) => ({
-            ...e, exceptionType: 1, ownerAccountId: 700007, createTime: '2026-07-08 09:00'
-        })) as ExceptionRecordDTO[];
-        return mockDelay<PageResult<ExceptionRecordDTO>>({ total: list.length, list });
-    }
     const search = new URLSearchParams();
     Object.entries(query).forEach(([key, value]) => {
         if (value !== undefined && value !== null && value !== '') {
@@ -570,4 +647,50 @@ export function pageFinanceFlows(query: Record<string, string | number | undefin
         }
     });
     return request<PageResult<FinanceAccountFlowDTO>>(`/finance/accounts/flows?${search.toString()}`);
+}
+
+function buildSearch(query: Record<string, string | number | undefined>) {
+    const search = new URLSearchParams();
+    Object.entries(query).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+            search.set(key, String(value));
+        }
+    });
+    return search.toString();
+}
+
+export function pageReconciliations(query: Record<string, string | number | undefined>) {
+    return request<PageResult<ReconciliationBatchDTO>>(`/finance/settlements/reconciliations?${buildSearch(query)}`);
+}
+
+export function pageSupplierSettlements(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SupplierSettlementDTO>>(`/finance/settlements/supplier?${buildSearch(query)}`);
+}
+
+export function pageSystemAccounts(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SystemAccountDTO>>(`/system/accounts?${buildSearch(query)}`);
+}
+
+export function pageSystemRoles(query: Record<string, string | number | undefined>) {
+    return request<PageResult<SystemRoleDTO>>(`/system/roles?${buildSearch(query)}`);
+}
+
+export function listSystemMenus(query: Record<string, string | number | undefined> = {}) {
+    const qs = buildSearch(query);
+    return request<SystemMenuDTO[]>(`/system/menus${qs ? `?${qs}` : ''}`);
+}
+
+export function listSystemDictItems(query: Record<string, string | number | undefined> = {}) {
+    const qs = buildSearch(query);
+    return request<SystemDictItemDTO[]>(`/system/dicts/items${qs ? `?${qs}` : ''}`);
+}
+
+export function pageDriverSignRecords(query: Record<string, string | number | undefined>) {
+    return request<PageResult<DriverSignRecordDTO>>(`/wms/outbound/driver-sign-records?${buildSearch(query)}`);
+}
+
+export function pageStationLeaders(query: Record<string, string | number | undefined>) {
+    return request<PageResult<{ id: number; stationId: number; leaderId: number; primaryFlag: number; status: number }>>(
+        `/station/base/station-leaders?${buildSearch(query)}`
+    );
 }
