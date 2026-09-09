@@ -33,10 +33,9 @@
         <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="statusMap[row.status]?.text || String(row.status)" :type="statusMap[row.status]?.type || 'pri'" /></template></el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <span v-if="row.status === 10" v-perm="'aftersale:audit'" class="lnk" @click="audit(row, '通过')">通过</span>
-            <span v-if="row.status === 10" v-perm="'aftersale:audit'" class="lnk lnk--danger" @click="audit(row, '驳回')">驳回</span>
-            <span v-if="row.status === 50" v-perm="'aftersale:refund'" class="lnk lnk--danger" @click="retry(row)">重试退款</span>
-            <span v-if="row.status !== 10 && row.status !== 50" class="none">—</span>
+            <span v-if="row.status === 10" v-perm="'aftersale:audit:approve'" class="lnk" @click="approve(row)">通过</span>
+            <span v-if="row.status === 10" v-perm="'aftersale:audit:reject'" class="lnk lnk--danger" @click="reject(row)">驳回</span>
+            <span v-if="row.status !== 10" class="none">—</span>
           </template>
         </el-table-column>
       </el-table>
@@ -110,21 +109,27 @@ async function loadCounts() {
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.afterSaleType = filter.status = undefined; query.pageNum = 1; load(); }
 
-async function audit(row: AfterSaleDTO, label: string) {
-    const action = label === '通过' ? approveAfterSale : rejectAfterSale;
+async function approve(row: AfterSaleDTO) {
     try {
-        await ElMessageBox.confirm(`确认${label}售后单「${row.afterSaleNo}」？`, `售后${label}`, { type: 'warning' });
-        await action(row.id);
-        ElMessage.success(`${label}成功`);
+        await ElMessageBox.confirm(`确认通过售后单「${row.afterSaleNo}」？`, '售后通过', { type: 'warning' });
+        await approveAfterSale(row.id);
+        ElMessage.success('通过成功');
         await load();
         await loadCounts();
     } catch {
         // 用户取消或请求失败都不额外提示，交给已有消息层处理
     }
 }
-function retry(row: AfterSaleDTO) {
-    ElMessageBox.confirm(`确认对「${row.afterSaleNo}」重新发起退款？`, '重试退款', { type: 'warning' })
-        .then(() => ElMessage.info('重试退款待接 /aftersale/after-sales/{id}/refund 接口')).catch(() => {});
+async function reject(row: AfterSaleDTO) {
+    try {
+        await ElMessageBox.confirm(`确认驳回售后单「${row.afterSaleNo}」？`, '售后驳回', { type: 'warning' });
+        await rejectAfterSale(row.id);
+        ElMessage.success('驳回成功');
+        await load();
+        await loadCounts();
+    } catch {
+        // 用户取消或请求失败都不额外提示，交给已有消息层处理
+    }
 }
 onMounted(() => { load(); loadCounts(); });
 </script>

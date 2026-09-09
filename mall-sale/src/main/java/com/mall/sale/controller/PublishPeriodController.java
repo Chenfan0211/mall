@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @Validated
 @RestController
@@ -42,5 +44,14 @@ public class PublishPeriodController {
     @PreAuthorize("hasAuthority('sale:period:view')")
     public Result<List<PeriodSnapshotDTO>> listSnapshots(@PathVariable final Long id) {
         return Result.success(publishPeriodService.listSnapshots(id));
+    }
+
+    /** Signed mall-job command; Sale owns the cutoff transition and Outbox snapshot. */
+    @PostMapping("/internal/close")
+    @PreAuthorize("hasAuthority('sale:period:close-internal')")
+    public Result<Integer> close(@RequestBody final java.util.Map<String, String> request) {
+        final String periodNo = request == null ? null : request.get("periodNo");
+        final String idempotentKey = request == null ? null : request.get("idempotentKey");
+        return Result.success(publishPeriodService.closePeriod(periodNo, idempotentKey));
     }
 }

@@ -9,15 +9,12 @@
             <el-input v-model="kw" placeholder="配置名称 / 键" clearable style="width: 240px" />
             <span class="tip">改动交易/团期/财务类配置会影响线上业务，请谨慎并留痕。</span>
           </div>
-          <el-table :data="configRows" style="width: 100%">
-            <el-table-column prop="group" label="分组" width="90"><template #default="{ row }"><BTag :text="row.group" type="pri" /></template></el-table-column>
-            <el-table-column prop="name" label="配置名称" min-width="200" />
-            <el-table-column prop="key" label="配置键" width="220"><template #default="{ row }"><span class="code">{{ row.key }}</span></template></el-table-column>
-            <el-table-column prop="value" label="当前值" width="120"><template #default="{ row }"><span class="mono">{{ row.value }}</span></template></el-table-column>
-            <el-table-column prop="remark" label="说明" min-width="220" />
-            <el-table-column label="操作" width="90" fixed="right">
-              <template #default="{ row }"><span class="lnk" @click="editConfig(row)">修改</span></template>
-            </el-table-column>
+          <el-table v-loading="loading" :data="configs" style="width: 100%">
+            <el-table-column label="范围" width="90"><template #default="{ row }"><BTag :text="scopeName(row.configScopeType)" type="pri" /></template></el-table-column>
+            <el-table-column prop="configName" label="配置名称" min-width="200" />
+            <el-table-column prop="configCode" label="配置键" width="220"><template #default="{ row }"><span class="code">{{ row.configCode }}</span></template></el-table-column>
+            <el-table-column prop="configValue" label="当前值" width="180"><template #default="{ row }"><span class="mono">{{ row.configValue }}</span></template></el-table-column>
+            <el-table-column prop="versionNo" label="版本" width="80" />
           </el-table>
         </el-tab-pane>
 
@@ -36,14 +33,12 @@
             <div class="dmain">
               <div class="bar">
                 <b class="dtitle">{{ curTypeName }} · 字典项</b>
-                <el-button type="primary" class="add" @click="msg('新增字典项')"><BIcon name="Plus" :size="15" /> 新增字典项</el-button>
               </div>
               <el-table :data="curItems" style="width: 100%">
                 <el-table-column prop="itemValue" label="值" width="120"><template #default="{ row }"><span class="mono">{{ row.itemValue }}</span></template></el-table-column>
                 <el-table-column prop="itemLabel" label="标签" min-width="160" />
                 <el-table-column prop="sort" label="排序" width="90" />
                 <el-table-column label="启用" width="90"><template #default="{ row }"><BTag :text="row.enabled ? '启用' : '停用'" :type="row.enabled ? 'ok' : 'danger'" /></template></el-table-column>
-                <el-table-column label="操作" width="90" fixed="right"><template #default="{ row }"><span class="lnk" @click="msg('编辑 ' + row.itemLabel)">编辑</span></template></el-table-column>
               </el-table>
             </div>
           </div>
@@ -54,24 +49,45 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { computed, onMounted, ref } from 'vue';
 import { BTag, BIcon } from '@/components/common';
-import { configs, dictTypes, dictItems, type ConfigRow } from '@/mock/system';
+import { listSystemDictItems, type SystemDictItemDTO } from '@/api/dashboard';
+import { pageSystemConfigs, type SystemConfigDTO } from '@/api/management';
 
 const tab = ref('config');
 const kw = ref('');
-const configRows = computed(() => configs.filter((c) => !kw.value || c.name.includes(kw.value) || c.key.includes(kw.value)));
-
-const curType = ref(dictTypes[0].typeCode);
-const curTypeName = computed(() => dictTypes.find((t) => t.typeCode === curType.value)?.typeName ?? '');
-const curItems = computed(() => dictItems[curType.value] ?? []);
-
-function editConfig(row: ConfigRow) {
-    ElMessageBox.prompt(`修改「${row.name}」，当前值：${row.value}`, '修改配置', { inputValue: row.value, type: 'warning' })
-        .then(() => ElMessage.success('已保存（示例，将记入操作日志）')).catch(() => {});
+const loading = ref(false);
+const configs = ref<SystemConfigDTO[]>([]);
+const dictItems = ref<SystemDictItemDTO[]>([]);
+const dictTypes = computed(() => Array.from(new Set(dictItems.value.map((item) => item.dictCode))).map((typeCode) => ({
+    typeCode, typeName: typeCode, itemCount: dictItems.value.filter((item) => item.dictCode === typeCode).length
+})));
+const curType = ref('');
+const curTypeName = computed(() => dictTypes.value.find((t) => t.typeCode === curType.value)?.typeName ?? '');
+const curItems = computed(() => dictItems.value.filter((item) => item.dictCode === curType.value).map((item) => ({
+    itemValue: item.itemValue, itemLabel: item.itemName, sort: item.sortNo, enabled: item.status === 1
+})));
+function scopeName(scope: number) { return ({ 1: '全局', 2: '城市', 3: '仓库', 4: '供应商' } as Record<number, string>)[scope] || '-'; }
+async function load() {
+    loading.value = true;
+    try {
+        const [configResult, items] = await Promise.all([
+            pageSystemConfigs({ pageNum: 1, pageSize: 200, keyword: kw.value }),
+            listSystemDictItems()
+        ]);
+        configs.value = configResult.list;
+        dictItems.value = items;
+        if (!curType.value) curType.value = dictTypes.value[0]?.typeCode || '';
+    } catch {
+        configs.value = [];
+        dictItems.value = [];
+        ElMessage.error('基础配置加载失败');
+    } finally {
+        loading.value = false;
+    }
 }
-function msg(label: string) { ElMessage.success(`${label}（示例）`); }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

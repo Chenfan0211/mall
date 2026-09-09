@@ -615,7 +615,7 @@ function runOrderAction(action: OrderAction, order: DisplayOrder) {
 function orderActionLabel(action: OrderAction) {
     const map: Record<OrderAction, string> = {
         detail: '查看详情',
-        notify: '发送到货通知',
+        notify: '到货通知预览',
         call: '拨打电话',
         copy: '复制手机号'
     };

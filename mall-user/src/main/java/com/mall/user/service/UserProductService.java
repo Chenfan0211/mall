@@ -15,39 +15,39 @@ import java.util.List;
 
 public interface UserProductService {
 
-    List<String> hotKeywords(UserProductQueryVO query);
+    List<String> hotKeywords(Long userId, UserProductQueryVO query);
 
-    PageResult<CategoryDTO> pageCategories(UserProductQueryVO query);
+    PageResult<CategoryDTO> pageCategories(Long userId, UserProductQueryVO query);
 
-    PageResult<UserProductCardDTO> pageProducts(UserProductQueryVO query);
+    PageResult<UserProductCardDTO> pageProducts(Long userId, UserProductQueryVO query);
 
-    PageResult<UserProductCardDTO> pageActivityProducts(String activityCode, UserProductQueryVO query);
+    PageResult<UserProductCardDTO> pageActivityProducts(String activityCode, Long userId, UserProductQueryVO query);
 
-    UserProductDetailDTO getProductDetail(Long id, UserProductQueryVO query);
+    UserProductDetailDTO getProductDetail(Long id, Long userId, UserProductQueryVO query);
 
-    UserProductReviewStatsDTO getReviewStats(Long id, UserProductQueryVO query);
+    UserProductReviewStatsDTO getReviewStats(Long id, Long userId, UserProductQueryVO query);
 
-    PageResult<UserCommentDTO> pageComments(UserProductQueryVO query);
+    PageResult<UserCommentDTO> pageComments(Long userId, UserProductQueryVO query);
 
-    UserCommentDTO submitComment(UserCommentSubmitVO request);
+    UserCommentDTO submitComment(Long userId, UserCommentSubmitVO request);
 
-    PageResult<UserProductPurchaseRecordDTO> pagePurchaseRecords(Long id, UserProductQueryVO query);
+    PageResult<UserProductPurchaseRecordDTO> pagePurchaseRecords(Long id, Long userId, UserProductQueryVO query);
 
-    PageResult<UserProductCardDTO> pageFavorites(UserProductQueryVO query);
+    PageResult<UserProductCardDTO> pageFavorites(Long userId, UserProductQueryVO query);
 
-    Boolean favoriteProduct(UserFavoriteVO request);
+    Boolean favoriteProduct(Long userId, UserFavoriteVO request);
 
-    Boolean deleteFavorite(Long productId, UserProductQueryVO query);
+    Boolean deleteFavorite(Long productId, Long userId, UserProductQueryVO query);
 
-    PageResult<UserProductCardDTO> pageBrowseHistory(UserProductQueryVO query);
+    PageResult<UserProductCardDTO> pageBrowseHistory(Long userId, UserProductQueryVO query);
 
-    Boolean clearBrowseHistory(UserProductQueryVO query);
+    Boolean clearBrowseHistory(Long userId, UserProductQueryVO query);
 
-    Boolean deleteBrowseHistory(Long productId, UserProductQueryVO query);
+    Boolean deleteBrowseHistory(Long productId, Long userId, UserProductQueryVO query);
 
-    PageResult<UserProductCardDTO> pageArrivalNotices(UserProductQueryVO query);
+    PageResult<UserProductCardDTO> pageArrivalNotices(Long userId, UserProductQueryVO query);
 
-    Boolean subscribeArrivalNotice(Long productId, UserArrivalNoticeVO request);
+    Boolean subscribeArrivalNotice(Long productId, Long userId, UserArrivalNoticeVO request);
 
-    Boolean deleteArrivalNotice(Long noticeId, UserProductQueryVO query);
+    Boolean deleteArrivalNotice(Long noticeId, Long userId, UserProductQueryVO query);
 }

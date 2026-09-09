@@ -1,0 +1,16 @@
+spring:
+  config:
+    activate:
+      on-profile: sandbox
+
+payment:
+  wechat:
+    enabled: false
+    app-id: sandbox-mini-app
+  callback:
+    require-signature: false
+    test-profile: false
+
+mall:
+  security:
+    environment-mode: SANDBOX

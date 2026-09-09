@@ -18,6 +18,16 @@ public class MallXxlJobHandler {
         mallScheduledJobService.closeTimeoutOrders();
     }
 
+    @XxlJob("paymentQueryReconcileJob")
+    public void paymentQueryReconcileJob() {
+        mallScheduledJobService.reconcilePendingPayments();
+    }
+
+    @XxlJob("inventoryLockCompensationJob")
+    public void inventoryLockCompensationJob() {
+        mallScheduledJobService.reconcileInventoryLockCompensations();
+    }
+
     @XxlJob("payRemindLastFiveMinutesJob")
     public void payRemindLastFiveMinutesJob() {
         mallScheduledJobService.createPayReminderMessages();

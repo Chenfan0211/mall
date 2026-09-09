@@ -4,6 +4,7 @@ import com.mall.api.station.dto.LeaderDTO;
 import com.mall.api.station.dto.StationDTO;
 import com.mall.api.station.dto.StationLeaderDTO;
 import com.mall.api.station.dto.StationLeaveDTO;
+import com.mall.api.station.vo.StationLeaveAuditVO;
 import com.mall.api.station.vo.LeaderQueryVO;
 import com.mall.api.station.vo.StationLeaveApplyVO;
 import com.mall.api.station.vo.StationLeaveQueryVO;
@@ -31,4 +32,6 @@ public interface StationBaseService {
     StationLeaveDTO applyLeave(StationLeaveApplyVO request);
 
     StationLeaveDTO cancelLeave(Long id);
+
+    StationLeaveDTO auditLeave(Long id, StationLeaveAuditVO request);
 }

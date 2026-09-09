@@ -1,0 +1,14 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+payment:
+  callback:
+    require-signature: false
+    test-profile: true
+
+mall:
+  event:
+    rocketmq:
+      enabled: false

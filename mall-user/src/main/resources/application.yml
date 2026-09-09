@@ -6,8 +6,8 @@ spring:
     name: mall-user
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-user.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-user.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -31,9 +31,21 @@ spring:
       max-request-size: 6MB
 
 mall:
-  user:
-    upload:
-      root: ${MALL_USER_UPLOAD_ROOT:uploads/user-h5}
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  wechat:
+    mini-program:
+      app-id: ${MALL_WECHAT_APP_ID:}
+      app-secret: ${MALL_WECHAT_APP_SECRET:}
+      access-token-endpoint: ${MALL_WECHAT_ACCESS_TOKEN_ENDPOINT:https://api.weixin.qq.com/cgi-bin/token}
+      phone-endpoint: ${MALL_WECHAT_PHONE_ENDPOINT:https://api.weixin.qq.com/wxa/business/getuserphonenumber}
+  storage:
+    minio:
+      endpoint: ${MALL_MINIO_ENDPOINT:}
+      public-endpoint: ${MALL_MINIO_PUBLIC_ENDPOINT:}
+      access-key: ${MALL_MINIO_ACCESS_KEY:}
+      secret-key: ${MALL_MINIO_SECRET_KEY:}
+      bucket: ${MALL_MINIO_BUCKET:mall-user-assets}
 
 mybatis-plus:
   configuration:

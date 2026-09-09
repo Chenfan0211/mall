@@ -29,7 +29,6 @@
           <input v-model="form.password" password placeholder="密码" />
         </view>
         <button class="primary login-btn" @click="submit">登录进入工作台</button>
-        <button class="plain forgot-btn" @click="forgotPassword">忘记密码</button>
       </view>
     </view>
   </view>
@@ -84,10 +83,6 @@ async function submit() {
     } finally {
         submitting.value = false;
     }
-}
-
-function forgotPassword() {
-    uni.showToast({ title: '请联系仓库主管重置密码', icon: 'none' });
 }
 
 onShow(() => {

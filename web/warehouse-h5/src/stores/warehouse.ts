@@ -21,6 +21,7 @@ import {
     type WmsTaskDetailDTO
 } from '@/api/wms';
 import { getToken, setToken } from '@/utils/request';
+import { STATUS_CODES } from '@/generated/status-contracts';
 
 const EMPTY = '暂无';
 
@@ -214,7 +215,7 @@ export interface WarehouseDriverOrder {
     id: string;
     deliveryId: number;
     routeName: string;
-    status: '待发车' | '配送中' | '已完成' | '待回仓' | '已回仓';
+    status: '待发车' | '配送中' | '已完成' | '异常' | '待回仓' | '已回仓';
     statusTone: StatusTone;
     warehouse: string;
     warehouseAddress: string;
@@ -1141,9 +1142,9 @@ function inventoryStatus(row: InventoryDTO) {
 }
 
 function inboundStatus(status?: number): TaskStatus {
-    if (status === 30) return '待确认收货';
-    if (status && status >= 40) return '已收货';
-    if (status && status >= 20) return '收货中';
+    if (status === STATUS_CODES.WMS_INBOUND_ORDER.RECEIVING) return '待确认收货';
+    if (status !== undefined && status >= STATUS_CODES.WMS_INBOUND_ORDER.WAIT_PUTAWAY) return '已收货';
+    if (status !== undefined && status >= STATUS_CODES.WMS_INBOUND_ORDER.WAIT_RECEIVE) return '收货中';
     return '待接单';
 }
 
@@ -1155,22 +1156,23 @@ function buyerInboundStatus(status?: number, hasDiff = false): TaskStatus {
 }
 
 function pickStatus(status?: number): TaskStatus {
-    if (status && status >= 40) return '已拣货';
-    if (status && status >= 20) return '拣货中';
+    if (status === STATUS_CODES.WMS_PICK_TASK.DIFFERENCE) return '待记录履约缺货';
+    if (status !== undefined && status >= STATUS_CODES.WMS_PICK_TASK.PICKED) return '已拣货';
+    if (status !== undefined && status >= STATUS_CODES.WMS_PICK_TASK.PICKING) return '拣货中';
     return '待拣货';
 }
 
 function deliveryStatus(status?: number): WarehouseDriverOrder['status'] {
-    if (status && status >= 50) return '已完成';
-    if (status && status >= 40) return '配送中';
-    if (status && status >= 30) return '待回仓';
+    if (status === STATUS_CODES.WMS_DELIVERY_ORDER.EXCEPTION) return '异常';
+    if (status === STATUS_CODES.WMS_DELIVERY_ORDER.COMPLETED) return '已完成';
+    if (status === STATUS_CODES.WMS_DELIVERY_ORDER.DELIVERING) return '配送中';
     return '待发车';
 }
 
 function deliveryStationStatus(status?: number): DriverStation['status'] {
-    if (status === 20) return '已到达';
-    if (status === 30) return '已完成';
-    if (status === 40) return '无法送达';
+    if (status === STATUS_CODES.WMS_DELIVERY_STATION.ARRIVED) return '已到达';
+    if (status === STATUS_CODES.WMS_DELIVERY_STATION.COMPLETED) return '已完成';
+    if (status === STATUS_CODES.WMS_DELIVERY_STATION.UNABLE_DELIVERY) return '无法送达';
     return '待配送';
 }
 

@@ -104,9 +104,6 @@
         </view>
         <view class="action-row">
           <button class="plain" @click.stop="openDriver(order.id)">配送门店</button>
-          <button class="primary" @click.stop="runDriver(order.id, order.status === '待发车' ? '确认出发' : '发起回仓交接')">
-            {{ order.status === '待发车' ? '确认出发' : '发起回仓交接' }}
-          </button>
         </view>
       </view>
       <view v-if="filteredDriverOrders.length === 0" class="empty-panel">
@@ -166,10 +163,6 @@
             <text>☰</text>
             <text>查看详情</text>
           </button>
-          <button v-if="showReceiverPrimary(task)" class="receiver-primary-btn" :class="receiverPrimaryActionClass(task.primaryAction)" @click.stop="openReceiverWork(task)">
-            <text>✓</text>
-            <text>{{ task.primaryAction }}</text>
-          </button>
         </view>
       </view>
       <view v-if="filteredTasks.length === 0" class="empty-panel">
@@ -200,7 +193,6 @@
         <text class="task-note">{{ task.diffNote }}</text>
         <view class="action-row">
           <button class="plain" @click.stop="openDetail(task.id)">查看详情</button>
-          <button class="primary" @click.stop="runAction(task, task.primaryAction)">{{ task.primaryAction }}</button>
         </view>
       </view>
       <view v-if="filteredTasks.length === 0" class="empty-panel">
@@ -217,9 +209,6 @@ import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import WarehouseBottomNav from '@/components/WarehouseBottomNav.vue';
 import {
-    actionIsCritical,
-    applyDriverAction,
-    applyTaskAction,
     consumePendingReceiverStatusFilter,
     consumePendingTarget,
     getCurrentRole,
@@ -288,11 +277,19 @@ async function loadData() {
     if (role.value === 'driver' && (savedDriverTab === 'delivery' || savedDriverTab === 'return')) {
         driverTab.value = savedDriverTab;
     }
-    const dashboard = await loadWarehouseDashboard(role.value);
-    profile.value = dashboard.profile;
-    tasks.value = dashboard.tasks;
-    driverOrders.value = dashboard.driverOrders;
-    returnOrders.value = dashboard.returnOrders;
+    tasks.value = [];
+    driverOrders.value = [];
+    returnOrders.value = [];
+    try {
+        const dashboard = await loadWarehouseDashboard(role.value);
+        profile.value = dashboard.profile;
+        tasks.value = dashboard.tasks;
+        driverOrders.value = dashboard.driverOrders;
+        returnOrders.value = dashboard.returnOrders;
+    } catch (error) {
+        console.error('[warehouse-h5] 任务列表加载失败', error);
+        return;
+    }
     const pendingReceiverStatus = consumePendingReceiverStatusFilter();
     if (role.value === 'receiver' && pendingReceiverStatus) {
         statusFilter.value = pendingReceiverStatus;
@@ -383,11 +380,6 @@ function openDetail(id: string) {
     uni.navigateTo({ url: `/pages/tasks/detail?id=${id}${targetMode}` });
 }
 
-function openReceiverWork(task: WarehouseTask) {
-    const mode = /接单/.test(task.primaryAction) ? 'receiveArea' : 'receiveScan';
-    uni.navigateTo({ url: `/pages/tasks/detail?id=${task.id}&mode=${mode}` });
-}
-
 function openDriver(id: string) {
     uni.navigateTo({ url: `/pages/tasks/detail?id=${id}&mode=driverDelivery` });
 }
@@ -396,53 +388,6 @@ function openReturn(id: string) {
     uni.navigateTo({ url: `/pages/tasks/detail?id=${id}&mode=driverReturn` });
 }
 
-function showReceiverPrimary(task: WarehouseTask) {
-    return !/查看|已关闭|已完成|已收货/.test(`${task.primaryAction}${task.status}`);
-}
-
-function receiverPrimaryActionClass(action: string) {
-    if (/接单/.test(action)) return 'action-accept';
-    if (/确认收货|确认入库/.test(action)) return 'action-confirm';
-    return 'action-default';
-}
-
-function runAction(task: WarehouseTask, action: string) {
-    if (/查看|到仓跟踪|调整数量/.test(action)) {
-        openDetail(task.id);
-        return;
-    }
-    if (actionIsCritical(action)) {
-        uni.showModal({
-            title: action,
-            content: `确认对 ${task.currentNo} 执行“${action}”？`,
-            success(result) {
-                if (result.confirm) finishAction(task, action);
-            }
-        });
-        return;
-    }
-    finishAction(task, action);
-}
-
-function finishAction(task: WarehouseTask, action: string) {
-    applyTaskAction(task, action);
-    uni.showToast({ title: `${action}完成`, icon: 'none' });
-    loadData();
-}
-
-function runDriver(orderId: string, action: string) {
-    uni.showModal({
-        title: action,
-        content: `确认对 ${orderId} 执行“${action}”？`,
-        success(result) {
-            if (result.confirm) {
-                applyDriverAction(orderId, action);
-                uni.showToast({ title: `${action}完成`, icon: 'none' });
-                loadData();
-            }
-        }
-    });
-}
 
 onShow(loadData);
 </script>

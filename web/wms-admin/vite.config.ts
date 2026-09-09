@@ -41,6 +41,13 @@ export default defineConfig({
     },
     build: {
         rollupOptions: {
+            onwarn(warning) {
+                const warningId = warning.id?.replace(/\\/g, '/') || '';
+                if (warning.code === 'INVALID_ANNOTATION' && warningId.includes('/node_modules/@vueuse/core/')) {
+                    return;
+                }
+                throw new Error(`[ROLLUP_WARNING] ${warning.message}`);
+            },
             output: {
                 manualChunks: vendorChunk,
                 onlyExplicitManualChunks: true

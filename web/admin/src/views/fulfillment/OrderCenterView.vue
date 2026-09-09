@@ -33,7 +33,6 @@
         <el-table-column label="操作" width="130" fixed="right">
           <template #default="{ row }">
             <span class="lnk" @click="openDetail(row)">详情</span>
-            <span v-if="canCancel(row)" v-perm="'trade:cancel'" class="lnk lnk--danger" @click="cancel(row)">取消</span>
           </template>
         </el-table-column>
       </el-table>
@@ -73,10 +72,11 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag } from '@/components/common';
 import { pageOperationOrders, type OrderDTO } from '@/api/dashboard';
+import { STATUS_CODES, STATUS_LABELS } from '@/generated/status-contracts';
 
 const loading = ref(false);
 const rows = ref<OrderDTO[]>([]);
@@ -86,32 +86,28 @@ const query = reactive({ pageNum: 1, pageSize: 10 });
 const drawerVisible = ref(false);
 const current = ref<OrderDTO>();
 
-// trade_status 10待支付 20已支付 30已关闭 40已取消 50已完成
+const orderTrade = STATUS_CODES.ORDER_TRADE;
+const orderPay = STATUS_CODES.ORDER_PAY;
 const tradeMap: Record<number, { text: string; type: 'pri' | 'ok' | 'warn' | 'danger' }> = {
-    10: { text: '待支付', type: 'warn' },
-    20: { text: '已支付', type: 'pri' },
-    30: { text: '已关闭', type: 'danger' },
-    40: { text: '已取消', type: 'danger' },
-    50: { text: '已完成', type: 'ok' }
+    [orderTrade.WAIT_PAY]: { text: STATUS_LABELS.ORDER_TRADE[orderTrade.WAIT_PAY], type: 'warn' },
+    [orderTrade.PAID]: { text: STATUS_LABELS.ORDER_TRADE[orderTrade.PAID], type: 'pri' },
+    [orderTrade.CLOSED]: { text: STATUS_LABELS.ORDER_TRADE[orderTrade.CLOSED], type: 'danger' },
+    [orderTrade.CANCELLED]: { text: STATUS_LABELS.ORDER_TRADE[orderTrade.CANCELLED], type: 'danger' },
+    [orderTrade.COMPLETED]: { text: STATUS_LABELS.ORDER_TRADE[orderTrade.COMPLETED], type: 'ok' }
 };
-// pay_status 10未支付 20支付处理中 30已支付 40退款中 50部分退款 60已退款
-const payMap: Record<number, string> = { 10: '未支付', 20: '处理中', 30: '已支付', 40: '退款中', 50: '部分退款', 60: '已退款' };
+const payMap = STATUS_LABELS.ORDER_PAY as Readonly<Record<number, string>>;
 function payType(s: number): 'pri' | 'ok' | 'warn' | 'danger' {
-    if (s === 30) return 'ok';
-    if (s === 10) return 'warn';
-    if (s >= 40) return 'danger';
+    if (s === orderPay.PAID) return 'ok';
+    if (s === orderPay.UNPAID) return 'warn';
+    if ([orderPay.REFUNDING, orderPay.PART_REFUNDED, orderPay.REFUNDED].includes(s as 40 | 50 | 60)) return 'danger';
     return 'pri';
 }
-// fulfill_status 10待截团 20待采购 30待入库 40待分拣 50待配送 60待自提 70已自提
-const fulfillMap: Record<number, string> = { 10: '待截团', 20: '待采购', 30: '待入库', 40: '待分拣', 50: '待配送', 60: '待自提', 70: '已自提' };
+const fulfillMap = STATUS_LABELS.ORDER_FULFILLMENT as Readonly<Record<number, string>>;
 
 const cityMap: Record<number, string> = { 440100: '广州', 440300: '深圳', 440400: '珠海' };
 function cityName(id?: number) { return id ? cityMap[id] ?? String(id) : '—'; }
 function fmt(s?: string) { return s ? s.replace('T', ' ').slice(0, 16) : '—'; }
 function money(v?: string) { return v == null ? '0.00' : Number(v).toFixed(2); }
-// 仅未终结（待支付/已支付）订单可取消
-function canCancel(row: OrderDTO) { return row.tradeStatus === 10 || row.tradeStatus === 20; }
-
 async function load() {
     loading.value = true;
     try {
@@ -128,11 +124,6 @@ function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.tradeStatus = filter.fulfillStatus = undefined; query.pageNum = 1; load(); }
 function openDetail(row: OrderDTO) { current.value = row; drawerVisible.value = true; }
 
-// 取消订单为高风险操作（触发退款），接口就绪前仅二次确认提示，不伪造成功态
-function cancel(row: OrderDTO) {
-    ElMessageBox.confirm(`确认取消订单「${row.orderNo}」？取消后将触发退款流程。`, '取消订单', { type: 'warning', confirmButtonText: '确认取消', cancelButtonText: '再想想' })
-        .then(() => ElMessage.info('取消订单待接 /trade/orders/{id}/cancel 接口')).catch(() => {});
-}
 onMounted(load);
 </script>
 

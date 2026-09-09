@@ -9,4 +9,8 @@ public interface PaymentTradeService {
     PageResult<PaymentTradeDTO> pageTrades(PaymentTradeQueryVO query);
 
     PaymentTradeDTO getTrade(Long id);
+
+    PaymentTradeDTO getTradeByPayNo(String payNo);
+
+    PaymentTradeDTO getTradeByPayNoForUser(String payNo, Long userId);
 }

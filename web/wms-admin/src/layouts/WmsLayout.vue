@@ -90,13 +90,14 @@
           </div>
         </div>
       </header>
-      <main class="main">
+      <main v-loading="wmsDataLoading" class="main" element-loading-text="正在加载仓储数据">
         <div class="crumb">
           <BIcon name="House" :size="14" />
           <span>{{ currentGroup }}</span>
           <BIcon name="ChevronRight" :size="13" class="crumb__sep" />
           <b>{{ route.meta.title || '仓库后台' }}</b>
         </div>
+        <el-alert v-if="wmsDataError" :title="wmsDataError" type="error" show-icon :closable="false" />
         <router-view v-slot="{ Component }">
           <keep-alive :max="20">
             <component :is="Component" :key="route.path" />
@@ -108,20 +109,33 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from '@/store/session';
+import { loadWmsData, wmsDataError, wmsDataLoading } from '@/data/wms';
 import { menuGroups } from './menu';
-import { roleNameMap } from '@/mock/permission';
 import BIcon from '@/components/common/BIcon.vue';
 
 const route = useRoute();
 const router = useRouter();
 const sessionStore = useSessionStore();
+const roleNameMap: Record<string, string> = {
+    wms_supervisor: '仓库主管', wms_receiver: '收货员', wms_loader: '装车员',
+    wms_picker: '拣货员', wms_driver: '司机'
+};
 
 const username = computed(() => sessionStore.username || '仓库主管');
 const userInitial = computed(() => username.value.charAt(0));
 const roleName = computed(() => roleNameMap[sessionStore.roleCode] ?? '仓库主管');
+
+onMounted(async () => {
+    try {
+        await loadWmsData();
+    } catch {
+        ElMessage.error('仓储数据加载失败，请稍后重试');
+    }
+});
 
 // 按当前岗位角色动态过滤菜单：仅保留有权访问的二级项，丢弃空分组
 const visibleGroups = computed(() =>

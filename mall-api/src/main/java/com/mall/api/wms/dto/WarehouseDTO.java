@@ -2,9 +2,17 @@ package com.mall.api.wms.dto;
 
 import java.time.LocalDateTime;
 
-public class WarehouseDTO {
+public class WarehouseDTO implements WmsSnapshotAware {
+
+    private WmsBusinessSnapshotDTO snapshot;
 
     private Long id;
+
+    @Override
+    public WmsBusinessSnapshotDTO getSnapshot() { return snapshot; }
+
+    @Override
+    public void setSnapshot(final WmsBusinessSnapshotDTO snapshot) { this.snapshot = snapshot; }
     private String warehouseCode;
     private String warehouseName;
     private Long cityId;

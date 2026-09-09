@@ -105,7 +105,7 @@
             <text v-if="station.abnormalNote" class="pending-strip">{{ station.abnormalNote }}</text>
             <view class="action-grid compact">
               <button class="plain" @click="openGoods(station)">配送明细</button>
-              <button v-if="station.status !== '已完成'" class="plain" @click="arriveDriverStation(station)">确认到站</button>
+              <button v-if="station.status === '待配送'" class="plain" @click="arriveDriverStation(station)">确认到站</button>
               <text v-else class="subtle">已到站</text>
             </view>
           </view>
@@ -142,7 +142,6 @@
             </view>
           </view>
         </view>
-        <button class="primary full-btn" disabled>暂不可操作</button>
       </view>
     </template>
 
@@ -207,7 +206,7 @@
         </view>
 
         <view v-if="mode === 'purchaseCreate'" class="section purchase-detail-section empty-panel">
-          <text class="section-title">采购创建暂不可操作</text>
+          <text class="section-title">采购创建仅支持查看任务信息</text>
         </view>
 
         <view v-else class="section purchase-detail-section purchase-goods-section">
@@ -238,11 +237,6 @@
 
         <view v-if="mode !== 'purchaseReceipt'" class="purchase-floating-action">
           <button class="plain" @click="goTasks">返回任务</button>
-          <button
-            class="primary warehouse-action-btn"
-            :disabled="!isReadAction(task.primaryAction)"
-            @click="openTaskReceipt(task.primaryAction)"
-          >{{ isReadAction(task.primaryAction) ? task.primaryAction : '暂不可操作' }}</button>
         </view>
       </template>
 
@@ -286,11 +280,11 @@
       </view>
 
       <view v-if="mode === 'receiveArea' && !isReceiverGoodsDetail" class="section empty-panel">
-        <text class="section-title">接单暂不可操作</text>
+        <text class="section-title">接单任务仅支持查看</text>
       </view>
 
       <view v-if="mode === 'purchaseCreate'" class="section empty-panel">
-        <text class="section-title">采购创建暂不可操作</text>
+        <text class="section-title">采购创建仅支持查看任务信息</text>
       </view>
 
       <view class="section task-goods-section">
@@ -323,9 +317,6 @@
               <input :value="item.actualQty" type="number" disabled />
               <button disabled>+</button>
             </view>
-            <view v-if="mode === 'receiveScan'" class="location-actions task-goods-actions">
-              <button class="plain mini-btn" disabled>暂不可操作</button>
-            </view>
             <view v-if="mode === 'pickShortage' && item.stationDemand" class="shortage-list task-goods-shortage">
               <view v-for="row in item.stationDemand" :key="row.station" class="shortage-row">
                 <view><text>{{ row.station }}</text><text>{{ row.route }} · 缺 {{ row.shortage }}{{ item.unit }}</text></view>
@@ -339,7 +330,7 @@
 
       <view v-if="mode === 'receiveQuality'" class="section quality-card">
         <text class="section-title">上传质检凭证</text>
-        <view class="empty-panel"><text>暂不可操作</text></view>
+        <view class="empty-panel"><text>暂无质检凭证</text></view>
       </view>
     </template>
 
@@ -349,9 +340,6 @@
       <button class="primary" @click="goTasks">返回任务</button>
     </view>
 
-    <view v-if="showReceiveAcceptButton" class="detail-floating-action">
-      <button class="primary warehouse-action-btn action-accept" disabled>暂不可操作</button>
-    </view>
 
     <WarehouseBottomNav v-if="task || driverOrder || returnOrder" :active="returnOrder ? 'stock' : 'tasks'" :role="profile.key" />
   </view>
@@ -424,7 +412,6 @@ const goodsSectionTitle = computed(() => {
 const quantityDiff = computed(() => Math.abs(Number(task.value?.plannedQty || 0) - Number(task.value?.actualQty || 0)));
 const isReceiverPendingDetail = computed(() => task.value?.role === 'receiver' && task.value.status === '待接单');
 const isReceiverGoodsDetail = computed(() => task.value?.role === 'receiver' && (mode.value === 'receiverGoods' || task.value.status === '待接单'));
-const showReceiveAcceptButton = computed(() => task.value?.role === 'receiver' && task.value.status === '待接单' && mode.value !== 'receiverGoods');
 const receiverPendingBasicRows = computed(() => {
     const row = task.value;
     if (!row) return [];
@@ -490,27 +477,6 @@ function goTasks() {
     uni.switchTab({ url: '/pages/tasks/index' });
 }
 
-function isReadAction(action: string) {
-    return /查看|跟踪/.test(action);
-}
-
-function openTaskReceipt(action: string) {
-    if (!task.value) return;
-    if (action === '查看入库回执') {
-        mode.value = 'purchaseReceipt';
-        return;
-    }
-    if (action === '查看装车回执') {
-        mode.value = 'loadingReceipt';
-        return;
-    }
-    uni.showModal({
-        title: action,
-        content: task.value.logs.length ? task.value.logs.join('\n') : '暂无记录',
-        showCancel: false
-    });
-}
-
 function openGoods(station: DriverStation) {
     const total = station.goods.reduce((sum, item) => sum + item.expected, 0);
     uni.showModal({
@@ -534,7 +500,7 @@ async function startDriverDelivery() {
     const accountId = Number(getWarehouseSession().accountId || 0);
     if (!accountId) { uni.showToast({ title: '登录主体缺少操作账号', icon: 'none' }); return; }
     try {
-        await startDelivery(Number(driverOrder.value.id), { accountId, idempotentKey: `warehouse-delivery-start-${driverOrder.value.id}` });
+        await startDelivery(driverOrder.value.deliveryId, { accountId, idempotentKey: `warehouse-delivery-start-${driverOrder.value.deliveryId}` });
         uni.showToast({ title: '已确认发车', icon: 'success' });
         await loadData();
     } catch (error) { console.error('[warehouse-h5] 发车失败', error); }

@@ -13,6 +13,8 @@ public class PaymentTradeDTO {
     private BigDecimal payAmount;
     private Long tradeStatus;
     private String channelTradeNo;
+    private String failReason;
+    private String environmentMode;
     private LocalDateTime payTime;
     private LocalDateTime createTime;
 
@@ -79,6 +81,12 @@ public class PaymentTradeDTO {
     public void setChannelTradeNo(final String channelTradeNo) {
         this.channelTradeNo = channelTradeNo;
     }
+
+    public String getFailReason() { return failReason; }
+    public void setFailReason(final String failReason) { this.failReason = failReason; }
+
+    public String getEnvironmentMode() { return environmentMode; }
+    public void setEnvironmentMode(final String environmentMode) { this.environmentMode = environmentMode; }
 
     public LocalDateTime getPayTime() {
         return payTime;

@@ -68,10 +68,10 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
     }
 
     @Override
-    public PageResult<UserPickupPersonDTO> pageReceivers(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
+    public PageResult<UserPickupPersonDTO> pageReceivers(final Long userId, final UserProfileQueryVO query) {
+        final UserProfileQueryVO safeQuery = validateUserQuery(userId, query);
         final LambdaQueryWrapper<UsrPickupPerson> wrapper = new LambdaQueryWrapper<UsrPickupPerson>()
-                .eq(UsrPickupPerson::getUserId, safeQuery.getUserId())
+                .eq(UsrPickupPerson::getUserId, userId)
                 .eq(safeQuery.getStatus() != null, UsrPickupPerson::getStatus, safeQuery.getStatus())
                 .orderByDesc(UsrPickupPerson::getDefaultFlag)
                 .orderByDesc(UsrPickupPerson::getId);
@@ -80,19 +80,19 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
 
     @Override
     @Transactional
-    public UserPickupPersonDTO createReceiver(final UserPickupPersonVO request) {
-        validateReceiver(request);
+    public UserPickupPersonDTO createReceiver(final Long userId, final UserPickupPersonVO request) {
+        validateReceiver(userId, request);
         final LocalDateTime now = LocalDateTime.now();
         final boolean first = pickupPersonMapper.selectCount(new LambdaQueryWrapper<UsrPickupPerson>()
-                .eq(UsrPickupPerson::getUserId, request.getUserId())
+                .eq(UsrPickupPerson::getUserId, userId)
                 .eq(UsrPickupPerson::getStatus, ENABLED)) == 0L;
         final Long defaultFlag = first || YES.equals(request.getDefaultFlag()) ? YES : NO;
         if (YES.equals(defaultFlag)) {
-            clearDefaultReceiver(request.getUserId(), now);
+            clearDefaultReceiver(userId, now);
         }
         final UsrPickupPerson receiver = new UsrPickupPerson();
         prepareCreate(receiver, IdWorker.getId(), now);
-        receiver.setUserId(request.getUserId());
+        receiver.setUserId(userId);
         receiver.setPickupName(request.getPickupName().trim());
         receiver.setPickupMobile(request.getPickupMobile().trim());
         receiver.setDefaultFlag(defaultFlag);
@@ -103,12 +103,12 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
 
     @Override
     @Transactional
-    public UserPickupPersonDTO updateReceiver(final Long id, final UserPickupPersonVO request) {
-        validateReceiver(request);
-        final UsrPickupPerson receiver = loadReceiver(id, request.getUserId());
+    public UserPickupPersonDTO updateReceiver(final Long id, final Long userId, final UserPickupPersonVO request) {
+        validateReceiver(userId, request);
+        final UsrPickupPerson receiver = loadReceiver(id, userId);
         final LocalDateTime now = LocalDateTime.now();
         if (YES.equals(request.getDefaultFlag())) {
-            clearDefaultReceiver(request.getUserId(), now);
+            clearDefaultReceiver(userId, now);
             receiver.setDefaultFlag(YES);
         }
         receiver.setPickupName(request.getPickupName().trim());
@@ -159,10 +159,10 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
     }
 
     @Override
-    public PageResult<UserStationApplyDTO> pageStationApplies(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
+    public PageResult<UserStationApplyDTO> pageStationApplies(final Long userId, final UserProfileQueryVO query) {
+        final UserProfileQueryVO safeQuery = validateUserQuery(userId, query);
         final LambdaQueryWrapper<UsrStationApply> wrapper = new LambdaQueryWrapper<UsrStationApply>()
-                .eq(UsrStationApply::getUserId, safeQuery.getUserId())
+                .eq(UsrStationApply::getUserId, userId)
                 .eq(safeQuery.getCityId() != null, UsrStationApply::getCityId, safeQuery.getCityId())
                 .eq(safeQuery.getStationId() != null, UsrStationApply::getStationId, safeQuery.getStationId())
                 .eq(safeQuery.getStatus() != null, UsrStationApply::getStatus, safeQuery.getStatus())
@@ -171,10 +171,10 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
     }
 
     @Override
-    public UserStationApplyDTO getLatestStationApply(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
+    public UserStationApplyDTO getLatestStationApply(final Long userId, final UserProfileQueryVO query) {
+        final UserProfileQueryVO safeQuery = validateUserQuery(userId, query);
         final UsrStationApply entity = stationApplyMapper.selectList(new LambdaQueryWrapper<UsrStationApply>()
-                        .eq(UsrStationApply::getUserId, safeQuery.getUserId())
+                        .eq(UsrStationApply::getUserId, userId)
                         .eq(safeQuery.getCityId() != null, UsrStationApply::getCityId, safeQuery.getCityId())
                         .orderByDesc(UsrStationApply::getId))
                 .stream()
@@ -185,13 +185,13 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
 
     @Override
     @Transactional
-    public UserStationApplyDTO submitStationApply(final UserStationApplyVO request) {
-        validateStationApply(request);
+    public UserStationApplyDTO submitStationApply(final Long userId, final UserStationApplyVO request) {
+        validateStationApply(userId, request);
         final LocalDateTime now = LocalDateTime.now();
         final UsrStationApply entity = new UsrStationApply();
         prepareCreate(entity, IdWorker.getId(), now);
         entity.setApplyNo("AP" + now.format(NO_TIME_FORMATTER));
-        entity.setUserId(request.getUserId());
+        entity.setUserId(userId);
         entity.setCityId(request.getCityId());
         entity.setStationId(request.getStationId());
         entity.setApplyType(request.getApplyType());
@@ -206,11 +206,11 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
     }
 
     @Override
-    public UserAccountSecurityDTO getAccountSecuritySummary(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
-        final UsrUser user = loadUser(safeQuery.getUserId());
-        final long uncompletedOrders = countUncompletedOrders(safeQuery.getUserId());
-        final long processingAfterSales = countProcessingAfterSales(safeQuery.getUserId());
+    public UserAccountSecurityDTO getAccountSecuritySummary(final Long userId, final UserProfileQueryVO query) {
+        validateUserQuery(userId, query);
+        final UsrUser user = loadUser(userId);
+        final long uncompletedOrders = countUncompletedOrders(userId);
+        final long processingAfterSales = countProcessingAfterSales(userId);
         final UserAccountSecurityDTO dto = new UserAccountSecurityDTO();
         dto.setUserId(user.getId());
         dto.setNickname(user.getNickname());
@@ -223,9 +223,9 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
     }
 
     @Override
-    public UserProfileDTO getUserProfile(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
-        final UsrUser user = loadUser(safeQuery.getUserId());
+    public UserProfileDTO getUserProfile(final Long userId, final UserProfileQueryVO query) {
+        validateUserQuery(userId, query);
+        final UsrUser user = loadUser(userId);
         final UserProfileDTO dto = new UserProfileDTO();
         dto.setUserId(user.getId());
         dto.setNickname(user.getNickname());
@@ -249,28 +249,28 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
 
     @Override
     @Transactional
-    public Boolean cancelAccount(final UserProfileQueryVO query) {
-        final UserProfileQueryVO safeQuery = validateUserQuery(query);
-        final UserAccountSecurityDTO security = getAccountSecuritySummary(safeQuery);
+    public Boolean cancelAccount(final Long userId, final UserProfileQueryVO query) {
+        validateUserQuery(userId, query);
+        final UserAccountSecurityDTO security = getAccountSecuritySummary(userId, query);
         if (!Boolean.TRUE.equals(security.getCanCancel())) {
             throw new BusinessException(CommonErrorCode.CONFLICT, security.getBlockReason());
         }
-        final UsrUser user = loadUser(safeQuery.getUserId());
+        final UsrUser user = loadUser(userId);
         user.setStatus(USER_CANCELLED);
         prepareUpdate(user, LocalDateTime.now());
         userMapper.updateById(user);
         return true;
     }
 
-    private UserProfileQueryVO validateUserQuery(final UserProfileQueryVO query) {
-        if (query == null || query.getUserId() == null) {
+    private UserProfileQueryVO validateUserQuery(final Long userId, final UserProfileQueryVO query) {
+        if (query == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         return query;
     }
 
-    private void validateReceiver(final UserPickupPersonVO request) {
-        if (request == null || request.getUserId() == null) {
+    private void validateReceiver(final Long userId, final UserPickupPersonVO request) {
+        if (request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         if (!StringUtils.hasText(request.getPickupName())) {
@@ -281,8 +281,8 @@ public class UserProfileServiceImpl extends UserReadSupport implements UserProfi
         }
     }
 
-    private void validateStationApply(final UserStationApplyVO request) {
-        if (request == null || request.getUserId() == null || request.getCityId() == null) {
+    private void validateStationApply(final Long userId, final UserStationApplyVO request) {
+        if (request == null || userId == null || request.getCityId() == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和城市ID不能为空");
         }
         if (request.getApplyType() == null) {

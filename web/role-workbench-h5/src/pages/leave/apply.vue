@@ -16,6 +16,7 @@
     <view class="role-main">
       <view class="role-detail-section">
         <text class="section-title">休假申请</text>
+        <text v-if="!periodId" class="subtle">请从具体团期进入休假申请；未选择团期时不能提交。</text>
         <view class="role-leave-form">
           <view class="role-form-row">
             <text>开始日期</text>
@@ -38,7 +39,7 @@
             <textarea v-model="reason" placeholder="请输入休假原因" />
           </view>
           <view class="role-wallet-actions">
-            <button class="role-wallet-action primary" :disabled="loading" @click="submit">{{ loading ? '提交中' : '提交申请' }}</button>
+            <button class="role-wallet-action primary" :disabled="loading || !enabled || !periodId" @click="submit">{{ loading ? '提交中' : '提交申请' }}</button>
             <button class="role-wallet-action soft" @click="back">返回我的</button>
           </view>
         </view>
@@ -50,8 +51,9 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { applyLeave } from '@/api/station';
-import { confirmAction, getRequiredRoleQuery, showRoleToast } from '@/stores/role';
+import { onLoad, onShow } from '@dcloudio/uni-app';
+import { applyLeave, getStationCapabilities } from '@/api/station';
+import { confirmAction, showRoleToast } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
 
@@ -59,8 +61,32 @@ const startDate = ref('');
 const endDate = ref('');
 const reason = ref('');
 const loading = ref(false);
+const enabled = ref(false);
+const periodId = ref<number>();
+const requestKey = ref(createIdempotentKey('leave'));
+
+onLoad((query) => {
+    const value = Number(query?.periodId);
+    if (Number.isSafeInteger(value) && value > 0) periodId.value = value;
+});
+
+onShow(async () => {
+    try {
+        enabled.value = (await getStationCapabilities()).leaveEnabled;
+    } catch {
+        enabled.value = false;
+    }
+    if (!enabled.value) {
+        showRoleToast('自提点休假申请暂未开放');
+        back();
+    }
+});
 
 async function submit() {
+    if (!enabled.value || !periodId.value) {
+        showRoleToast('休假申请未开放或未选择团期');
+        return;
+    }
     if (!startDate.value || !endDate.value || !reason.value.trim()) {
         showRoleToast('请填写完整休假信息');
         return;
@@ -73,13 +99,12 @@ async function submit() {
     if (!ok) return;
     loading.value = true;
     try {
-        const query = getRequiredRoleQuery();
         await applyLeave({
-            stationId: query.stationId,
-            leaderId: query.leaderId,
+            periodId: periodId.value,
             startTime: `${startDate.value} 00:00:00`,
             endTime: `${endDate.value} 23:59:59`,
-            reason: reason.value
+            reason: reason.value.trim(),
+            idempotentKey: requestKey.value
         });
         showRoleToast('休假申请已提交');
         back();
@@ -88,6 +113,10 @@ async function submit() {
     } finally {
         loading.value = false;
     }
+}
+
+function createIdempotentKey(prefix: string) {
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function changeStartDate(event: { detail?: { value?: string } }) {

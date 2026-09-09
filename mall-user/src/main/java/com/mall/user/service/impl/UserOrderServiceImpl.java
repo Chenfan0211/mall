@@ -2,16 +2,19 @@ package com.mall.user.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
-import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.api.trade.dto.OrderItemDTO;
+import com.mall.api.trade.vo.OrderDeliveryConfirmCommandVO;
+import com.mall.api.station.StationPeriodAvailability;
+import com.mall.api.station.StationPeriodAvailabilityReader;
 import com.mall.api.user.vo.UserActionVO;
 import com.mall.api.user.vo.UserOrderCancelVO;
 import com.mall.api.user.vo.UserOrderQueryVO;
 import com.mall.api.user.vo.UserOrderSubmitVO;
-import com.mall.api.user.vo.UserPaymentCreateVO;
 import com.mall.common.exception.BusinessException;
+import com.mall.common.event.EventEnvelope;
+import com.mall.common.event.OutboxPublisher;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.CommonErrorCode;
 import com.mall.user.convert.UserConvert;
@@ -35,11 +38,15 @@ import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
 import com.mall.user.mapper.SalePublishSkuMapper;
+import com.mall.user.mapper.UsrUserMapper;
 import com.mall.user.service.UserOrderService;
+import com.mall.user.service.TradeDeliveryConfirmationGateway;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +63,7 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     private static final Long TRADE_WAIT_PAY = 10L;
     private static final Long TRADE_PAID = 20L;
     private static final Long TRADE_CLOSED = 30L;
+    private static final Long TRADE_CANCELLED = 40L;
     private static final Long TRADE_COMPLETED = 50L;
     private static final Long PAY_UNPAID = 10L;
     private static final Long PAY_PAID = 30L;
@@ -70,6 +78,8 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     private static final Long PAY_TRADE_WAIT = 10L;
     private static final Long PAY_TRADE_PAID = 30L;
     private static final Long PAY_TRADE_CLOSED = 50L;
+    private static final Long INVENTORY_LOCKING = 10L;
+    private static final Long INVENTORY_RELEASE_REQUESTED = 70L;
     private static final DateTimeFormatter NO_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     private final OrdOrderMapper orderMapper;
@@ -83,6 +93,10 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     private final OrdOrderStatusLogMapper orderStatusLogMapper;
     private final PayTradeMapper payTradeMapper;
     private final UserConvert userConvert;
+    private final OutboxPublisher outboxPublisher;
+    private final StationPeriodAvailabilityReader stationPeriodAvailabilityReader;
+    private final TradeDeliveryConfirmationGateway deliveryConfirmationGateway;
+    private final UsrUserMapper userMapper;
 
     public UserOrderServiceImpl(
             final OrdOrderMapper orderMapper,
@@ -95,7 +109,11 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
             final PrdSkuMapper skuMapper,
             final OrdOrderStatusLogMapper orderStatusLogMapper,
             final PayTradeMapper payTradeMapper,
-            final UserConvert userConvert) {
+            final UserConvert userConvert,
+            final OutboxPublisher outboxPublisher,
+            final StationPeriodAvailabilityReader stationPeriodAvailabilityReader,
+            final TradeDeliveryConfirmationGateway deliveryConfirmationGateway,
+            final UsrUserMapper userMapper) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
         this.fulfillmentTrackMapper = fulfillmentTrackMapper;
@@ -107,13 +125,17 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         this.orderStatusLogMapper = orderStatusLogMapper;
         this.payTradeMapper = payTradeMapper;
         this.userConvert = userConvert;
+        this.outboxPublisher = outboxPublisher;
+        this.stationPeriodAvailabilityReader = stationPeriodAvailabilityReader;
+        this.deliveryConfirmationGateway = deliveryConfirmationGateway;
+        this.userMapper = userMapper;
     }
 
     @Override
-    public PageResult<OrderDTO> pageOrders(final UserOrderQueryVO query) {
-        final UserOrderQueryVO safeQuery = validateQuery(query);
+    public PageResult<OrderDTO> pageOrders(final Long userId, final UserOrderQueryVO query) {
+        final UserOrderQueryVO safeQuery = validateQuery(userId, query);
         final LambdaQueryWrapper<OrdOrder> wrapper = new LambdaQueryWrapper<OrdOrder>()
-                .eq(OrdOrder::getUserId, safeQuery.getUserId())
+                .eq(OrdOrder::getUserId, userId)
                 .and(StringUtils.hasText(safeQuery.getKeyword()), nested -> nested
                         .like(OrdOrder::getOrderNo, safeQuery.getKeyword())
                         .or()
@@ -130,26 +152,26 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
 
     @Override
     @Transactional
-    public OrderDTO submitOrder(final UserOrderSubmitVO request) {
-        validateSubmitRequest(request);
+    public OrderDTO submitOrder(final Long userId, final UserOrderSubmitVO request) {
+        validateSubmitRequest(userId, request);
         final OrdOrder exists = orderMapper.selectOne(new LambdaQueryWrapper<OrdOrder>()
                 .eq(OrdOrder::getIdempotentKey, request.getIdempotentKey()));
         if (exists != null) {
-            if (!request.getUserId().equals(exists.getUserId())) {
+            if (!userId.equals(exists.getUserId())) {
                 throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能复用其他用户下单幂等键");
             }
             return userConvert.toOrderDTO(exists);
         }
-        final List<OrdCart> carts = listOrderCarts(request);
+        lockUser(userId);
+        final List<OrdCart> carts = listOrderCarts(userId, request);
+        final StationPeriodAvailability availability = validateStationPeriodAvailability(request, carts);
+        validateCumulativePurchaseLimits(userId, carts);
         final LocalDateTime now = LocalDateTime.now();
-        final Long orderId = IdWorker.getId();
-        final String orderNo = buildNo("ORD", now);
-        final OrdOrder order = buildOrder(request, carts, orderId, orderNo, now);
+        final OrdOrder order = buildOrder(userId, request, availability, carts, IdWorker.getId(), buildNo("ORD", now), now);
         orderMapper.insert(order);
         insertOrderItems(order, carts, now);
         invalidateCarts(carts, now);
-        insertStatusLog(order.getId(), null, null, STATUS_LINE_TRADE, TRADE_WAIT_PAY, "用户提交订单", request.getUserId(),
-                now);
+        enqueueInventoryLockRequested(order, request.getIdempotentKey(), carts, now);
         return userConvert.toOrderDTO(order);
     }
 
@@ -160,14 +182,14 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
 
     @Override
     @Transactional
-    public OrderDTO cancelWaitPayOrder(final Long id, final UserOrderCancelVO request) {
-        if (request == null || request.getUserId() == null) {
+    public OrderDTO cancelWaitPayOrder(final Long id, final Long userId, final UserOrderCancelVO request) {
+        if (request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         if (!StringUtils.hasText(request.getCancelReason())) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "取消原因不能为空");
         }
-        final OrdOrder order = loadUserOrder(id, request.getUserId());
+        final OrdOrder order = loadUserOrder(id, userId);
         if (Objects.equals(order.getTradeStatus(), TRADE_CLOSED)) {
             return userConvert.toOrderDTO(order);
         }
@@ -177,60 +199,47 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         }
         final LocalDateTime now = LocalDateTime.now();
         final Long beforeTradeStatus = order.getTradeStatus();
-        order.setTradeStatus(TRADE_CLOSED);
+        order.setTradeStatus(TRADE_CANCELLED);
         order.setPayStatus(PAY_UNPAID);
         order.setCancelReason(request.getCancelReason());
+        enqueueInventoryReleaseRequested(order, listOrderItems(order.getId()), now);
+        order.setInventoryLockStatus(INVENTORY_RELEASE_REQUESTED);
+        order.setInventoryLockNextRetryTime(null);
         prepareUpdate(order, now);
         orderMapper.updateById(order);
         closeWaitingPayments(order, now);
-        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_CLOSED,
-                request.getCancelReason(), request.getUserId(), now);
+        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_CANCELLED,
+                request.getCancelReason(), userId, now);
         return userConvert.toOrderDTO(order);
     }
 
     @Override
     @Transactional
-    public Boolean confirmOrderReceipt(final Long id, final UserActionVO request) {
-        final Long userId = requireActionUserId(request);
-        final OrdOrder order = loadUserOrder(id, userId);
-        if (Objects.equals(order.getTradeStatus(), TRADE_COMPLETED)
-                && Objects.equals(order.getFulfillStatus(), FULFILL_COMPLETED)) {
-            return true;
+    public Boolean confirmOrderReceipt(final Long id, final Long userId, final UserActionVO request) {
+        if (request == null || request.getOrderItemId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品行ID不能为空");
         }
-        if (!Objects.equals(order.getTradeStatus(), TRADE_PAID)
-                || !Objects.equals(order.getPayStatus(), PAY_PAID)
-                || !Objects.equals(order.getFulfillStatus(), FULFILL_WAIT_PICKUP)) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "只有待提货订单才能确认收货");
-        }
-        final LocalDateTime now = LocalDateTime.now();
-        final Long beforeTradeStatus = order.getTradeStatus();
-        final Long beforeFulfillStatus = order.getFulfillStatus();
-        order.setTradeStatus(TRADE_COMPLETED);
-        order.setFulfillStatus(FULFILL_COMPLETED);
-        order.setCompleteTime(now);
-        prepareUpdate(order, now);
-        orderMapper.updateById(order);
-        final List<OrdOrderItem> items = listOrderItems(order.getId());
-        for (final OrdOrderItem item : items) {
-            final Long beforeItemFulfillStatus = item.getFulfillStatus();
-            item.setFulfillStatus(FULFILL_COMPLETED);
-            prepareUpdate(item, now);
-            orderItemMapper.updateById(item);
-            insertStatusLog(order.getId(), item.getId(), beforeItemFulfillStatus, STATUS_LINE_FULFILL,
-                    FULFILL_COMPLETED, "用户确认收货", userId, now);
-        }
-        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_COMPLETED,
-                "用户确认收货", userId, now);
-        insertStatusLog(order.getId(), null, beforeFulfillStatus, STATUS_LINE_FULFILL, FULFILL_COMPLETED,
-                "用户确认收货", userId, now);
+        requireActionUserId(userId, request);
+        if (request.getDeliveryStationId() == null || request.getPickedQty() == null || request.getPickedQty() <= 0L
+                || !StringUtils.hasText(request.getIdempotentKey())) throw new BusinessException(CommonErrorCode.PARAM_ERROR, "配送批次、确认数量和幂等键不能为空");
+        final OrderDeliveryConfirmCommandVO command = new OrderDeliveryConfirmCommandVO();
+        command.setOrderId(id); command.setOrderItemId(request.getOrderItemId()); command.setDeliveryStationId(request.getDeliveryStationId());
+        command.setQty(request.getPickedQty()); command.setSourceType(OrderDeliveryConfirmCommandVO.SOURCE_USER); command.setIdempotentKey(request.getIdempotentKey());
+        command.setRemark(request.getReason()); command.setOperatorContext(new OrderDeliveryConfirmCommandVO.OperatorContext());
+        deliveryConfirmationGateway.confirm(command, userId);
         return true;
     }
 
     @Override
     @Transactional
-    public Boolean reorder(final Long id, final UserActionVO request) {
-        final Long userId = requireActionUserId(request);
+    public Boolean reorder(final Long id, final Long userId, final UserActionVO request) {
+        requireActionUserId(userId, request);
+        lockUser(userId);
         final OrdOrder order = loadUserOrder(id, userId);
+        if (!Objects.equals(order.getTradeStatus(), TRADE_COMPLETED)
+                && !Objects.equals(order.getTradeStatus(), TRADE_CLOSED)) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "仅已完成或已取消订单支持再次购买");
+        }
         final List<OrdOrderItem> items = listOrderItems(order.getId());
         if (items.isEmpty()) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "原订单没有可再次购买的商品");
@@ -240,16 +249,16 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
             if (safeQty(item.getQty()) <= 0L) {
                 continue;
             }
-            final SalePublishSku publishSku = loadCurrentPublishSku(order, item, request, now);
+            final SalePublishSku publishSku = loadCurrentPublishSku(order, item, now);
             upsertCartItem(order, item, publishSku, request, now);
         }
         return true;
     }
 
     @Override
-    public PageResult<OrderItemDTO> pageOrderItems(final UserOrderQueryVO query) {
-        final UserOrderQueryVO safeQuery = validateQuery(query);
-        final List<Long> orderIds = listUserOrderIds(safeQuery.getUserId());
+    public PageResult<OrderItemDTO> pageOrderItems(final Long userId, final UserOrderQueryVO query) {
+        final UserOrderQueryVO safeQuery = validateQuery(userId, query);
+        final List<Long> orderIds = listUserOrderIds(userId);
         if (orderIds.isEmpty()) {
             return PageResult.of(0L, List.of());
         }
@@ -278,94 +287,8 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
                 .toList();
     }
 
-    @Override
-    @Transactional
-    public PaymentTradeDTO createPaymentTrade(final Long orderId, final UserPaymentCreateVO request) {
-        if (request == null || request.getUserId() == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
-        }
-        if (request.getChannelType() == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "支付渠道不能为空");
-        }
-        if (!StringUtils.hasText(request.getIdempotentKey())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "幂等键不能为空");
-        }
-        final OrdOrder order = loadUserOrder(orderId, request.getUserId());
-        if (!Objects.equals(order.getTradeStatus(), TRADE_WAIT_PAY) || !Objects.equals(order.getPayStatus(),
-                PAY_UNPAID)) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "只有未支付订单才能发起支付");
-        }
-        if (order.getExpireTime() != null && order.getExpireTime().isBefore(LocalDateTime.now())) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "订单已超过支付时间");
-        }
-        final PayTrade exists = payTradeMapper.selectOne(new LambdaQueryWrapper<PayTrade>()
-                .eq(PayTrade::getIdempotentKey, request.getIdempotentKey()));
-        if (exists != null) {
-            if (!order.getId().equals(exists.getOrderId())) {
-                throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能复用其他订单支付幂等键");
-            }
-            return userConvert.toPaymentTradeDTO(exists);
-        }
-        final LocalDateTime now = LocalDateTime.now();
-        final PayTrade payTrade = new PayTrade();
-        prepareCreate(payTrade, IdWorker.getId(), now);
-        payTrade.setPayNo(buildNo("PAY", now));
-        payTrade.setOrderId(order.getId());
-        payTrade.setOrderNo(order.getOrderNo());
-        payTrade.setChannelType(request.getChannelType());
-        payTrade.setPayAmount(order.getPayAmount());
-        payTrade.setTradeStatus(PAY_TRADE_WAIT);
-        payTrade.setIdempotentKey(request.getIdempotentKey());
-        payTradeMapper.insert(payTrade);
-        return userConvert.toPaymentTradeDTO(payTrade);
-    }
-
-    /**
-     * 模拟支付确认：将已发起的支付单与订单标记为已支付。
-     * 这是全仓库唯一的“订单置为已支付”写入路径，用于在没有真实支付网关的情况下打通支付闭环。
-     * 履约状态保持不变（仍为待截单），由后续仓配流程推进。
-     */
-    @Override
-    @Transactional
-    public PaymentTradeDTO confirmPaymentTrade(final Long orderId, final UserPaymentCreateVO request) {
-        if (request == null || request.getUserId() == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
-        }
-        if (!StringUtils.hasText(request.getIdempotentKey())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "幂等键不能为空");
-        }
-        final OrdOrder order = loadUserOrder(orderId, request.getUserId());
-        final PayTrade payTrade = payTradeMapper.selectOne(new LambdaQueryWrapper<PayTrade>()
-                .eq(PayTrade::getIdempotentKey, request.getIdempotentKey()));
-        if (payTrade == null || !order.getId().equals(payTrade.getOrderId())) {
-            throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在，请重新发起支付");
-        }
-        if (Objects.equals(order.getTradeStatus(), TRADE_PAID) && Objects.equals(order.getPayStatus(), PAY_PAID)) {
-            return userConvert.toPaymentTradeDTO(payTrade);
-        }
-        if (!Objects.equals(order.getTradeStatus(), TRADE_WAIT_PAY) || !Objects.equals(order.getPayStatus(),
-                PAY_UNPAID)) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "只有未支付订单才能确认支付");
-        }
-        final LocalDateTime now = LocalDateTime.now();
-        final Long beforeTradeStatus = order.getTradeStatus();
-        payTrade.setTradeStatus(PAY_TRADE_PAID);
-        payTrade.setChannelTradeNo(buildNo("MOCK", now));
-        payTrade.setPayTime(now);
-        prepareUpdate(payTrade, now);
-        payTradeMapper.updateById(payTrade);
-        order.setTradeStatus(TRADE_PAID);
-        order.setPayStatus(PAY_PAID);
-        order.setPayTime(now);
-        prepareUpdate(order, now);
-        orderMapper.updateById(order);
-        insertStatusLog(order.getId(), null, beforeTradeStatus, STATUS_LINE_TRADE, TRADE_PAID,
-                "模拟支付成功", request.getUserId(), now);
-        return userConvert.toPaymentTradeDTO(payTrade);
-    }
-
-    private UserOrderQueryVO validateQuery(final UserOrderQueryVO query) {
-        if (query == null || query.getUserId() == null) {
+    private UserOrderQueryVO validateQuery(final Long userId, final UserOrderQueryVO query) {
+        if (query == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         return query;
@@ -388,11 +311,11 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         return order;
     }
 
-    private Long requireActionUserId(final UserActionVO request) {
-        if (request == null || request.getUserId() == null) {
+    private Long requireActionUserId(final Long userId, final UserActionVO request) {
+        if (request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
-        return request.getUserId();
+        return userId;
     }
 
     private List<OrdOrderItem> listOrderItems(final Long orderId) {
@@ -401,15 +324,15 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
                 .orderByAsc(OrdOrderItem::getId));
     }
 
-    private void validateSubmitRequest(final UserOrderSubmitVO request) {
+    private void validateSubmitRequest(final Long userId, final UserOrderSubmitVO request) {
         if (request == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单提交参数不能为空");
         }
-        if (request.getUserId() == null) {
+        if (userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
-        if (request.getCityId() == null || request.getStationId() == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "城市和自提点不能为空");
+        if (request.getStationId() == null) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "自提点不能为空");
         }
         if (!StringUtils.hasText(request.getPickupName()) || !StringUtils.hasText(request.getPickupMobile())) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "提货人信息不能为空");
@@ -419,10 +342,9 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         }
     }
 
-    private List<OrdCart> listOrderCarts(final UserOrderSubmitVO request) {
+    private List<OrdCart> listOrderCarts(final Long userId, final UserOrderSubmitVO request) {
         final LambdaQueryWrapper<OrdCart> wrapper = new LambdaQueryWrapper<OrdCart>()
-                .eq(OrdCart::getUserId, request.getUserId())
-                .eq(OrdCart::getCityId, request.getCityId())
+                .eq(OrdCart::getUserId, userId)
                 .eq(OrdCart::getStationId, request.getStationId())
                 .eq(OrdCart::getSelectedFlag, CART_SELECTED)
                 .eq(OrdCart::getValidStatus, CART_VALID)
@@ -437,14 +359,68 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         return carts;
     }
 
+    private void lockUser(final Long userId) {
+        if (userMapper.lockById(userId) == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "用户不存在或已失效");
+        }
+    }
+
+    private void validateCumulativePurchaseLimits(final Long userId, final List<OrdCart> carts) {
+        final List<OrdOrder> activeOrders = orderMapper.selectList(new LambdaQueryWrapper<OrdOrder>()
+                .eq(OrdOrder::getUserId, userId)
+                .in(OrdOrder::getTradeStatus, List.of(TRADE_WAIT_PAY, TRADE_PAID, TRADE_COMPLETED)));
+        final List<Long> activeOrderIds = activeOrders.stream().map(OrdOrder::getId).toList();
+        final List<OrdOrderItem> activeItems = activeOrderIds.isEmpty()
+                ? List.of()
+                : orderItemMapper.selectList(new LambdaQueryWrapper<OrdOrderItem>()
+                        .in(OrdOrderItem::getOrderId, activeOrderIds));
+        final Map<String, Long> cumulativeQty = new LinkedHashMap<>();
+        for (final OrdOrderItem item : activeItems) {
+            cumulativeQty.merge(item.getPeriodId() + ":" + item.getSkuId(), safeQty(item.getQty()), Long::sum);
+        }
+        for (final OrdCart cart : carts) {
+            cumulativeQty.merge(cart.getPeriodId() + ":" + cart.getSkuId(), safeQty(cart.getQty()), Long::sum);
+        }
+        final Map<String, SalePublishSku> checkedSkus = new LinkedHashMap<>();
+        for (final OrdCart cart : carts) {
+            final String key = cart.getPeriodId() + ":" + cart.getSkuId();
+            final SalePublishSku publishSku = checkedSkus.computeIfAbsent(key, ignored -> loadPublishSku(cart));
+            final long limitQty = safeQty(publishSku.getLimitQty());
+            if (limitQty > 0L && cumulativeQty.getOrDefault(key, 0L) > limitQty) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "超过该商品限购数量");
+            }
+        }
+    }
+
+    private StationPeriodAvailability validateStationPeriodAvailability(
+            final UserOrderSubmitVO request, final List<OrdCart> carts) {
+        StationPeriodAvailability resolved = null;
+        for (final OrdCart cart : carts) {
+            final StationPeriodAvailability availability = stationPeriodAvailabilityReader
+                    .requireAvailable(request.getStationId(), cart.getPeriodId());
+            if (!Objects.equals(cart.getStationId(), availability.stationId())
+                    || !Objects.equals(cart.getCityId(), availability.cityId())) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "购物车自提点归属已变化");
+            }
+            if (resolved == null) {
+                resolved = availability;
+                continue;
+            }
+            if (!Objects.equals(resolved.cityId(), availability.cityId())
+                    || !Objects.equals(resolved.regionId(), availability.regionId())
+                    || !Objects.equals(resolved.leaderId(), availability.leaderId())) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "购物车团期归属不一致");
+            }
+        }
+        return resolved;
+    }
+
     private SalePublishSku loadCurrentPublishSku(
             final OrdOrder order,
             final OrdOrderItem item,
-            final UserActionVO request,
             final LocalDateTime now) {
-        final Long cityId = request.getCityId() == null ? order.getCityId() : request.getCityId();
         final SalePublishPeriod period = periodMapper.selectOne(new LambdaQueryWrapper<SalePublishPeriod>()
-                .eq(SalePublishPeriod::getCityId, cityId)
+                .eq(SalePublishPeriod::getCityId, order.getCityId())
                 .eq(SalePublishPeriod::getStatus, PERIOD_ONLINE)
                 .le(SalePublishPeriod::getSaleStartTime, now)
                 .ge(SalePublishPeriod::getActualCutoffTime, now)
@@ -476,8 +452,12 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
             final SalePublishSku publishSku,
             final UserActionVO request,
             final LocalDateTime now) {
-        final Long cityId = request.getCityId() == null ? order.getCityId() : request.getCityId();
         final Long stationId = request.getStationId() == null ? order.getStationId() : request.getStationId();
+        final StationPeriodAvailability availability = stationPeriodAvailabilityReader
+                .requireAvailable(stationId, publishSku.getPeriodId());
+        if (!Objects.equals(order.getCityId(), availability.cityId())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "再次购买自提点与团期城市不一致");
+        }
         final OrdCart existing = cartMapper.selectOne(new LambdaQueryWrapper<OrdCart>()
                 .eq(OrdCart::getUserId, order.getUserId())
                 .eq(OrdCart::getStationId, stationId)
@@ -495,8 +475,8 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         final OrdCart cart = new OrdCart();
         prepareCreate(cart, IdWorker.getId(), now);
         cart.setUserId(order.getUserId());
-        cart.setCityId(cityId);
-        cart.setStationId(stationId);
+        cart.setCityId(availability.cityId());
+        cart.setStationId(availability.stationId());
         cart.setPeriodId(publishSku.getPeriodId());
         cart.setProductId(item.getProductId());
         cart.setSkuId(item.getSkuId());
@@ -507,7 +487,9 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
     }
 
     private OrdOrder buildOrder(
+            final Long userId,
             final UserOrderSubmitVO request,
+            final StationPeriodAvailability availability,
             final List<OrdCart> carts,
             final Long orderId,
             final String orderNo,
@@ -515,15 +497,14 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         final BigDecimal totalAmount = carts.stream()
                 .map(this::calculateCartAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        final SalePublishPeriod period = periodMapper.selectById(carts.get(0).getPeriodId());
         final OrdOrder order = new OrdOrder();
         prepareCreate(order, orderId, now);
         order.setOrderNo(orderNo);
-        order.setUserId(request.getUserId());
-        order.setRegionId(request.getRegionId() == null ? 0L : request.getRegionId());
-        order.setCityId(request.getCityId());
-        order.setStationId(request.getStationId());
-        order.setLeaderId(request.getLeaderId());
+        order.setUserId(userId);
+        order.setRegionId(availability.regionId());
+        order.setCityId(availability.cityId());
+        order.setStationId(availability.stationId());
+        order.setLeaderId(availability.leaderId());
         order.setPickupName(request.getPickupName());
         order.setPickupMobile(request.getPickupMobile());
         order.setTotalAmount(totalAmount);
@@ -533,9 +514,8 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         order.setFulfillStatus(FULFILL_WAIT_CUTOFF);
         order.setExpireTime(now.plusMinutes(15L));
         order.setIdempotentKey(request.getIdempotentKey());
-        if (period != null && period.getRegionId() != null && request.getRegionId() == null) {
-            order.setRegionId(period.getRegionId());
-        }
+        order.setInventoryLockStatus(INVENTORY_LOCKING);
+        order.setInventoryLockRetryCount(0L);
         return order;
     }
 
@@ -583,6 +563,59 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
         }
     }
 
+    private void enqueueInventoryLockRequested(final OrdOrder order, final String idempotentKey,
+            final List<OrdCart> carts, final LocalDateTime occurredAt) {
+        final Map<InventoryItemKey, Long> quantities = new LinkedHashMap<>();
+        for (final OrdCart cart : carts) {
+            quantities.merge(new InventoryItemKey(cart.getPeriodId(), cart.getSkuId()), safeQty(cart.getQty()),
+                    Long::sum);
+        }
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("orderId", order.getId());
+        payload.put("orderNo", order.getOrderNo());
+        payload.put("userId", order.getUserId());
+        payload.put("idempotentKey", idempotentKey);
+        payload.put("items", inventoryItems(quantities));
+        outboxPublisher.enqueue(new EventEnvelope("INV-LOCK-" + order.getOrderNo(), null, order.getOrderNo(),
+                "INVENTORY_LOCK_REQUESTED", 1, occurredAt, payload));
+    }
+
+    private void enqueueInventoryReleaseRequested(final OrdOrder order, final List<OrdOrderItem> orderItems,
+            final LocalDateTime occurredAt) {
+        if (outboxPublisher == null) {
+            throw new BusinessException(CommonErrorCode.SYSTEM_ERROR, "库存释放事件发布器未就绪");
+        }
+        final String bizNo = StringUtils.hasText(order.getOrderNo())
+                ? order.getOrderNo() : String.valueOf(order.getId());
+        final String requestKey = "ORDER-CANCEL-" + order.getId();
+        final Map<InventoryItemKey, Long> quantities = new LinkedHashMap<>();
+        for (final OrdOrderItem item : orderItems) {
+            quantities.merge(new InventoryItemKey(item.getPeriodId(), item.getSkuId()), safeQty(item.getQty()),
+                    Long::sum);
+        }
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("orderId", order.getId());
+        payload.put("orderNo", bizNo);
+        payload.put("userId", order.getUserId());
+        payload.put("idempotentKey", requestKey);
+        payload.put("items", inventoryItems(quantities));
+        outboxPublisher.enqueue(new EventEnvelope(
+                "INV-RELEASE-" + bizNo + "-" + requestKey,
+                null,
+                bizNo,
+                "INVENTORY_RELEASE_REQUESTED",
+                1,
+                occurredAt, payload));
+    }
+
+    private List<Map<String, Object>> inventoryItems(final Map<InventoryItemKey, Long> quantities) {
+        return quantities.entrySet().stream().map(entry -> Map.<String, Object>of(
+                "periodId", entry.getKey().periodId(), "skuId", entry.getKey().skuId(),
+                "quantity", entry.getValue())).toList();
+    }
+
+    private record InventoryItemKey(Long periodId, Long skuId) { }
+
     private void closeWaitingPayments(final OrdOrder order, final LocalDateTime now) {
         final List<PayTrade> payTrades = payTradeMapper.selectList(new LambdaQueryWrapper<PayTrade>()
                 .eq(PayTrade::getOrderId, order.getId())
@@ -602,6 +635,18 @@ public class UserOrderServiceImpl extends UserReadSupport implements UserOrderSe
 
     private Long safeQty(final Long qty) {
         return qty == null ? 0L : qty;
+    }
+
+    private void enqueueOrderEvent(final OrdOrder order, final String eventType, final LocalDateTime occurredAt) {
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("orderId", order.getId());
+        payload.put("orderNo", order.getOrderNo());
+        payload.put("userId", order.getUserId());
+        payload.put("payAmount", order.getPayAmount());
+        outboxPublisher.enqueue(new EventEnvelope(
+                eventType + "-" + order.getId(), null,
+                StringUtils.hasText(order.getOrderNo()) ? order.getOrderNo() : String.valueOf(order.getId()),
+                eventType, 1, occurredAt, payload));
     }
 
     private void validateCartForOrder(final OrdCart cart, final LocalDateTime now) {

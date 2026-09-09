@@ -1,5 +1,5 @@
 param(
-    [string]$HostUrl = "http://192.168.28.242",
+    [string]$HostUrl = $(if ($env:WAREHOUSE_H5_HOST_URL) { $env:WAREHOUSE_H5_HOST_URL } else { "" }),
     [string]$Password = "Test@123456",
     [int]$DebugPort = 9333,
     [switch]$SkipBrowser,
@@ -25,6 +25,7 @@ function Invoke-CheckedPowerShell {
 }
 
 $hostBase = $HostUrl.TrimEnd("/")
+if ([string]::IsNullOrWhiteSpace($hostBase)) { throw "WAREHOUSE_H5_HOST_URL is required." }
 $browserUrl = "$hostBase/warehouse/"
 $apiScript = Join-Path $PSScriptRoot "verify-warehouse-h5.ps1"
 $browserScript = Join-Path $PSScriptRoot "verify-warehouse-h5-browser.ps1"

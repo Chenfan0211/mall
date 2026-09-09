@@ -129,14 +129,13 @@ $checks = [PSCustomObject]@{
     HasSession = $bundleText.Contains("mall_warehouse_h5_session")
     HasDriverTab = $bundleText.Contains("mall_warehouse_h5_driver_tab")
     HasDriverMapMode = $bundleText.Contains("driver-map-mode")
-    HasDataSourceChip = $bundleText.Contains("data-source-chip")
     HasDriverStats = $bundleText.Contains("driver-stats-summary")
     HasReceiveRecord = $bundleText.Contains("warehouse-receive-record-card")
     HasPickRecord = $bundleText.Contains("warehouse-pick-record-card")
-    HasPurchaseCreate = $bundleText.Contains("purchase-qty-stepper")
-    HasPurchaseReceipt = $bundleText.Contains("receipt-gallery")
     HasLoadingReceipt = $bundleText.Contains("receipt-stamp")
     HasBottomNav = $bundleText.Contains("warehouse-bottom")
+    HasNoFixedAccount = -not $bundleText.Contains("test_wms_receiver")
+    HasNoFixedPassword = -not $bundleText.Contains("Test@123456")
     HasWindowsDeployScript = Test-Path (Join-Path $temp "deploy-warehouse-h5-release.ps1")
     HasLinuxDeployScript = Test-Path (Join-Path $temp "deploy-warehouse-h5-release.sh")
     HasLegacyDeployScript = Test-Path (Join-Path $temp "deploy-warehouse-h5.sh")
@@ -156,14 +155,13 @@ Assert-True $checks.HasPasswordLogin "Release package missing /auth/password-log
 Assert-True $checks.HasSession "Release package missing mall_warehouse_h5_session."
 Assert-True $checks.HasDriverTab "Release package missing mall_warehouse_h5_driver_tab."
 Assert-True $checks.HasDriverMapMode "Release package missing driver-map-mode."
-Assert-True $checks.HasDataSourceChip "Release package missing data-source-chip."
 Assert-True $checks.HasDriverStats "Release package missing driver stats tab."
 Assert-True $checks.HasReceiveRecord "Release package missing receiver receive record page."
 Assert-True $checks.HasPickRecord "Release package missing picker pick record page."
-Assert-True $checks.HasPurchaseCreate "Release package missing buyer purchase quantity editor."
-Assert-True $checks.HasPurchaseReceipt "Release package missing purchase receipt gallery."
 Assert-True $checks.HasLoadingReceipt "Release package missing loading receipt stamp."
 Assert-True $checks.HasBottomNav "Release package missing warehouse-bottom."
+Assert-True $checks.HasNoFixedAccount "Release package still contains a fixed test account."
+Assert-True $checks.HasNoFixedPassword "Release package still contains a fixed test password."
 Assert-True $checks.HasWindowsDeployScript "Release package missing deploy-warehouse-h5-release.ps1."
 Assert-True $checks.HasLinuxDeployScript "Release package missing deploy-warehouse-h5-release.sh."
 Assert-True $checks.HasLegacyDeployScript "Release package missing deploy-warehouse-h5.sh."

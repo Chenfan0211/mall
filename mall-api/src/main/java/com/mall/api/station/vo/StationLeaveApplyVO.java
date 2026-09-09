@@ -7,10 +7,11 @@ import java.time.LocalDateTime;
 
 public class StationLeaveApplyVO {
 
-    @NotNull(message = "自提点ID不能为空")
-    private Long stationId;
+    @NotNull(message = "团期ID不能为空")
+    private Long periodId;
 
-    private Long leaderId;
+    @NotBlank(message = "幂等键不能为空")
+    private String idempotentKey;
 
     @NotNull(message = "开始时间不能为空")
     private LocalDateTime startTime;
@@ -22,20 +23,20 @@ public class StationLeaveApplyVO {
     @Size(max = 500, message = "休假原因不能超过500字")
     private String reason;
 
-    public Long getStationId() {
-        return stationId;
+    public Long getPeriodId() {
+        return periodId;
     }
 
-    public void setStationId(final Long stationId) {
-        this.stationId = stationId;
+    public void setPeriodId(final Long periodId) {
+        this.periodId = periodId;
     }
 
-    public Long getLeaderId() {
-        return leaderId;
+    public String getIdempotentKey() {
+        return idempotentKey;
     }
 
-    public void setLeaderId(final Long leaderId) {
-        this.leaderId = leaderId;
+    public void setIdempotentKey(final String idempotentKey) {
+        this.idempotentKey = idempotentKey;
     }
 
     public LocalDateTime getStartTime() {

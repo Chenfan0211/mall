@@ -11,25 +11,25 @@ import com.mall.common.page.PageResult;
 
 public interface UserProfileService {
 
-    PageResult<UserPickupPersonDTO> pageReceivers(UserProfileQueryVO query);
+    PageResult<UserPickupPersonDTO> pageReceivers(Long userId, UserProfileQueryVO query);
 
-    UserPickupPersonDTO createReceiver(UserPickupPersonVO request);
+    UserPickupPersonDTO createReceiver(Long userId, UserPickupPersonVO request);
 
-    UserPickupPersonDTO updateReceiver(Long id, UserPickupPersonVO request);
+    UserPickupPersonDTO updateReceiver(Long id, Long userId, UserPickupPersonVO request);
 
     Boolean deleteReceiver(Long id, Long userId);
 
     Boolean setDefaultReceiver(Long id, Long userId);
 
-    PageResult<UserStationApplyDTO> pageStationApplies(UserProfileQueryVO query);
+    PageResult<UserStationApplyDTO> pageStationApplies(Long userId, UserProfileQueryVO query);
 
-    UserStationApplyDTO getLatestStationApply(UserProfileQueryVO query);
+    UserStationApplyDTO getLatestStationApply(Long userId, UserProfileQueryVO query);
 
-    UserStationApplyDTO submitStationApply(UserStationApplyVO request);
+    UserStationApplyDTO submitStationApply(Long userId, UserStationApplyVO request);
 
-    UserAccountSecurityDTO getAccountSecuritySummary(UserProfileQueryVO query);
+    UserAccountSecurityDTO getAccountSecuritySummary(Long userId, UserProfileQueryVO query);
 
-    UserProfileDTO getUserProfile(UserProfileQueryVO query);
+    UserProfileDTO getUserProfile(Long userId, UserProfileQueryVO query);
 
-    Boolean cancelAccount(UserProfileQueryVO query);
+    Boolean cancelAccount(Long userId, UserProfileQueryVO query);
 }

@@ -6,8 +6,8 @@ spring:
     name: mall-sale
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-sale.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-sale.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -35,3 +35,13 @@ mybatis-plus:
       logic-delete-field: is_deleted
       logic-delete-value: 1
       logic-not-delete-value: 0
+
+mall:
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:false}
+      topic-prefix: ${MALL_EVENT_TOPIC_PREFIX:MALL_}
+      publish-interval-ms: ${MALL_EVENT_PUBLISH_INTERVAL_MS:1000}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}

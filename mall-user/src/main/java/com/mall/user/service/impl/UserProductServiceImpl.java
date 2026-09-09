@@ -140,7 +140,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<CategoryDTO> pageCategories(final UserProductQueryVO query) {
+    public PageResult<CategoryDTO> pageCategories(final Long userId, final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
         final Set<Long> onlineCategoryIds = listOnlineItemCategoryIds(safeQuery);
         if (onlineCategoryIds.isEmpty()) {
@@ -182,7 +182,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public List<String> hotKeywords(final UserProductQueryVO query) {
+    public List<String> hotKeywords(final Long userId, final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = query == null ? new UserProductQueryVO() : query;
         final LambdaQueryWrapper<SalePublishProductItem> wrapper = new LambdaQueryWrapper<SalePublishProductItem>()
                 .eq(SalePublishProductItem::getStatus, ENABLED)
@@ -212,7 +212,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserProductCardDTO> pageProducts(final UserProductQueryVO query) {
+    public PageResult<UserProductCardDTO> pageProducts(final Long userId, final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
         if (Boolean.TRUE.equals(safeQuery.getMergeSku())) {
             return pageMergedPublishItems(safeQuery);
@@ -249,7 +249,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserProductCardDTO> pageActivityProducts(final String activityCode, final UserProductQueryVO query) {
+    public PageResult<UserProductCardDTO> pageActivityProducts(final String activityCode, final Long userId,
+            final UserProductQueryVO query) {
         if (!StringUtils.hasText(activityCode) || !ACTIVITY_CODES.contains(activityCode)) {
             return PageResult.of(0L, Collections.emptyList());
         }
@@ -287,7 +288,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public UserProductDetailDTO getProductDetail(final Long id, final UserProductQueryVO query) {
+    public UserProductDetailDTO getProductDetail(final Long id, final Long userId, final UserProductQueryVO query) {
         if (id == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
         }
@@ -309,17 +310,18 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             }
         }
         detail.setSkus(listProductSkus(safeQuery));
-        detail.setFavoriteFlag(countFavorite(id, safeQuery.getUserId()) > 0L ? 1L : 0L);
-        detail.setArrivalNoticeFlag(countArrivalNotice(id, safeQuery) > 0L ? 1L : 0L);
+        detail.setFavoriteFlag(countFavorite(id, userId) > 0L ? 1L : 0L);
+        detail.setArrivalNoticeFlag(countArrivalNotice(id, userId, safeQuery) > 0L ? 1L : 0L);
         detail.setCommentCount(commentMapper.selectCount(new LambdaQueryWrapper<UsrComment>()
                 .eq(UsrComment::getProductId, id)
                 .eq(UsrComment::getStatus, COMMENT_SHOW)));
-        appendBrowseHistory(id, safeQuery);
+        appendBrowseHistory(id, userId, safeQuery);
         return detail;
     }
 
     @Override
-    public UserProductReviewStatsDTO getReviewStats(final Long id, final UserProductQueryVO query) {
+    public UserProductReviewStatsDTO getReviewStats(final Long id, final Long userId,
+            final UserProductQueryVO query) {
         if (id == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
         }
@@ -359,10 +361,10 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserCommentDTO> pageComments(final UserProductQueryVO query) {
+    public PageResult<UserCommentDTO> pageComments(final Long userId, final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
         final LambdaQueryWrapper<UsrComment> wrapper = new LambdaQueryWrapper<UsrComment>()
-                .eq(safeQuery.getUserId() != null, UsrComment::getUserId, safeQuery.getUserId())
+                .eq(userId != null, UsrComment::getUserId, userId)
                 .eq(safeQuery.getProductId() != null, UsrComment::getProductId, safeQuery.getProductId())
                 .eq(safeQuery.getStationId() != null, UsrComment::getStationId, safeQuery.getStationId())
                 .eq(safeQuery.getCityId() != null, UsrComment::getCityId, safeQuery.getCityId())
@@ -379,8 +381,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public UserCommentDTO submitComment(final UserCommentSubmitVO request) {
-        if (request == null || request.getUserId() == null || request.getOrderItemId() == null) {
+    public UserCommentDTO submitComment(final Long userId, final UserCommentSubmitVO request) {
+        if (request == null || userId == null || request.getOrderItemId() == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和订单商品ID不能为空");
         }
         final OrdOrderItem orderItem = orderItemMapper.selectById(request.getOrderItemId());
@@ -388,19 +390,19 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "订单商品不存在");
         }
         final OrdOrder order = orderMapper.selectById(orderItem.getOrderId());
-        if (order == null || !request.getUserId().equals(order.getUserId())) {
+        if (order == null || !userId.equals(order.getUserId())) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能评价其他用户的订单商品");
         }
         final LocalDateTime now = LocalDateTime.now();
         final UsrComment existing = commentMapper.selectOne(new LambdaQueryWrapper<UsrComment>()
-                .eq(UsrComment::getUserId, request.getUserId())
+                .eq(UsrComment::getUserId, userId)
                 .eq(UsrComment::getOrderItemId, request.getOrderItemId())
                 .eq(UsrComment::getStatus, COMMENT_SHOW));
         final UsrComment comment = existing == null ? new UsrComment() : existing;
         if (existing == null) {
             prepareCreate(comment, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
             comment.setCommentNo(buildCommentNo(now));
-            comment.setUserId(request.getUserId());
+            comment.setUserId(userId);
             comment.setOrderId(order.getId());
             comment.setOrderItemId(orderItem.getId());
             comment.setProductId(orderItem.getProductId());
@@ -424,7 +426,8 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserProductPurchaseRecordDTO> pagePurchaseRecords(final Long id, final UserProductQueryVO query) {
+    public PageResult<UserProductPurchaseRecordDTO> pagePurchaseRecords(final Long id, final Long userId,
+            final UserProductQueryVO query) {
         if (id == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
         }
@@ -445,11 +448,11 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserProductCardDTO> pageFavorites(final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public PageResult<UserProductCardDTO> pageFavorites(final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         final Page<UsrUserFavorite> page = favoriteMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
                 new LambdaQueryWrapper<UsrUserFavorite>()
-                        .eq(UsrUserFavorite::getUserId, safeQuery.getUserId())
+                        .eq(UsrUserFavorite::getUserId, userId)
                         .eq(safeQuery.getStationId() != null, UsrUserFavorite::getStationId, safeQuery.getStationId())
                         .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE)
                         .orderByDesc(UsrUserFavorite::getId));
@@ -469,13 +472,13 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public Boolean favoriteProduct(final UserFavoriteVO request) {
-        if (request == null || request.getUserId() == null || request.getProductId() == null) {
+    public Boolean favoriteProduct(final Long userId, final UserFavoriteVO request) {
+        if (request == null || userId == null || request.getProductId() == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和商品ID不能为空");
         }
         final LocalDateTime now = LocalDateTime.now();
         final UsrUserFavorite existing = favoriteMapper.selectOne(new LambdaQueryWrapper<UsrUserFavorite>()
-                .eq(UsrUserFavorite::getUserId, request.getUserId())
+                .eq(UsrUserFavorite::getUserId, userId)
                 .eq(UsrUserFavorite::getProductId, request.getProductId())
                 .eq(request.getSkuId() != null, UsrUserFavorite::getSkuId, request.getSkuId())
                 .isNull(request.getSkuId() == null, UsrUserFavorite::getSkuId));
@@ -488,7 +491,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         }
         final UsrUserFavorite favorite = new UsrUserFavorite();
         prepareCreate(favorite, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
-        favorite.setUserId(request.getUserId());
+        favorite.setUserId(userId);
         favorite.setProductId(request.getProductId());
         favorite.setSkuId(request.getSkuId());
         favorite.setStationId(request.getStationId());
@@ -499,14 +502,14 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public Boolean deleteFavorite(final Long productId, final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public Boolean deleteFavorite(final Long productId, final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         if (productId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
         }
         final LocalDateTime now = LocalDateTime.now();
         favoriteMapper.selectList(new LambdaQueryWrapper<UsrUserFavorite>()
-                        .eq(UsrUserFavorite::getUserId, safeQuery.getUserId())
+                        .eq(UsrUserFavorite::getUserId, userId)
                         .eq(UsrUserFavorite::getProductId, productId)
                         .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE))
                 .forEach(item -> {
@@ -518,11 +521,11 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
     }
 
     @Override
-    public PageResult<UserProductCardDTO> pageBrowseHistory(final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public PageResult<UserProductCardDTO> pageBrowseHistory(final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         final Page<UsrBrowseHistory> page = browseHistoryMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
                 new LambdaQueryWrapper<UsrBrowseHistory>()
-                        .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                        .eq(UsrBrowseHistory::getUserId, userId)
                         .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId())
                         .orderByDesc(UsrBrowseHistory::getBrowseTime)
                         .orderByDesc(UsrBrowseHistory::getId));
@@ -542,34 +545,34 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public Boolean clearBrowseHistory(final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public Boolean clearBrowseHistory(final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         browseHistoryMapper.delete(new LambdaQueryWrapper<UsrBrowseHistory>()
-                .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                .eq(UsrBrowseHistory::getUserId, userId)
                 .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId()));
         return true;
     }
 
     @Override
     @Transactional
-    public Boolean deleteBrowseHistory(final Long productId, final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public Boolean deleteBrowseHistory(final Long productId, final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         if (productId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "商品ID不能为空");
         }
         browseHistoryMapper.delete(new LambdaQueryWrapper<UsrBrowseHistory>()
-                .eq(UsrBrowseHistory::getUserId, safeQuery.getUserId())
+                .eq(UsrBrowseHistory::getUserId, userId)
                 .eq(UsrBrowseHistory::getProductId, productId)
                 .eq(safeQuery.getStationId() != null, UsrBrowseHistory::getStationId, safeQuery.getStationId()));
         return true;
     }
 
     @Override
-    public PageResult<UserProductCardDTO> pageArrivalNotices(final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public PageResult<UserProductCardDTO> pageArrivalNotices(final Long userId, final UserProductQueryVO query) {
+        final UserProductQueryVO safeQuery = requireUserQuery(userId, query);
         final Page<UsrProductArrivalNotice> page = arrivalNoticeMapper.selectPage(Page.of(safeQuery.getPageNum(), safeQuery.getPageSize()),
                 new LambdaQueryWrapper<UsrProductArrivalNotice>()
-                        .eq(UsrProductArrivalNotice::getUserId, safeQuery.getUserId())
+                        .eq(UsrProductArrivalNotice::getUserId, userId)
                         .eq(safeQuery.getCityId() != null, UsrProductArrivalNotice::getCityId, safeQuery.getCityId())
                         .eq(safeQuery.getStationId() != null, UsrProductArrivalNotice::getStationId, safeQuery.getStationId())
                         .eq(UsrProductArrivalNotice::getStatus, NOTICE_ACTIVE)
@@ -591,13 +594,14 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public Boolean subscribeArrivalNotice(final Long productId, final UserArrivalNoticeVO request) {
-        if (productId == null || request == null || request.getUserId() == null) {
+    public Boolean subscribeArrivalNotice(final Long productId, final Long userId,
+            final UserArrivalNoticeVO request) {
+        if (productId == null || request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID和商品ID不能为空");
         }
         final LocalDateTime now = LocalDateTime.now();
         final UsrProductArrivalNotice existing = arrivalNoticeMapper.selectOne(new LambdaQueryWrapper<UsrProductArrivalNotice>()
-                .eq(UsrProductArrivalNotice::getUserId, request.getUserId())
+                .eq(UsrProductArrivalNotice::getUserId, userId)
                 .eq(UsrProductArrivalNotice::getProductId, productId)
                 .eq(request.getStationId() != null, UsrProductArrivalNotice::getStationId, request.getStationId())
                 .isNull(request.getStationId() == null, UsrProductArrivalNotice::getStationId)
@@ -615,7 +619,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         }
         final UsrProductArrivalNotice notice = new UsrProductArrivalNotice();
         prepareCreate(notice, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
-        notice.setUserId(request.getUserId());
+        notice.setUserId(userId);
         notice.setCityId(request.getCityId());
         notice.setStationId(request.getStationId());
         notice.setProductId(productId);
@@ -627,8 +631,9 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
 
     @Override
     @Transactional
-    public Boolean deleteArrivalNotice(final Long noticeId, final UserProductQueryVO query) {
-        final UserProductQueryVO safeQuery = requireUserQuery(query);
+    public Boolean deleteArrivalNotice(final Long noticeId, final Long userId,
+            final UserProductQueryVO query) {
+        requireUserQuery(userId, query);
         if (noticeId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "通知ID不能为空");
         }
@@ -636,7 +641,7 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         if (notice == null) {
             return true;
         }
-        if (!safeQuery.getUserId().equals(notice.getUserId())) {
+        if (!userId.equals(notice.getUserId())) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能操作其他用户的商品通知");
         }
         notice.setStatus(NOTICE_CANCEL);
@@ -705,9 +710,9 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         return query == null ? new UserProductQueryVO() : query;
     }
 
-    private UserProductQueryVO requireUserQuery(final UserProductQueryVO query) {
+    private UserProductQueryVO requireUserQuery(final Long userId, final UserProductQueryVO query) {
         final UserProductQueryVO safeQuery = safeQuery(query);
-        if (safeQuery.getUserId() == null) {
+        if (userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         return safeQuery;
@@ -718,7 +723,6 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
         final UserProductQueryVO target = new UserProductQueryVO();
         target.setPageNum(source.getPageNum());
         target.setPageSize(source.getPageSize());
-        target.setUserId(source.getUserId());
         target.setCityId(source.getCityId());
         target.setStationId(source.getStationId());
         target.setCategoryId(source.getCategoryId());
@@ -1102,12 +1106,12 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .eq(UsrUserFavorite::getStatus, FAVORITE_ACTIVE));
     }
 
-    private Long countArrivalNotice(final Long productId, final UserProductQueryVO query) {
-        if (query.getUserId() == null) {
+    private Long countArrivalNotice(final Long productId, final Long userId, final UserProductQueryVO query) {
+        if (userId == null) {
             return 0L;
         }
         return arrivalNoticeMapper.selectCount(new LambdaQueryWrapper<UsrProductArrivalNotice>()
-                .eq(UsrProductArrivalNotice::getUserId, query.getUserId())
+                .eq(UsrProductArrivalNotice::getUserId, userId)
                 .eq(UsrProductArrivalNotice::getProductId, productId)
                 .eq(query.getCityId() != null, UsrProductArrivalNotice::getCityId, query.getCityId())
                 .eq(query.getStationId() != null, UsrProductArrivalNotice::getStationId, query.getStationId())
@@ -1146,14 +1150,14 @@ public class UserProductServiceImpl extends UserReadSupport implements UserProdu
                 .toList();
     }
 
-    private void appendBrowseHistory(final Long productId, final UserProductQueryVO query) {
-        if (query.getUserId() == null) {
+    private void appendBrowseHistory(final Long productId, final Long userId, final UserProductQueryVO query) {
+        if (userId == null) {
             return;
         }
         final LocalDateTime now = LocalDateTime.now();
         final UsrBrowseHistory history = new UsrBrowseHistory();
         prepareCreate(history, com.baomidou.mybatisplus.core.toolkit.IdWorker.getId(), now);
-        history.setUserId(query.getUserId());
+        history.setUserId(userId);
         history.setProductId(productId);
         history.setSkuId(null);
         history.setStationId(query.getStationId());

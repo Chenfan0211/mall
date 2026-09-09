@@ -16,6 +16,7 @@ import com.mall.finance.entity.FinSupplierSettlement;
 import com.mall.finance.mapper.FinReconciliationBatchMapper;
 import com.mall.finance.mapper.FinSupplierSettlementMapper;
 import java.util.List;
+import com.mall.finance.entity.FinReconciliationBatch;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -89,5 +90,18 @@ class SettlementServiceImplTest {
         when(reconciliationBatchMapper.selectById(790999L)).thenReturn(null);
 
         assertThrows(BusinessException.class, () -> settlementService.getReconciliationBatch(790999L));
+    }
+
+    @Test
+    void createDailyReconciliationBatchesCreatesEachChannelOnce() {
+        when(reconciliationBatchMapper.selectOne(any())).thenReturn(null);
+
+        assertEquals(4, settlementService.createDailyReconciliationBatches("JOB-RECON-20260902"));
+
+        final org.mockito.ArgumentCaptor<FinReconciliationBatch> batches =
+                org.mockito.ArgumentCaptor.forClass(FinReconciliationBatch.class);
+        org.mockito.Mockito.verify(reconciliationBatchMapper, org.mockito.Mockito.times(4)).insert(batches.capture());
+        assertEquals(List.of(1L, 2L, 3L, 4L),
+                batches.getAllValues().stream().map(FinReconciliationBatch::getChannelType).toList());
     }
 }

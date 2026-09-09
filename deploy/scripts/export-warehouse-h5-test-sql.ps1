@@ -1,6 +1,7 @@
 param(
     [string]$SqlFile = "Sql/mall.sql",
-    [string]$OutputFile = "Sql/warehouse-h5-test-data-20260629.sql"
+    [string]$OutputFile = "Sql/warehouse-h5-test-data-20260629.sql",
+    [string]$ServerHost = $(if ($env:SERVER_PUBLIC_HOST) { $env:SERVER_PUBLIC_HOST } else { "localhost" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,7 +45,7 @@ for ($i = $start + 1; $i -lt $lines.Count; $i++) {
 
 $block = @(
     "-- Warehouse H5 test data exported from $SqlFile"
-    "-- Import this after the base schema/data when validating http://192.168.28.242/warehouse/"
+    "-- Import this after the base schema/data when validating http://$ServerHost/warehouse/"
     "SET NAMES utf8mb4;"
     "SET FOREIGN_KEY_CHECKS = 0;"
     ""

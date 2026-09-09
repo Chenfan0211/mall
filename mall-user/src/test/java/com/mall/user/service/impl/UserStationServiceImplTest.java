@@ -2,9 +2,15 @@ package com.mall.user.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.mall.api.user.dto.UserStationDTO;
 import com.mall.api.user.vo.UserStationQueryVO;
@@ -17,8 +23,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 
 @ExtendWith(MockitoExtension.class)
 class UserStationServiceImplTest {
@@ -55,7 +63,39 @@ class UserStationServiceImplTest {
     }
 
     @Test
+    void pageStations_withPeriodExcludesUnavailableStations() {
+        TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "test"),
+                UsrStation.class);
+        final UserStationQueryVO query = new UserStationQueryVO();
+        query.setPeriodId(750001L);
+        final Page<UsrStation> page = Page.of(1L, 20L);
+        page.setTotal(0L);
+        page.setRecords(List.of());
+        when(stationMapper.selectPage(any(), any())).thenReturn(page);
+
+        userStationService.pageStations(query);
+
+        @SuppressWarnings("rawtypes")
+        final ArgumentCaptor<Wrapper> wrapper = ArgumentCaptor.forClass(Wrapper.class);
+        verify(stationMapper).selectPage(any(), wrapper.capture());
+        assertTrue(wrapper.getValue().getCustomSqlSegment().contains("usr_station_period_availability"));
+        assertTrue(((AbstractWrapper<?, ?, ?>) wrapper.getValue())
+                .getParamNameValuePairs().containsValue(750001L));
+    }
+
+    @Test
     void getStation_nullId_throwParamError() {
         assertThrows(BusinessException.class, () -> userStationService.getStation(null));
     }
+
+    @Test
+    void getStation_closedStationIsNotExposedToClient() {
+        final UsrStation station = new UsrStation();
+        station.setId(720001L);
+        station.setStatus(2L);
+        when(stationMapper.selectById(720001L)).thenReturn(station);
+
+        assertThrows(BusinessException.class, () -> userStationService.getStation(720001L));
+    }
+
 }

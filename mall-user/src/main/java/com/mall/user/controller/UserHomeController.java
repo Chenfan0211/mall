@@ -5,6 +5,7 @@ import com.mall.api.user.dto.UserHomeAssetDTO;
 import com.mall.api.user.vo.UserHomeAssetQueryVO;
 import com.mall.api.user.vo.UserHomeQueryVO;
 import com.mall.common.result.Result;
+import com.mall.common.security.CurrentUser;
 import com.mall.user.service.UserHomeService;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
@@ -25,7 +26,7 @@ public class UserHomeController {
 
     @GetMapping("/summary")
     public Result<UserHomeDTO> getHome(@Valid final UserHomeQueryVO query) {
-        return Result.success(userHomeService.getHome(query));
+        return Result.success(userHomeService.getHome(CurrentUser.requireId(), query));
     }
 
     @GetMapping("/assets")

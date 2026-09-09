@@ -1,7 +1,7 @@
 <template>
   <view class="activity-page shop-page" data-m-page="activity">
     <view class="activity-nav">
-      <button class="activity-back" @click="goHome">‹</button>
+      <button class="uni-inline-bold activity-back" @click="goHome">‹</button>
       <view class="activity-title">{{ activityTitle }}</view>
       <view class="activity-menu">••• ◎</view>
     </view>
@@ -9,13 +9,13 @@
     <view v-if="activityImageUrl" class="activity-hero">
       <view class="activity-hero-img" :style="backgroundImageStyle(activityImageUrl)" />
       <view class="activity-hero-text">
-        <b>{{ activityHeroTitle }}</b>
-        <span>{{ activitySubTitle }}</span>
+        <b class="uni-inline-bold">{{ activityHeroTitle }}</b>
+        <span class="uni-inline-text">{{ activitySubTitle }}</span>
       </view>
     </view>
 
     <view class="product-sort-card">
-      <b>排序</b>
+      <b class="uni-inline-bold">排序</b>
       <view>
         <button v-for="item in sortTabs" :key="item" :class="{ active: activeSort === item }" @click="activeSort = item">
           {{ item }}
@@ -34,30 +34,30 @@
         <view class="shop-product-media">
           <view class="shop-product-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
           <button
-            class="product-fav-btn"
+            class="uni-inline-bold product-fav-btn"
             :class="{ active: state.favorites.has(item.productId) }"
             @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
           >
             {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
           </button>
-          <span class="shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
+          <span class="uni-inline-text shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
         </view>
         <view class="shop-product-info">
-          <h4>{{ item.productName }}</h4>
+          <h4 class="uni-heading-4">{{ item.productName }}</h4>
           <view class="shop-product-spec">{{ productSpecText(item) }}</view>
           <view class="shop-product-foot">
             <view class="price-block">
               <view class="price-row">
-                <span class="shop-price">¥{{ item.salePrice }}</span>
-                <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+                <span class="uni-inline-text shop-price">¥{{ item.salePrice }}</span>
+                <span v-if="productOldPrice(item)" class="uni-inline-text old-price">¥{{ productOldPrice(item) }}</span>
               </view>
               <view class="shop-sale-meta">
-                <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
-                <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+                <span class="uni-inline-text sold-count">已售{{ item.soldQty || 0 }}</span>
+                <span class="uni-inline-text sale-stock"><b class="uni-inline-bold">{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
               </view>
             </view>
             <button
-              class="round-add"
+              class="uni-inline-bold round-add"
               :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
               @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)"
             >
@@ -340,13 +340,13 @@ onMounted(() => {
   text-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.28);
 }
 
-.activity-hero-text b {
+.activity-hero-text .uni-inline-bold {
   font-size: 44rpx;
   font-weight: 900;
   line-height: 1.1;
 }
 
-.activity-hero-text span {
+.activity-hero-text .uni-inline-text {
   font-size: 26rpx;
   font-weight: 700;
 }
@@ -362,7 +362,7 @@ onMounted(() => {
   box-shadow: 0 2rpx 10rpx rgba(16, 24, 40, 0.04);
 }
 
-.product-sort-card b {
+.product-sort-card .uni-inline-bold {
   color: #172033;
   font-size: 26rpx;
   font-weight: 900;
@@ -493,7 +493,7 @@ onMounted(() => {
   padding: 16rpx 18rpx 18rpx;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   display: -webkit-box;
   overflow: hidden;
   min-height: 74rpx;
@@ -559,7 +559,7 @@ onMounted(() => {
   margin-top: 8rpx;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   min-height: 0;
   padding: 0;
   color: $c-muted;
@@ -571,7 +571,7 @@ onMounted(() => {
 }
 
 .shop-sale-meta .sale-stock,
-.shop-sale-meta b {
+.shop-sale-meta .uni-inline-bold {
   color: #3f8f6b;
   font-weight: 800;
 }

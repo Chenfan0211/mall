@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 @Validated
 @RestController
@@ -52,5 +54,14 @@ public class SettlementController {
     @PreAuthorize("hasAuthority('finance:reconciliation:view')")
     public Result<ReconciliationBatchDTO> getReconciliationBatch(@PathVariable final Long id) {
         return Result.success(settlementService.getReconciliationBatch(id));
+    }
+
+    /** Signed mall-job command; batch creation remains owned by Finance. */
+    @PostMapping("/reconciliations/internal/create")
+    @PreAuthorize("hasAuthority('finance:reconciliation:create-internal')")
+    public Result<Integer> createReconciliationBatches(
+            @RequestBody final java.util.Map<String, String> request) {
+        final String idempotentKey = request == null ? null : request.get("idempotentKey");
+        return Result.success(settlementService.createDailyReconciliationBatches(idempotentKey));
     }
 }

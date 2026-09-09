@@ -11,8 +11,10 @@ import java.util.List;
 public class LoginDTO implements Serializable {
 
     private String accessToken;
+    private String refreshToken;
     private String tokenType;
     private Long expiresIn;
+    private String environmentMode;
     private AccountDTO account;
     private List<RoleDTO> roles = new ArrayList<>();
     private List<MenuDTO> menus = new ArrayList<>();
@@ -27,6 +29,10 @@ public class LoginDTO implements Serializable {
         this.accessToken = accessToken;
     }
 
+    public String getRefreshToken() { return refreshToken; }
+
+    public void setRefreshToken(final String refreshToken) { this.refreshToken = refreshToken; }
+
     public String getTokenType() {
         return tokenType;
     }
@@ -37,6 +43,14 @@ public class LoginDTO implements Serializable {
 
     public Long getExpiresIn() {
         return expiresIn;
+    }
+
+    public String getEnvironmentMode() {
+        return environmentMode;
+    }
+
+    public void setEnvironmentMode(final String environmentMode) {
+        this.environmentMode = environmentMode;
     }
 
     public void setExpiresIn(final Long expiresIn) {

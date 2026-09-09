@@ -37,10 +37,7 @@
           <template #default="{ row }"><BTag :text="statusText[row.status] || row.status" :type="statusType(row.status)" /></template>
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <span class="lnk" @click="act(row, '处理')">处理</span>
-            <span class="lnk" @click="act(row, '关闭')">关闭</span>
-          </template>
+          <template #default>—</template>
         </el-table-column>
       </el-table>
       <div class="pager">
@@ -57,8 +54,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BTag, BKpiCard } from '@/components/common';
 import { pageOperationExceptions, getOperationDashboardSummary, type ExceptionRecordDTO } from '@/api/dashboard';
 
@@ -108,8 +105,6 @@ async function load() {
 }
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.sourceModule = undefined; filter.priority = filter.status = undefined; query.pageNum = 1; load(); }
-function act(row: ExceptionRecordDTO, label: string) { ElMessage.info(`${label}：${row.title}（待接异常处理接口）`); }
-
 onMounted(load);
 </script>
 

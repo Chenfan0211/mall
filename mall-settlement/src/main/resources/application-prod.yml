@@ -1,0 +1,19 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+payment:
+  callback:
+    require-signature: ${PAYMENT_CALLBACK_REQUIRE_SIGNATURE:true}
+    test-profile: ${PAYMENT_CALLBACK_TEST_PROFILE:false}
+    secret: ${PAYMENT_CALLBACK_SECRET:}
+    timestamp-tolerance-seconds: ${PAYMENT_CALLBACK_TIMESTAMP_TOLERANCE_SECONDS:300}
+  wechat:
+    enabled: ${WECHAT_PAY_ENABLED:false}
+
+mall:
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:true}
+      name-server: ${ROCKETMQ_NAMESRV_ADDR:mall-rocketmq-namesrv:9876}

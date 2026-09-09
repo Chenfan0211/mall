@@ -7,7 +7,7 @@
       </view>
       <view class="category-bar">
         <view class="category-station" @click="stationSheetVisible = true">
-          <span>自提点 中轮 - {{ state.station.name }}</span>
+          <span class="uni-inline-text">自提点 中轮 - {{ state.station.name }}</span>
         </view>
         <view class="shop-search" @click="openSearch">搜索</view>
       </view>
@@ -20,14 +20,14 @@
           @click="selectCategory(item.id)"
         >
           <view class="cat-img" :style="backgroundImageStyle(item.imageUrl)" />
-          <span class="cat-name">{{ shortCategoryName(item.label) }}</span>
+          <span class="uni-inline-text cat-name">{{ shortCategoryName(item.label) }}</span>
         </view>
       </scroll-view>
     </view>
 
     <view v-if="state.station.status !== 1" class="station-alert">
       <text>{{ state.station.abnormalReason || '当前自提点暂不可选，请重新选择自提点' }}</text>
-      <button class="plain small" @click="stationSheetVisible = true">重新选择</button>
+      <button class="uni-inline-bold plain small" @click="stationSheetVisible = true">重新选择</button>
     </view>
 
     <view class="category-layout">
@@ -47,7 +47,7 @@
           <button
             v-for="item in subCategoryCards"
             :key="item.id"
-            class="sub-cat-chip"
+            class="uni-inline-bold sub-cat-chip"
             :class="{ active: activeSubCategoryId === item.id }"
             @click="selectSubCategory(item.id)"
           >
@@ -59,7 +59,7 @@
           <button
             v-for="item in sortOptions"
             :key="item.field"
-            class="sort-chip"
+            class="uni-inline-bold sort-chip"
             :class="{ active: activeSortField === item.field }"
             @click="selectSort(item.field)"
           >
@@ -82,32 +82,32 @@
             <view class="cat-product-media">
               <view class="cat-product-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
               <button
-                class="product-fav-btn"
+                class="uni-inline-bold product-fav-btn"
                 :class="{ active: state.favorites.has(item.productId) }"
                 @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
               >
                 {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
               </button>
-              <span class="shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
+              <span class="uni-inline-text shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
             </view>
             <view class="cat-product-info">
-              <h4>{{ item.productName }}</h4>
+              <h4 class="uni-heading-4">{{ item.productName }}</h4>
               <view class="shop-product-spec">{{ productSpecText(item) }}</view>
               <view class="shop-product-foot">
                 <view class="price-block">
                   <view class="price-row">
-                    <span class="shop-price">¥{{ item.salePrice }}</span>
-                    <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+                    <span class="uni-inline-text shop-price">¥{{ item.salePrice }}</span>
+                    <span v-if="productOldPrice(item)" class="uni-inline-text old-price">¥{{ productOldPrice(item) }}</span>
                   </view>
                   <view class="shop-sale-meta">
-                    <span v-if="Number(item.soldQty || 0) > 0" class="sold-count">已售{{ item.soldQty }}</span>
-                    <span class="sale-stock">
-                      <b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b>
+                    <span v-if="Number(item.soldQty || 0) > 0" class="uni-inline-text sold-count">已售{{ item.soldQty }}</span>
+                    <span class="uni-inline-text sale-stock">
+                      <b class="uni-inline-bold">{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b>
                     </span>
                   </view>
                 </view>
                 <button
-                  class="round-add"
+                  class="uni-inline-bold round-add"
                   :disabled="isSoldout(item)"
                   :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
                   @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : handleAddProduct(item)"
@@ -263,7 +263,6 @@ async function loadProducts() {
                 pageNum: 1,
                 pageSize: 20,
                 categoryId: queryCategoryId.value,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
                 sortField: activeSortField.value,
@@ -419,14 +418,14 @@ watch(
   box-shadow: 0 12rpx 28rpx rgba(132, 52, 28, 0.12);
 }
 
-.category-station span {
+.category-station .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.category-station span {
+.category-station .uni-inline-text {
   color: #6d2b1f;
   font-size: 28rpx;
   font-weight: 900;
@@ -715,7 +714,7 @@ watch(
   padding: 2rpx 0;
 }
 
-.cat-product h4 {
+.cat-product .uni-heading-4 {
   display: -webkit-box;
   max-width: 100%;
   margin: 0;
@@ -783,8 +782,8 @@ watch(
   overflow: hidden;
 }
 
-.shop-sale-meta span,
-.shop-sale-meta b {
+.shop-sale-meta .uni-inline-text,
+.shop-sale-meta .uni-inline-bold {
   display: inline-flex;
   align-items: center;
   min-height: 0;
@@ -801,7 +800,7 @@ watch(
 }
 
 .shop-sale-meta .sale-stock,
-.shop-sale-meta .sale-stock b {
+.shop-sale-meta .sale-stock .uni-inline-bold {
   padding: 0;
   color: #3f8f6b;
   font-weight: 800;

@@ -6,7 +6,7 @@
         <text>{{ profile.name }}</text>
       </view>
       <text class="eyebrow">库存查询</text>
-      <text class="title">{{ profile.key === 'manager' ? '仓库商品与库存盘点' : 'SKU、批次、库位和库存状态' }}</text>
+      <text class="title">SKU、批次、库位和库存状态</text>
     </view>
 
     <view v-if="!allowed" class="section denied-card">
@@ -22,35 +22,11 @@
           </view>
         </view>
         <view class="quick-grid">
-          <button class="quick-card" :class="{ active: inventoryMode === 'list' }" @click="inventoryMode = 'list'"><text>仓库商品</text></button>
-          <button class="quick-card" :class="{ active: inventoryMode === 'create' }" @click="openStocktake"><text>新增盘点单</text></button>
+          <button class="quick-card active"><text>仓库商品</text></button>
         </view>
       </view>
 
-      <view v-if="inventoryMode === 'create'" class="section stocktake-panel">
-        <view class="section-head">
-          <view>
-            <text class="section-title">新增盘点单</text>
-          </view>
-          <text class="data-source-chip">{{ selectedStocktakeRows.length }} 个商品</text>
-        </view>
-        <view class="stocktake-list">
-          <view v-for="item in filteredRows" :key="item.id" class="stocktake-row" :class="{ selected: isStocktakeSelected(item.id) }">
-            <button class="stocktake-check" @click="toggleStocktake(item.id)">{{ isStocktakeSelected(item.id) ? '✓' : '+' }}</button>
-            <view class="stocktake-info">
-              <text>{{ item.title }}</text>
-              <text>{{ item.sku }} · {{ item.batch }} · {{ item.location }}</text>
-            </view>
-            <view class="stocktake-qty">
-              <text>账面 {{ item.inStock }}</text>
-              <input :disabled="!isStocktakeSelected(item.id)" :value="stocktakeQty[item.id] ?? item.inStock" type="number" @input="setStocktakeQty(item.id, $event)" />
-            </view>
-          </view>
-        </view>
-        <button class="primary full-btn" :disabled="selectedStocktakeRows.length === 0" @click="submitStocktake">提交盘点单</button>
-      </view>
-
-      <view v-if="inventoryMode === 'list'" class="section inventory-summary">
+      <view class="section inventory-summary">
         <view>
           <text>{{ filteredRows.length }}</text>
           <text>库存批次</text>
@@ -65,7 +41,7 @@
         </view>
       </view>
 
-      <view v-if="inventoryMode === 'list'" class="filter-bar inventory-filter">
+      <view class="filter-bar inventory-filter">
         <view class="search-box">
           <text>⌕</text>
           <input v-model="keyword" placeholder="搜索 SKU、批次、库区、库位" />
@@ -75,7 +51,7 @@
         </picker>
       </view>
 
-      <view v-if="inventoryMode === 'list'" class="inventory-list">
+      <view class="inventory-list">
         <view v-for="item in filteredRows" :key="item.id" class="inventory-card warehouse-stock-card">
           <view class="inventory-head">
             <view>
@@ -129,7 +105,6 @@ import {
     canViewInventory,
     getCurrentRole,
     getRoleProfile,
-    inventoryRows,
     loadWarehouseInventory,
     type InventoryRow,
     type RoleProfile
@@ -137,13 +112,10 @@ import {
 
 const profile = ref<RoleProfile>(getRoleProfile());
 const allowed = ref(true);
-const rows = ref<InventoryRow[]>(inventoryRows);
+const rows = ref<InventoryRow[]>([]);
 const operations = ref<string[]>([]);
 const keyword = ref('');
 const statusFilter = ref('全部');
-const inventoryMode = ref<'list' | 'create'>('list');
-const stocktakeQty = ref<Record<string, number>>({});
-const selectedStocktakeIds = ref<string[]>([]);
 const statusOptions = ['全部', '可售', '待上架', '待确认库存', '冻结', '锁定'];
 
 const waitPutaway = computed(() => rows.value.filter((item) => item.status === '待上架').length);
@@ -156,8 +128,6 @@ const filteredRows = computed(() => {
         return [item.title, item.sku, item.batch, item.zone, item.location, item.status].join(' ').toLowerCase().includes(q);
     });
 });
-const selectedStocktakeRows = computed(() => rows.value.filter((item) => selectedStocktakeIds.value.includes(item.id)));
-
 async function loadData() {
     const role = getCurrentRole();
     profile.value = getRoleProfile(role);
@@ -167,9 +137,15 @@ async function loadData() {
         operations.value = [];
         return;
     }
-    const dashboard = await loadWarehouseInventory();
-    rows.value = dashboard.rows;
-    operations.value = dashboard.operations;
+    rows.value = [];
+    operations.value = [];
+    try {
+        const dashboard = await loadWarehouseInventory();
+        rows.value = dashboard.rows;
+        operations.value = dashboard.operations;
+    } catch (error) {
+        console.error('[warehouse-h5] 库存加载失败', error);
+    }
 }
 
 function goTasks() {
@@ -180,54 +156,10 @@ function setStatus(event: { detail: { value: number } }) {
     statusFilter.value = statusOptions[event.detail.value] || '全部';
 }
 
-function openStocktake() {
-    inventoryMode.value = 'create';
-    if (selectedStocktakeIds.value.length === 0) {
-        selectedStocktakeIds.value = rows.value.slice(0, 3).map((item) => item.id);
-        stocktakeQty.value = Object.fromEntries(rows.value.slice(0, 3).map((item) => [item.id, item.inStock]));
-    }
-}
-
-function isStocktakeSelected(id: string) {
-    return selectedStocktakeIds.value.includes(id);
-}
-
-function toggleStocktake(id: string) {
-    if (isStocktakeSelected(id)) {
-        selectedStocktakeIds.value = selectedStocktakeIds.value.filter((item) => item !== id);
-        return;
-    }
-    selectedStocktakeIds.value = [...selectedStocktakeIds.value, id];
-    const row = rows.value.find((item) => item.id === id);
-    stocktakeQty.value = { ...stocktakeQty.value, [id]: row?.inStock || 0 };
-}
-
-function setStocktakeQty(id: string, event: Event) {
-    const value = Number((event.target as HTMLInputElement).value || 0);
-    stocktakeQty.value = { ...stocktakeQty.value, [id]: value };
-}
-
-function submitStocktake() {
-    if (selectedStocktakeRows.value.length === 0) return;
-    const no = `STK-${Date.now().toString().slice(-8)}`;
-    operations.value = [
-        `${no} 已提交，${selectedStocktakeRows.value.length} 个商品进入待确认库存。`,
-        ...operations.value
-    ].slice(0, 8);
-    inventoryMode.value = 'list';
-    selectedStocktakeIds.value = [];
-    stocktakeQty.value = {};
-    uni.showToast({ title: '盘点单已提交', icon: 'none' });
-}
-
 function statusMatches(item: InventoryRow) {
     if (statusFilter.value === '锁定') return item.locked > 0;
     if (statusFilter.value === '冻结') return item.frozen > 0 || item.status === '冻结';
     return item.status === statusFilter.value;
-}
-
-function toast(title: string) {
-    uni.showToast({ title, icon: 'none' });
 }
 
 onShow(loadData);

@@ -29,6 +29,9 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.HashSet;
+import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 
 @Service
 @Transactional(readOnly = true)
@@ -163,19 +166,36 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
         if (!StringUtils.hasText(bizNo) || items == null || items.isEmpty()) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "业务编号和锁定明细不能为空");
         }
+        final Set<Long> requestedSkus = new HashSet<>();
+        final java.util.Map<Long, Long> requested = new java.util.LinkedHashMap<>();
+        for (final InventoryLockCommandVO item : items) {
+            if (item == null || item.getSkuId() == null || item.getSkuId() <= 0L
+                    || item.getQuantity() == null || item.getQuantity() <= 0L) {
+                throw new BusinessException(CommonErrorCode.PARAM_ERROR, "库存锁定数量必须大于0");
+            }
+            if (!requestedSkus.add(item.getSkuId())) {
+                throw new BusinessException(CommonErrorCode.PARAM_ERROR,
+                        "同一锁定请求不能重复包含 SKU: " + item.getSkuId());
+            }
+            requested.put(item.getSkuId(), item.getQuantity());
+        }
         final List<WmsInventoryLock> existing = inventoryLockMapper.selectList(new LambdaQueryWrapper<WmsInventoryLock>()
                 .eq(WmsInventoryLock::getBizNo, bizNo).eq(WmsInventoryLock::getBizType, BIZ_ORDER));
         if (!existing.isEmpty()) {
             if (existing.stream().anyMatch(lock -> Objects.equals(lock.getLockStatus(), RELEASED))) {
                 throw new BusinessException(CommonErrorCode.CONFLICT, "库存锁定已释放，不能重复锁定");
             }
+            final java.util.Map<Long, Long> locked = new java.util.LinkedHashMap<>();
+            for (final WmsInventoryLock row : existing) {
+                locked.merge(row.getSkuId(), row.getLockQty(), Long::sum);
+            }
+            if (!locked.equals(requested)) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "订单库存锁定幂等参数冲突");
+            }
             return InventoryLockResult.success(bizNo, existing.stream().map(wmsConvert::toInventoryLockDTO).toList());
         }
         final List<InventoryLockDTO> result = new ArrayList<>();
         for (final InventoryLockCommandVO item : items) {
-            if (item == null || item.getSkuId() == null || item.getQuantity() == null || item.getQuantity() <= 0) {
-                throw new BusinessException(CommonErrorCode.PARAM_ERROR, "库存锁定数量必须大于0");
-            }
             final WmsInventory inventory = inventoryMapper.selectAvailableForUpdate(item.getSkuId(), item.getQuantity());
             if (inventory == null || inventoryMapper.lockAvailable(inventory.getId(), item.getQuantity()) != 1) {
                 throw new BusinessException(CommonErrorCode.CONFLICT, "SKU库存不足: " + item.getSkuId());
@@ -194,7 +214,23 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
             lock.setLockStatus(LOCKING);
             lock.setCreateTime(now);
             lock.setUpdateTime(now);
-            inventoryLockMapper.insert(lock);
+            try {
+                inventoryLockMapper.insert(lock);
+            } catch (DuplicateKeyException duplicate) {
+                // Another request with the same business key won the unique lock_no race.
+                // Return its complete lock set so callers receive the original idempotent result.
+                final List<WmsInventoryLock> concurrent = inventoryLockMapper.selectList(
+                        new LambdaQueryWrapper<WmsInventoryLock>()
+                                .eq(WmsInventoryLock::getBizNo, bizNo)
+                                .eq(WmsInventoryLock::getBizType, BIZ_ORDER)
+                                .eq(WmsInventoryLock::getDeleted, 0L));
+                if (!concurrent.isEmpty()
+                        && concurrent.stream().noneMatch(row -> Objects.equals(row.getLockStatus(), RELEASED))) {
+                    return InventoryLockResult.success(bizNo, concurrent.stream().map(wmsConvert::toInventoryLockDTO).toList());
+                }
+                throw duplicate;
+            }
+            writeInventoryLog(lock, 10L, item.getQuantity(), "订单锁定库存");
             final InventoryLockDTO dto = wmsConvert.toInventoryLockDTO(lock);
             result.add(dto == null ? new InventoryLockDTO() : dto);
         }
@@ -205,6 +241,18 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
     @Transactional
     public void release(final String bizNo) {
         final List<WmsInventoryLock> locks = activeLocks(bizNo);
+        releaseLocks(locks);
+    }
+
+    @Override
+    @Transactional
+    public int releaseOrphanLocks() {
+        final List<WmsInventoryLock> locks = inventoryLockMapper.selectOrphanActiveForUpdate();
+        releaseLocks(locks);
+        return locks.size();
+    }
+
+    private void releaseLocks(final List<WmsInventoryLock> locks) {
         for (final WmsInventoryLock lock : locks) {
             if (inventoryMapper.releaseLocked(lock.getInventoryId(), lock.getLockQty()) != 1) {
                 throw new BusinessException(CommonErrorCode.CONFLICT, "库存释放失败: " + lock.getLockNo());
@@ -213,6 +261,7 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
             lock.setLockStatus(RELEASED);
             lock.setUpdateTime(LocalDateTime.now());
             inventoryLockMapper.updateById(lock);
+            writeInventoryLog(lock, 20L, lock.getLockQty(), "订单取消释放库存");
         }
     }
 
@@ -227,6 +276,7 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
             lock.setLockStatus(SOLD);
             lock.setUpdateTime(LocalDateTime.now());
             inventoryLockMapper.updateById(lock);
+            writeInventoryLog(lock, 30L, lock.getLockQty(), "支付成功确认售出");
         }
     }
 
@@ -234,9 +284,24 @@ public class WmsInventoryServiceImpl extends WmsReadSupport implements WmsInvent
         if (!StringUtils.hasText(bizNo)) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "业务编号不能为空");
         }
-        return inventoryLockMapper.selectList(new LambdaQueryWrapper<WmsInventoryLock>()
-                .eq(WmsInventoryLock::getBizNo, bizNo).eq(WmsInventoryLock::getBizType, BIZ_ORDER)
-                .eq(WmsInventoryLock::getLockStatus, LOCKING));
+        return inventoryLockMapper.selectActiveByBizNoForUpdate(bizNo);
+    }
+
+    private void writeInventoryLog(final WmsInventoryLock lock, final Long changeType,
+            final Long quantity, final String remark) {
+        final WmsInventoryLog log = new WmsInventoryLog();
+        log.setId(IdWorker.getId());
+        log.setLogNo("WMS-INV-" + IdWorker.getIdStr());
+        log.setWarehouseId(lock.getWarehouseId());
+        log.setSkuId(lock.getSkuId());
+        log.setChangeType(changeType);
+        log.setChangeQty(quantity);
+        log.setBizType("ORDER");
+        log.setBizNo(lock.getBizNo());
+        log.setRemark(remark);
+        log.setCreateTime(LocalDateTime.now());
+        log.setUpdateTime(log.getCreateTime());
+        inventoryLogMapper.insert(log);
     }
 
     private WmsInventoryQueryVO safeQuery(final WmsInventoryQueryVO query) {

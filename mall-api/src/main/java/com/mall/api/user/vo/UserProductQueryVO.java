@@ -5,7 +5,6 @@ import java.time.LocalDate;
 
 public class UserProductQueryVO extends PageQuery {
 
-    private Long userId;
     private Long cityId;
     private Long stationId;
     private Long categoryId;
@@ -17,14 +16,6 @@ public class UserProductQueryVO extends PageQuery {
     private String sortOrder;
     private Boolean hasImage;
     private Boolean mergeSku;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public Long getCityId() {
         return cityId;

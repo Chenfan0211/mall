@@ -1,7 +1,6 @@
 package com.mall.station.service;
 
 import com.mall.api.operation.dto.ExceptionRecordDTO;
-import com.mall.api.station.vo.StationArrivalConfirmVO;
 import com.mall.api.station.vo.StationExceptionSubmitVO;
 import com.mall.api.station.vo.StationPickupConfirmVO;
 import com.mall.api.station.dto.StationWorkbenchDTO;
@@ -27,8 +26,6 @@ public interface StationOrderService {
 
     OrderItemDTO getOrderItem(Long id);
 
-    OrderItemDTO confirmPickup(Long id, StationPickupConfirmVO request);
-
     OrderItemDTO confirmPickup(Long orderId, Long itemId, StationPickupConfirmVO request);
 
     PageResult<DeliveryOrderDTO> pageDeliveryOrders(StationDeliveryQueryVO query);
@@ -38,8 +35,6 @@ public interface StationOrderService {
     PageResult<DeliveryStationDTO> pageDeliveryStations(StationDeliveryQueryVO query);
 
     DeliveryStationDTO getDeliveryStation(Long id);
-
-    DeliveryStationDTO confirmArrival(Long id, StationArrivalConfirmVO request);
 
     PageResult<ReturnHandoverDTO> pageReturnHandovers(StationDeliveryQueryVO query);
 

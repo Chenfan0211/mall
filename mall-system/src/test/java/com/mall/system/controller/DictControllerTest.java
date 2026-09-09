@@ -48,11 +48,14 @@ class DictControllerTest {
     }
 
     @Test
-    void listItems_missingDictCode_returnParamError() throws Exception {
+    void listItems_missingDictCode_returnAllItems() throws Exception {
+        when(dictService.listItems(any(DictItemQueryVO.class))).thenReturn(List.of());
+
         mockMvc.perform(get("/api/system/dicts/items")
                         .with(user("tester").authorities(() -> "system:dict:view")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("400"))
-                .andExpect(jsonPath("$.message").value("dictCode:字典编码不能为空"));
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 }

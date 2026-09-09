@@ -1,0 +1,49 @@
+{
+  "environmentMode": "SANDBOX",
+  "login": {
+    "alias": "buyer-a",
+    "deviceIdempotentKey": "sandbox-e2e-device"
+  },
+  "fixture": {
+    "productId": 1
+  },
+  "actors": {
+    "picker": { "username": "test_wms_picker", "password": "replace-in-ci", "portalCode": "warehouse-h5", "expectedSubjectType": 3, "expectedSubjectId": 50001 },
+    "loader": { "username": "test_wms_loader", "password": "replace-in-ci", "portalCode": "warehouse-h5", "expectedSubjectType": 3, "expectedSubjectId": 50001 },
+    "driver": { "username": "test_wms_driver", "password": "replace-in-ci", "portalCode": "warehouse-h5", "expectedSubjectType": 3, "expectedSubjectId": 50001 },
+    "station": { "username": "test_station", "password": "replace-in-ci", "portalCode": "role-workbench-h5", "expectedSubjectType": 4, "expectedSubjectId": 720001 },
+    "finance": { "username": "test_finance", "password": "replace-in-ci", "portalCode": "admin", "expectedSubjectType": 1 },
+    "aftersale": { "username": "test_platform_admin", "password": "replace-in-ci", "portalCode": "admin", "expectedSubjectType": 1 }
+  },
+  "steps": [
+    { "name": "browse-product", "actor": "buyer", "method": "GET", "path": "/api/user/products/{productId}", "requiresSandboxAudit": false },
+    { "name": "add-cart", "actor": "buyer", "method": "POST", "path": "/api/user/cart/items", "requiresSandboxAudit": false },
+    { "name": "submit-order", "actor": "buyer", "method": "POST", "path": "/api/user/orders", "requiresSandboxAudit": false },
+    { "name": "create-payment", "actor": "buyer", "method": "POST", "path": "/api/user/orders/{orderId}/payments", "requiresSandboxAudit": false },
+    { "name": "sandbox-confirm-payment", "actor": "buyer", "method": "POST", "path": "/api/user/orders/{orderId}/payments/{payNo}/sandbox-confirm", "requiresSandboxAudit": true },
+    { "name": "query-payment", "actor": "buyer", "method": "GET", "path": "/api/user/orders/{orderId}/payments/{payNo}", "requiresSandboxAudit": true },
+    { "name": "refresh-order-status", "actor": "buyer", "method": "GET", "path": "/api/user/orders/{orderId}", "requiresSandboxAudit": false },
+    { "name": "list-order-items", "actor": "buyer", "method": "GET", "path": "/api/user/orders/items", "params": { "orderId": "{{orderId}}" }, "requiresSandboxAudit": false },
+    { "name": "discover-delivery-station", "actor": "loader", "method": "GET", "path": "/api/wms/outbound/delivery-stations/{deliveryStationId}", "requiresSandboxAudit": false },
+    { "name": "discover-delivery", "actor": "loader", "method": "GET", "path": "/api/wms/outbound/deliveries/{deliveryId}", "requiresSandboxAudit": false },
+    { "name": "discover-loading", "actor": "loader", "method": "GET", "path": "/api/wms/outbound/loading-orders/{loadingId}", "requiresSandboxAudit": false },
+    { "name": "list-picks", "actor": "picker", "method": "GET", "path": "/api/wms/outbound/picks", "params": { "waveId": "{{waveId}}" }, "requiresSandboxAudit": false },
+    { "name": "complete-pick", "actor": "picker", "method": "POST", "path": "/api/wms/outbound/picks/{pickId}/complete", "data": { "actualQty": "{{pickRequiredQty}}", "idempotentKey": "e2e-pick-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "list-rechecks", "actor": "loader", "method": "GET", "path": "/api/wms/outbound/rechecks", "params": { "outboundId": "{{outboundId}}" }, "requiresSandboxAudit": false },
+    { "name": "complete-recheck", "actor": "loader", "method": "POST", "path": "/api/wms/outbound/rechecks/{recheckId}/complete", "data": { "actualQty": "{{recheckRequiredQty}}", "idempotentKey": "e2e-recheck-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "complete-loading", "actor": "loader", "method": "POST", "path": "/api/wms/outbound/loading-orders/{loadingId}/complete", "data": { "actualQty": "{{loadingRequiredQty}}", "idempotentKey": "e2e-loading-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "confirm-outbound", "actor": "loader", "method": "POST", "path": "/api/wms/outbound/orders/{outboundId}/confirm", "data": { "idempotentKey": "e2e-outbound-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "start-delivery", "actor": "driver", "method": "POST", "path": "/api/wms/outbound/deliveries/{deliveryId}/start", "data": { "idempotentKey": "e2e-start-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "arrive-station", "actor": "driver", "method": "POST", "path": "/api/wms/outbound/delivery-stations/{deliveryStationId}/arrive", "data": { "idempotentKey": "e2e-arrive-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "pickup-partial", "actor": "station", "method": "POST", "path": "/api/station/orders/{orderId}/items/{orderItemId1}/pickup", "data": { "pickedQty": "{{orderItemQty1}}", "deliveryStationId": "{{deliveryStationId}}", "idempotentKey": "e2e-pickup-1-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "verify-order-partial", "actor": "buyer", "method": "GET", "path": "/api/user/orders/{orderId}", "requiresSandboxAudit": false },
+    { "name": "pickup-complete", "actor": "station", "method": "POST", "path": "/api/station/orders/{orderId}/items/{orderItemId2}/pickup", "data": { "pickedQty": "{{orderItemQty2}}", "deliveryStationId": "{{deliveryStationId}}", "idempotentKey": "e2e-pickup-2-{orderId}" }, "requiresSandboxAudit": false },
+    { "name": "verify-order-complete", "actor": "buyer", "method": "GET", "path": "/api/user/orders/{orderId}", "requiresSandboxAudit": false },
+    { "name": "query-order-split", "actor": "finance", "method": "GET", "path": "/api/finance/commissions/splits", "params": { "orderId": "{{orderId}}" }, "requiresSandboxAudit": false },
+    { "name": "apply-aftersale", "actor": "buyer", "method": "POST", "path": "/api/user/after-sales", "data": { "orderItemId": "{{orderItemId1}}", "afterSaleType": 1, "applyQty": 1, "refundAmount": "{{refundAmount}}", "applyReason": "Sandbox E2E refund" }, "requiresSandboxAudit": false },
+    { "name": "approve-aftersale", "actor": "aftersale", "method": "POST", "path": "/api/aftersale/after-sales/{afterSaleId}/audit", "requiresSandboxAudit": false },
+    { "name": "request-refund", "actor": "aftersale", "method": "POST", "path": "/api/aftersale/after-sales/{afterSaleId}/refund", "data": { "idempotentKey": "e2e-refund-{afterSaleId}", "orderItemId": "{{orderItemId1}}", "refundQty": 1, "refundAmount": "{{refundAmount}}" }, "requiresSandboxAudit": false },
+    { "name": "query-refund", "actor": "aftersale", "method": "GET", "path": "/api/payment/refunds", "params": { "afterSaleId": "{{afterSaleId}}", "orderId": "{{orderId}}", "refundNo": "{{refundNo}}" }, "requiresSandboxAudit": true },
+    { "name": "verify-aftersale-refunded", "actor": "buyer", "method": "GET", "path": "/api/user/after-sales/{afterSaleId}", "requiresSandboxAudit": false }
+  ]
+}

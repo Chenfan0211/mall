@@ -2,15 +2,15 @@
   <view class="search-page shop-page user-search-page" data-m-page="search">
     <view class="user-search-head">
       <view class="order-nav">
-        <button class="order-back" @click="goBack">‹</button>
-        <b>搜索</b>
-        <span>商品</span>
+        <button class="uni-inline-bold order-back" @click="goBack">‹</button>
+        <b class="uni-inline-bold">搜索</b>
+        <span class="uni-inline-text">商品</span>
       </view>
       <label class="user-search-box">
-        <span>⌕</span>
+        <span class="uni-inline-text">⌕</span>
         <input
           v-model="keyword"
-          class="user-search-input"
+          class="uni-inline-icon user-search-input"
           placeholder="输入商品名称搜索"
           confirm-type="search"
           @confirm="runSearch"
@@ -19,13 +19,13 @@
     </view>
 
     <view class="search-section">
-      <h3>
+      <h3 class="uni-heading-3">
         历史搜索
         <button @click="clearHistory">一键清空</button>
       </h3>
       <view class="search-chip-row">
         <button v-for="item in state.searchHistory" :key="item" @click="selectWord(item)">
-          {{ item }}<i @click.stop="deleteHistory(item)">×</i>
+          {{ item }}<i class="uni-inline-icon" @click.stop="deleteHistory(item)">×</i>
         </button>
         <EmptyActionCard
           v-if="state.searchHistory.length === 0"
@@ -39,25 +39,25 @@
     </view>
 
     <view class="search-section">
-      <h3>热门搜索 <span>实时推荐</span></h3>
+      <h3 class="uni-heading-3">热门搜索 <span class="uni-inline-text">实时推荐</span></h3>
       <view class="search-chip-row">
         <button v-for="item in hotWords" :key="item" @click="selectWord(item)">{{ item }}</button>
       </view>
     </view>
 
     <view class="search-section">
-      <h3>联想词 <span>推荐词</span></h3>
+      <h3 class="uni-heading-3">联想词 <span class="uni-inline-text">推荐词</span></h3>
       <view class="search-suggest-list">
         <button v-for="item in suggestions" :key="item" @click="selectWord(item)">
-          {{ item }}<span>搜索</span>
+          {{ item }}<span class="uni-inline-text">搜索</span>
         </button>
       </view>
     </view>
 
     <view class="search-section" data-search-result-section>
-      <h3>{{ resultTitle }} <span>当前自提点</span></h3>
+      <h3 class="uni-heading-3">{{ resultTitle }} <span class="uni-inline-text">当前自提点</span></h3>
       <view class="product-sort-card">
-        <b>排序</b>
+        <b class="uni-inline-bold">排序</b>
         <view>
           <button v-for="item in sortTabs" :key="item" :class="{ active: activeSort === item }" @click="activeSort = item">
             {{ item }}
@@ -75,30 +75,30 @@
           <view class="shop-product-media">
             <view class="shop-product-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
             <button
-              class="product-fav-btn"
+              class="uni-inline-bold product-fav-btn"
               :class="{ active: state.favorites.has(item.productId) }"
               @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
             >
               {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
             </button>
-            <span class="shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
+            <span class="uni-inline-text shop-product-date">提货 {{ productPickupText(item.deliveryDate) }}</span>
           </view>
           <view class="shop-product-info">
-            <h4>{{ item.productName }}</h4>
+            <h4 class="uni-heading-4">{{ item.productName }}</h4>
             <view class="shop-product-spec">{{ productSpecText(item) }}</view>
             <view class="shop-product-foot">
               <view class="price-block">
                 <view class="price-row">
-                  <span class="shop-price">¥{{ item.salePrice }}</span>
-                  <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+                  <span class="uni-inline-text shop-price">¥{{ item.salePrice }}</span>
+                  <span v-if="productOldPrice(item)" class="uni-inline-text old-price">¥{{ productOldPrice(item) }}</span>
                 </view>
                 <view class="shop-sale-meta">
-                  <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
-                  <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+                  <span class="uni-inline-text sold-count">已售{{ item.soldQty || 0 }}</span>
+                  <span class="uni-inline-text sale-stock"><b class="uni-inline-bold">{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
                 </view>
               </view>
               <button
-                class="round-add"
+                class="uni-inline-bold round-add"
                 :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
                 @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : handleAddProduct(item)"
               >
@@ -125,7 +125,7 @@
     </view>
 
     <view class="search-section recommend-section">
-      <h3>无结果推荐 <span>热销商品</span></h3>
+      <h3 class="uni-heading-3">无结果推荐 <span class="uni-inline-text">热销商品</span></h3>
       <view class="search-status-card">暂无匹配商品，先看看热销推荐。</view>
       <view class="search-chip-row">
         <button v-if="hotWords.length > 0" @click="selectWord(hotWords[0])">搜索 {{ hotWords[0] }}</button>
@@ -133,10 +133,10 @@
       <view class="recommend-grid">
         <view v-for="item in recommendedProducts" :key="item.publishSkuId" class="recommend-card" @click="openDetail(item.productId)">
           <view class="recommend-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
-          <b>{{ item.productName }}</b>
-          <p>{{ productSpecText(item) }}</p>
+          <b class="uni-inline-bold">{{ item.productName }}</b>
+          <p class="uni-paragraph">{{ productSpecText(item) }}</p>
           <view class="recommend-bottom">
-            <span>¥{{ item.salePrice }}</span>
+            <span class="uni-inline-text">¥{{ item.salePrice }}</span>
             <button @click.stop="handleAddProduct(item)">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M3.5 4.5h2.4L8 15.7h9.7l2.2-7.8H7.2"></path>
@@ -212,7 +212,6 @@ async function runSearch() {
                 pageNum: 1,
                 pageSize: 20,
                 keyword: keyword.value,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id
             },
@@ -231,7 +230,6 @@ async function loadRecommendedProducts() {
             {
                 pageNum: 1,
                 pageSize: 4,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
                 mergeSku: true,
@@ -386,7 +384,7 @@ onMounted(() => {
   align-items: center;
 }
 
-.order-nav b {
+.order-nav .uni-inline-bold {
   justify-self: center;
   color: #172033;
   font-size: 34rpx;
@@ -394,7 +392,7 @@ onMounted(() => {
   line-height: 1;
 }
 
-.order-nav span {
+.order-nav .uni-inline-text {
   justify-self: end;
   color: #8c6a58;
   font-size: 26rpx;
@@ -434,7 +432,7 @@ onMounted(() => {
   box-shadow: none;
 }
 
-.user-search-box span {
+.user-search-box .uni-inline-text {
   flex: 0 0 auto;
   color: #c2412d;
   font-size: 28rpx;
@@ -463,7 +461,7 @@ onMounted(() => {
   box-shadow: 0 10rpx 26rpx rgba(126, 76, 49, 0.06);
 }
 
-.search-section h3 {
+.search-section .uni-heading-3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -473,13 +471,13 @@ onMounted(() => {
   font-weight: 900;
 }
 
-.search-section h3 span {
+.search-section .uni-heading-3 .uni-inline-text {
   color: #8c6a58;
   font-size: 26rpx;
   font-weight: 700;
 }
 
-.search-section h3 button {
+.search-section .uni-heading-3 button {
   min-height: 42rpx;
   padding: 0;
   color: #c2412d !important;
@@ -510,8 +508,8 @@ onMounted(() => {
   box-shadow: none;
 }
 
-.search-chip-row i,
-.search-chip-row :deep(i) {
+.search-chip-row .uni-inline-icon,
+.search-chip-row :deep(.uni-inline-icon) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -544,8 +542,8 @@ onMounted(() => {
   box-shadow: none;
 }
 
-.search-suggest-list span,
-.search-suggest-list :deep(span) {
+.search-suggest-list .uni-inline-text,
+.search-suggest-list :deep(.uni-inline-text) {
   color: #c2412d;
   font-size: 25rpx;
   font-weight: 900;
@@ -571,7 +569,7 @@ onMounted(() => {
   border-radius: 18rpx;
 }
 
-.product-sort-card b {
+.product-sort-card .uni-inline-bold {
   color: #172033;
   font-size: 26rpx;
 }
@@ -676,7 +674,7 @@ onMounted(() => {
   padding-right: 0;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   display: -webkit-box;
   overflow: hidden;
   margin: 0 0 8rpx;
@@ -720,7 +718,7 @@ onMounted(() => {
   margin-top: 10rpx;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   min-height: 40rpx;
   padding: 4rpx 10rpx;
   color: #5e6a60;
@@ -731,7 +729,7 @@ onMounted(() => {
   line-height: 1.25;
 }
 
-.shop-sale-meta b {
+.shop-sale-meta .uni-inline-bold {
   color: #526257;
 }
 
@@ -809,22 +807,22 @@ onMounted(() => {
   background-color: #fff4eb;
 }
 
-.recommend-card b,
-.recommend-card p {
+.recommend-card .uni-inline-bold,
+.recommend-card .uni-paragraph {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.recommend-card b {
+.recommend-card .uni-inline-bold {
   margin-top: 12rpx;
   color: #172033;
   font-size: 25rpx;
   font-weight: 900;
 }
 
-.recommend-card p {
+.recommend-card .uni-paragraph {
   margin: 6rpx 0 0;
   color: #8c6a58;
   font-size: 26rpx;
@@ -836,7 +834,7 @@ onMounted(() => {
   margin-top: 10rpx;
 }
 
-.recommend-bottom span {
+.recommend-bottom .uni-inline-text {
   color: #e60012;
   font-size: 30rpx;
   font-weight: 900;
@@ -912,7 +910,7 @@ onMounted(() => {
   font-size: 25rpx;
 }
 
-.search-section[data-search-result-section] .shop-product-info h4 {
+.search-section[data-search-result-section] .shop-product-info .uni-heading-4 {
   margin: 0 0 6rpx;
   font-size: 28rpx;
   line-height: 1.28;
@@ -954,8 +952,8 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.search-section[data-search-result-section] .shop-sale-meta span,
-.search-section[data-search-result-section] .shop-sale-meta .sale-stock b {
+.search-section[data-search-result-section] .shop-sale-meta .uni-inline-text,
+.search-section[data-search-result-section] .shop-sale-meta .sale-stock .uni-inline-bold {
   min-height: 40rpx;
   padding: 4rpx 12rpx;
   color: #a94b2a;
@@ -1094,7 +1092,7 @@ onMounted(() => {
   padding: 16rpx 18rpx 18rpx;
 }
 
-.search-section[data-search-result-section] .shop-product-info h4 {
+.search-section[data-search-result-section] .shop-product-info .uni-heading-4 {
   min-height: 74rpx;
   margin: 0;
   color: $c-text;
@@ -1140,7 +1138,7 @@ onMounted(() => {
   margin-top: 8rpx;
 }
 
-.search-section[data-search-result-section] .shop-sale-meta span {
+.search-section[data-search-result-section] .shop-sale-meta .uni-inline-text {
   min-height: 0;
   padding: 0;
   color: $c-muted;
@@ -1151,7 +1149,7 @@ onMounted(() => {
 }
 
 .search-section[data-search-result-section] .shop-sale-meta .sale-stock,
-.search-section[data-search-result-section] .shop-sale-meta b {
+.search-section[data-search-result-section] .shop-sale-meta .uni-inline-bold {
   color: #3f8f6b;
   font-weight: 800;
 }

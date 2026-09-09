@@ -7,6 +7,7 @@ import com.mall.api.wms.dto.DriverSignRecordDTO;
 import com.mall.api.wms.dto.LoadingItemDTO;
 import com.mall.api.wms.dto.LoadingOrderDTO;
 import com.mall.api.wms.dto.OutboundOrderDTO;
+import com.mall.api.wms.dto.OutboundRecheckDTO;
 import com.mall.api.wms.dto.PickItemDTO;
 import com.mall.api.wms.dto.PickTaskDTO;
 import com.mall.api.wms.dto.ReturnHandoverDTO;
@@ -16,10 +17,14 @@ import com.mall.api.wms.vo.WmsOutboundQueryVO;
 import com.mall.api.wms.vo.WmsCommandVO;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.mall.common.exception.BusinessException;
+import com.mall.common.event.EventEnvelope;
+import com.mall.common.event.OutboxPublisher;
 import com.mall.common.result.CommonErrorCode;
+import com.mall.common.security.DataScopeContext;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 import com.mall.common.page.PageResult;
 import com.mall.wms.convert.WmsConvert;
 import com.mall.wms.entity.WmsDeliveryOrder;
@@ -29,6 +34,7 @@ import com.mall.wms.entity.WmsLoadingItem;
 import com.mall.wms.entity.WmsLoadingOrder;
 import com.mall.wms.entity.WmsOperationLog;
 import com.mall.wms.entity.WmsOutboundOrder;
+import com.mall.wms.entity.WmsOutboundRecheck;
 import com.mall.wms.entity.WmsPickItem;
 import com.mall.wms.entity.WmsPickTask;
 import com.mall.wms.entity.WmsReturnHandover;
@@ -40,6 +46,7 @@ import com.mall.wms.mapper.WmsLoadingItemMapper;
 import com.mall.wms.mapper.WmsLoadingOrderMapper;
 import com.mall.wms.mapper.WmsOperationLogMapper;
 import com.mall.wms.mapper.WmsOutboundOrderMapper;
+import com.mall.wms.mapper.WmsOutboundRecheckMapper;
 import com.mall.wms.mapper.WmsPickItemMapper;
 import com.mall.wms.mapper.WmsPickTaskMapper;
 import com.mall.wms.mapper.WmsReturnHandoverMapper;
@@ -59,6 +66,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     private final WmsLoadingOrderMapper loadingOrderMapper;
     private final WmsLoadingItemMapper loadingItemMapper;
     private final WmsOutboundOrderMapper outboundOrderMapper;
+    private final WmsOutboundRecheckMapper outboundRecheckMapper;
     private final WmsDeliveryOrderMapper deliveryOrderMapper;
     private final WmsDeliveryStationMapper deliveryStationMapper;
     private final WmsDriverSignRecordMapper driverSignRecordMapper;
@@ -66,6 +74,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     private final WmsOperationLogMapper operationLogMapper;
     private final WmsConvert wmsConvert;
     private final WmsSnapshotReadService snapshotReadService;
+    private final OutboxPublisher outboxPublisher;
 
     public WmsOutboundServiceImpl(
             final WmsWaveBatchMapper waveBatchMapper,
@@ -74,19 +83,22 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
             final WmsLoadingOrderMapper loadingOrderMapper,
             final WmsLoadingItemMapper loadingItemMapper,
             final WmsOutboundOrderMapper outboundOrderMapper,
+            final WmsOutboundRecheckMapper outboundRecheckMapper,
             final WmsDeliveryOrderMapper deliveryOrderMapper,
             final WmsDeliveryStationMapper deliveryStationMapper,
             final WmsDriverSignRecordMapper driverSignRecordMapper,
             final WmsReturnHandoverMapper returnHandoverMapper,
             final WmsOperationLogMapper operationLogMapper,
             final WmsConvert wmsConvert,
-            final WmsSnapshotReadService snapshotReadService) {
+            final WmsSnapshotReadService snapshotReadService,
+            final OutboxPublisher outboxPublisher) {
         this.waveBatchMapper = waveBatchMapper;
         this.pickTaskMapper = pickTaskMapper;
         this.pickItemMapper = pickItemMapper;
         this.loadingOrderMapper = loadingOrderMapper;
         this.loadingItemMapper = loadingItemMapper;
         this.outboundOrderMapper = outboundOrderMapper;
+        this.outboundRecheckMapper = outboundRecheckMapper;
         this.deliveryOrderMapper = deliveryOrderMapper;
         this.deliveryStationMapper = deliveryStationMapper;
         this.driverSignRecordMapper = driverSignRecordMapper;
@@ -94,6 +106,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         this.operationLogMapper = operationLogMapper;
         this.wmsConvert = wmsConvert;
         this.snapshotReadService = snapshotReadService;
+        this.outboxPublisher = outboxPublisher;
     }
 
     @Override
@@ -222,6 +235,26 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     }
 
     @Override
+    public PageResult<OutboundRecheckDTO> pageOutboundRechecks(final WmsOutboundQueryVO query) {
+        final WmsOutboundQueryVO safeQuery = safeQuery(query);
+        final LambdaQueryWrapper<WmsOutboundRecheck> wrapper = new LambdaQueryWrapper<WmsOutboundRecheck>()
+                .eq(safeQuery.getOutboundId() != null, WmsOutboundRecheck::getOutboundId,
+                        safeQuery.getOutboundId())
+                .eq(safeQuery.getWarehouseId() != null, WmsOutboundRecheck::getWarehouseId,
+                        safeQuery.getWarehouseId())
+                .eq(safeQuery.getPickId() != null, WmsOutboundRecheck::getPickTaskId,
+                        safeQuery.getPickId())
+                .eq(safeQuery.getStatus() != null, WmsOutboundRecheck::getStatus, safeQuery.getStatus())
+                .orderByDesc(WmsOutboundRecheck::getId);
+        return toPage(safeQuery, outboundRecheckMapper, wrapper, wmsConvert::toOutboundRecheckDTO);
+    }
+
+    @Override
+    public OutboundRecheckDTO getOutboundRecheck(final Long id) {
+        return getById(id, outboundRecheckMapper, wmsConvert::toOutboundRecheckDTO, "OutboundRecheck");
+    }
+
+    @Override
     @Transactional
     public PickTaskDTO completePick(final Long id, final WmsCommandVO command) {
         requireCommand(command);
@@ -245,6 +278,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         task.setStatus(30L);
         task.setCompleteTime(LocalDateTime.now());
         pickTaskMapper.updateById(task);
+        createPendingRechecks(task);
         writeOperationLog(task.getWarehouseId(), command, "PICK_TASK", task.getPickNo(), before, 30L,
                 "COMPLETE_PICK");
         return wmsConvert.toPickTaskDTO(task);
@@ -252,8 +286,49 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
 
     @Override
     @Transactional
+    public OutboundRecheckDTO completeRecheck(final Long id, final WmsCommandVO command) {
+        final Long accountId = requireCommand(command);
+        final WmsOutboundRecheck recheck = outboundRecheckMapper.selectById(id);
+        if (recheck == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "出库复检记录不存在");
+        }
+        final WmsOutboundRecheck existing = outboundRecheckMapper.selectOne(new LambdaQueryWrapper<WmsOutboundRecheck>()
+                .eq(WmsOutboundRecheck::getIdempotentKey, command.getIdempotentKey()));
+        if (existing != null) {
+            if (!Objects.equals(existing.getId(), recheck.getId())) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "幂等键已用于其他复检记录");
+            }
+            return wmsConvert.toOutboundRecheckDTO(existing);
+        }
+        if (Long.valueOf(30L).equals(recheck.getStatus()) || Long.valueOf(40L).equals(recheck.getStatus())) {
+            return wmsConvert.toOutboundRecheckDTO(recheck);
+        }
+        if (!Long.valueOf(10L).equals(recheck.getStatus()) && !Long.valueOf(20L).equals(recheck.getStatus())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可完成复检");
+        }
+        final long requiredQty = zero(recheck.getRequiredQty());
+        final long checkedQty = command.getActualQty() == null ? requiredQty : command.getActualQty();
+        final long before = zero(recheck.getStatus());
+        recheck.setCheckedQty(checkedQty);
+        recheck.setOperatorId(accountId);
+        recheck.setIdempotentKey(command.getIdempotentKey());
+        if (checkedQty == requiredQty) {
+            recheck.setStatus(30L);
+            recheck.setFailReason(null);
+        } else {
+            recheck.setStatus(40L);
+            recheck.setFailReason("复检数量与应复检数量不一致");
+        }
+        outboundRecheckMapper.updateById(recheck);
+        writeOperationLog(recheck.getWarehouseId(), command, "OUTBOUND_RECHECK", String.valueOf(recheck.getId()),
+                before, recheck.getStatus(), "COMPLETE_RECHECK");
+        return wmsConvert.toOutboundRecheckDTO(recheck);
+    }
+
+    @Override
+    @Transactional
     public LoadingOrderDTO completeLoading(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsLoadingOrder loading = loadingOrderMapper.selectById(id);
         if (loading == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "装车单不存在");
@@ -270,10 +345,24 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         if (picks.isEmpty() || picks.stream().anyMatch(pick -> !Long.valueOf(30L).equals(pick.getStatus()))) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "拣货未全部完成，不能装车");
         }
+        final WmsOutboundOrder outbound = outboundOrderMapper.selectOne(new LambdaQueryWrapper<WmsOutboundOrder>()
+                .eq(WmsOutboundOrder::getLoadingId, loading.getId()));
+        if (outbound == null) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "装车单未绑定出库单，不能装车");
+        }
+        final List<WmsOutboundRecheck> rechecks = outboundRecheckMapper.selectList(
+                new LambdaQueryWrapper<WmsOutboundRecheck>().eq(WmsOutboundRecheck::getOutboundId, outbound.getId()));
+        if (rechecks.isEmpty() || rechecks.stream().anyMatch(recheck -> !Long.valueOf(30L).equals(recheck.getStatus()))) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "出库复检未全部完成，不能装车");
+        }
+        final long actualQty = command.getActualQty() == null ? zero(loading.getRequiredQty()) : command.getActualQty();
+        if (actualQty != zero(loading.getRequiredQty())) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "实装数量必须等于应装数量，差异请先走异常处理");
+        }
         final long before = zero(loading.getStatus());
-        loading.setActualQty(command.getActualQty() == null ? zero(loading.getRequiredQty()) : command.getActualQty());
+        loading.setActualQty(actualQty);
         loading.setStatus(20L);
-        loading.setLoadAccountId(command.getAccountId());
+        loading.setLoadAccountId(accountId);
         loading.setLoadTime(LocalDateTime.now());
         loadingOrderMapper.updateById(loading);
         writeOperationLog(loading.getWarehouseId(), command, "LOADING_ORDER", loading.getLoadingNo(), before, 20L,
@@ -284,7 +373,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     @Override
     @Transactional
     public OutboundOrderDTO confirmOutbound(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsOutboundOrder outbound = outboundOrderMapper.selectById(id);
         if (outbound == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "出库单不存在");
@@ -300,29 +389,35 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
             throw new BusinessException(CommonErrorCode.CONFLICT, "未完成装车，不能确认出库");
         }
         final long before = zero(outbound.getStatus());
+        final LocalDateTime now = LocalDateTime.now();
         outbound.setStatus(20L);
-        outbound.setOutboundAccountId(command.getAccountId());
-        outbound.setOutboundTime(LocalDateTime.now());
+        outbound.setOutboundAccountId(accountId);
+        outbound.setOutboundTime(now);
         outbound.setIdempotentKey(command.getIdempotentKey());
         outboundOrderMapper.updateById(outbound);
         loading.setStatus(30L);
-        loading.setOutboundAccountId(command.getAccountId());
-        loading.setOutboundTime(LocalDateTime.now());
+        loading.setOutboundAccountId(accountId);
+        loading.setOutboundTime(now);
         loadingOrderMapper.updateById(loading);
         writeOperationLog(outbound.getWarehouseId(), command, "OUTBOUND_ORDER", outbound.getOutboundNo(), before, 20L,
                 "CONFIRM_OUTBOUND");
+        outboxPublisher.enqueue(new EventEnvelope(
+                "OUTBOUND_COMPLETED-" + outbound.getId(), command.getIdempotentKey(),
+                outbound.getOutboundNo(), "OUTBOUND_COMPLETED", 1, now,
+                Map.of("outboundId", outbound.getId(), "outboundNo", outbound.getOutboundNo(),
+                        "warehouseId", outbound.getWarehouseId(), "outboundQty", outbound.getOutboundQty())));
         return wmsConvert.toOutboundOrderDTO(outbound);
     }
 
     @Override
     @Transactional
     public DeliveryOrderDTO startDelivery(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsDeliveryOrder delivery = deliveryOrderMapper.selectById(id);
         if (delivery == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送单不存在");
         }
-        if (!Objects.equals(delivery.getDriverAccountId(), command.getAccountId())) {
+        if (!Objects.equals(delivery.getDriverAccountId(), accountId)) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该配送单");
         }
         if (Long.valueOf(20L).equals(delivery.getStatus())) {
@@ -347,7 +442,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     @Override
     @Transactional
     public DeliveryStationDTO arriveStation(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsDeliveryStation station = deliveryStationMapper.selectById(id);
         if (station == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送自提点不存在");
@@ -356,7 +451,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         if (delivery == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送单不存在");
         }
-        if (!Objects.equals(delivery.getDriverAccountId(), command.getAccountId())) {
+        if (!Objects.equals(delivery.getDriverAccountId(), accountId)) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该配送线路");
         }
         if (Long.valueOf(20L).equals(station.getStatus()) || Long.valueOf(30L).equals(station.getStatus())) {
@@ -387,7 +482,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         sign.setSignNo(command.getIdempotentKey());
         sign.setDeliveryId(station.getDeliveryId());
         sign.setStationId(station.getStationId());
-        sign.setDriverAccountId(command.getAccountId());
+        sign.setDriverAccountId(accountId);
         sign.setSignType(1L);
         sign.setRemark("司机到站签到");
         driverSignRecordMapper.insert(sign);
@@ -399,12 +494,12 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
     @Override
     @Transactional
     public ReturnHandoverDTO confirmReturnHandover(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsReturnHandover handover = returnHandoverMapper.selectById(id);
         if (handover == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "回仓交接单不存在");
         }
-        if (!Objects.equals(handover.getDriverAccountId(), command.getAccountId())) {
+        if (!Objects.equals(handover.getDriverAccountId(), accountId)) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "司机无权操作该回仓交接单");
         }
         if (Long.valueOf(20L).equals(handover.getStatus()) || Long.valueOf(30L).equals(handover.getStatus())) {
@@ -425,7 +520,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         }
         final long before = zero(handover.getStatus());
         handover.setStatus(20L);
-        handover.setSupervisorAccountId(command.getAccountId());
+        handover.setSupervisorAccountId(accountId);
         handover.setConfirmTime(LocalDateTime.now());
         handover.setRemark("司机回仓交接确认");
         returnHandoverMapper.updateById(handover);
@@ -434,9 +529,44 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         return wmsConvert.toReturnHandoverDTO(handover);
     }
 
-    private void requireCommand(final WmsCommandVO command) {
-        if (command == null || command.getAccountId() == null || !StringUtils.hasText(command.getIdempotentKey())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "操作账号和幂等键不能为空");
+    private Long requireCommand(final WmsCommandVO command) {
+        if (command == null || !StringUtils.hasText(command.getIdempotentKey())) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "幂等键不能为空");
+        }
+        final Long authenticatedAccountId = DataScopeContext.get() == null ? null : DataScopeContext.get().getAccountId();
+        if (authenticatedAccountId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "未获取到认证操作账号");
+        }
+        return authenticatedAccountId;
+    }
+
+    private void createPendingRechecks(final WmsPickTask task) {
+        final List<WmsLoadingOrder> loadings = loadingOrderMapper.selectList(new LambdaQueryWrapper<WmsLoadingOrder>()
+                .eq(WmsLoadingOrder::getWaveId, task.getWaveId())
+                .eq(WmsLoadingOrder::getWarehouseId, task.getWarehouseId())
+                .eq(task.getLineId() != null, WmsLoadingOrder::getLineId, task.getLineId()));
+        for (WmsLoadingOrder loading : loadings) {
+            final WmsOutboundOrder outbound = outboundOrderMapper.selectOne(new LambdaQueryWrapper<WmsOutboundOrder>()
+                    .eq(WmsOutboundOrder::getLoadingId, loading.getId()));
+            if (outbound == null) {
+                continue;
+            }
+            final WmsOutboundRecheck existing = outboundRecheckMapper.selectOne(
+                    new LambdaQueryWrapper<WmsOutboundRecheck>()
+                            .eq(WmsOutboundRecheck::getOutboundId, outbound.getId())
+                            .eq(WmsOutboundRecheck::getPickTaskId, task.getId()));
+            if (existing != null) {
+                continue;
+            }
+            final WmsOutboundRecheck recheck = new WmsOutboundRecheck();
+            recheck.setId(IdWorker.getId());
+            recheck.setOutboundId(outbound.getId());
+            recheck.setPickTaskId(task.getId());
+            recheck.setWarehouseId(task.getWarehouseId());
+            recheck.setRequiredQty(task.getActualQty() == null ? zero(task.getRequiredQty()) : task.getActualQty());
+            recheck.setCheckedQty(0L);
+            recheck.setStatus(10L);
+            outboundRecheckMapper.insert(recheck);
         }
     }
 
@@ -446,7 +576,7 @@ public class WmsOutboundServiceImpl extends WmsReadSupport implements WmsOutboun
         log.setId(IdWorker.getId());
         log.setLogNo("WMS" + IdWorker.getIdStr());
         log.setWarehouseId(warehouseId);
-        log.setAccountId(command.getAccountId());
+        log.setAccountId(requireCommand(command));
         log.setRoleCode("warehouse");
         log.setModuleCode("wms");
         log.setActionCode(action);

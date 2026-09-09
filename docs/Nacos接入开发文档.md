@@ -10,7 +10,7 @@
 
 - 项目依赖中未统一引入 Spring Cloud Alibaba Nacos Config / Discovery。
 - 多数服务只使用本地 `application.yml` 和 Docker Compose 环境变量。
-- 网关路由当前通过 `MALL_ROUTE_*_URI` 指向 Docker 容器服务名。
+- 网关路由当前通过 `MALL_ROUTE_*_URI` 指向 Docker 容器服务名；按 ADR-002，第一版默认指向 10 个左右运行时服务。
 - Nacos 服务列表为空，说明服务没有注册到 Nacos。
 - Nacos 配置列表为空，说明配置没有发布到 Nacos，也没有服务读取 Nacos 配置。
 
@@ -32,7 +32,7 @@
 ### 阶段一：配置中心接入
 
 后端服务启动时从 Nacos 读取配置，Nacos 中能看到各服务配置文件。
-此阶段不改变服务调用方式，网关仍然转发到 `http://mall-auth:18080` 这类固定地址。
+此阶段不改变服务调用方式，网关仍然转发到 `http://mall-auth-system:18080` 这类固定地址。
 
 验收结果：
 
@@ -43,7 +43,7 @@
 
 ### 阶段二：服务注册与发现
 
-所有后端服务和网关注册到 Nacos，网关路由切换为 `lb://mall-auth`、`lb://mall-system` 等服务名。
+所有后端运行时服务和网关注册到 Nacos，网关路由切换为 `lb://mall-auth-system`、`lb://mall-catalog` 等服务名。
 
 验收结果：
 
@@ -85,19 +85,15 @@
 | Data ID | 对应服务 | 端口 |
 |---------|----------|------|
 | `mall-gateway.yaml` | `mall-gateway` | `18000` |
-| `mall-auth.yaml` | `mall-auth` | `18080` |
-| `mall-system.yaml` | `mall-system` | `18081` |
-| `mall-operation.yaml` | `mall-operation` | `18082` |
-| `mall-product.yaml` | `mall-product` | `18083` |
-| `mall-sale.yaml` | `mall-sale` | `18084` |
+| `mall-auth-system.yaml` | `mall-auth-system` | `18080` |
+| `mall-operation-support.yaml` | `mall-operation-support` | `18082` |
+| `mall-catalog.yaml` | `mall-catalog` | `18083` |
 | `mall-trade.yaml` | `mall-trade` | `18085` |
-| `mall-payment.yaml` | `mall-payment` | `18086` |
-| `mall-aftersale.yaml` | `mall-aftersale` | `18087` |
+| `mall-settlement.yaml` | `mall-settlement` | `18086` |
 | `mall-supplier.yaml` | `mall-supplier` | `18088` |
-| `mall-finance.yaml` | `mall-finance` | `18089` |
 | `mall-wms.yaml` | `mall-wms` | `18090` |
 | `mall-station.yaml` | `mall-station` | `18091` |
-| `mall-user.yaml` | `mall-user` | `18092` |
+| `mall-user-app.yaml` | `mall-user-app` | `18092` |
 
 ## 6. 后端开发需要调整的内容
 
@@ -141,11 +137,11 @@ Spring Boot 3.x 推荐通过 `spring.config.import` 接入 Nacos 配置。
 ```yaml
 spring:
   application:
-    name: mall-auth
+    name: mall-auth-system
   config:
     import:
       - optional:nacos:mall-common.yaml?group=MALL_GROUP
-      - optional:nacos:mall-auth.yaml?group=MALL_GROUP
+      - optional:nacos:mall-auth-system.yaml?group=MALL_GROUP
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -162,20 +158,16 @@ spring:
 
 每个服务必须把 `spring.application.name` 改成自己的服务名，例如：
 
-- `mall-auth`
-- `mall-system`
-- `mall-operation`
-- `mall-product`
-- `mall-sale`
+- `mall-gateway`
+- `mall-auth-system`
+- `mall-operation-support`
+- `mall-catalog`
 - `mall-trade`
-- `mall-payment`
-- `mall-aftersale`
+- `mall-settlement`
 - `mall-supplier`
-- `mall-finance`
 - `mall-wms`
 - `mall-station`
-- `mall-user`
-- `mall-gateway`
+- `mall-user-app`
 
 ### 6.4 本地配置保留策略
 
@@ -206,8 +198,8 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: mall-auth
-          uri: http://mall-auth:18080
+        - id: mall-auth-system
+          uri: http://mall-auth-system:18080
           predicates:
             - Path=/api/auth/**
 ```
@@ -219,8 +211,8 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: mall-auth
-          uri: lb://mall-auth
+        - id: mall-auth-system
+          uri: lb://mall-auth-system
           predicates:
             - Path=/api/auth/**
 ```
@@ -229,19 +221,22 @@ spring:
 
 | 路径 | 服务 |
 |------|------|
-| `/api/auth/**` | `mall-auth` |
-| `/api/system/**` | `mall-system` |
-| `/api/operation/**` | `mall-operation` |
-| `/api/product/**` | `mall-product` |
-| `/api/sale/**` | `mall-sale` |
+| `/api/auth/**` | `mall-auth-system` |
+| `/api/system/**` | `mall-auth-system` |
+| `/api/operation/**` | `mall-operation-support` |
+| `/api/report/**` | `mall-operation-support` |
+| `/api/notify/**` | `mall-operation-support` |
+| `/api/product/**` | `mall-catalog` |
+| `/api/sale/**` | `mall-catalog` |
+| `/api/content/**` | `mall-catalog` |
 | `/api/trade/**` | `mall-trade` |
-| `/api/payment/**` | `mall-payment` |
-| `/api/aftersale/**` | `mall-aftersale` |
+| `/api/payment/**` | `mall-settlement` |
+| `/api/aftersale/**` | `mall-settlement` |
+| `/api/finance/**` | `mall-settlement` |
 | `/api/supplier/**` | `mall-supplier` |
-| `/api/finance/**` | `mall-finance` |
 | `/api/wms/**` | `mall-wms` |
 | `/api/station/**` | `mall-station` |
-| `/api/user/**` | `mall-user` |
+| `/api/user/**` | `mall-user-app` |
 
 ## 7. Nacos 配置内容建议
 
@@ -289,7 +284,7 @@ mall:
 
 ### 7.2 单服务配置示例
 
-`mall-auth.yaml`：
+`mall-auth-system.yaml`：
 
 ```yaml
 server:
@@ -297,7 +292,7 @@ server:
 
 spring:
   application:
-    name: mall-auth
+    name: mall-auth-system
 ```
 
 `mall-gateway.yaml` 阶段一：
@@ -312,8 +307,8 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: mall-auth
-          uri: http://mall-auth:18080
+        - id: mall-auth-system
+          uri: http://mall-auth-system:18080
           predicates:
             - Path=/api/auth/**
 ```
@@ -330,13 +325,13 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: mall-auth
-          uri: lb://mall-auth
+        - id: mall-auth-system
+          uri: lb://mall-auth-system
           predicates:
             - Path=/api/auth/**
 ```
 
-实际文件需要补齐全部 13 个业务服务路由。
+实际文件需要补齐全部 API 前缀路由，运行时目标服务按 ADR-002 合并口径配置。
 
 ## 8. 后端开发交付清单
 
@@ -397,15 +392,15 @@ spring:
 ### 9.4 Nacos 验收
 
 - 配置列表能看到全部 Data ID。
-- 服务列表能看到全部后端服务和网关。
+- 服务列表能看到全部后端运行时服务和网关。
 - 每个服务实例 IP、端口、分组、命名空间正确。
 - 服务重启后能重新注册。
 - 停止服务后 Nacos 能下线实例。
 
 ### 9.5 接口和前端验收
 
-- 验证 `http://192.168.0.254/api/auth/**` 能到 `mall-auth`。
-- 验证 `http://192.168.0.254/api/system/**` 能到 `mall-system`。
+- 验证 `http://192.168.0.254/api/auth/**` 能到 `mall-auth-system`。
+- 验证 `http://192.168.0.254/api/system/**` 能到 `mall-auth-system`。
 - 验证其余业务服务路径不被网关吞掉。
 - 验证以下页面仍能打开：
   - `http://192.168.0.254/admin/`

@@ -20,6 +20,7 @@ public class PurDeliveryOrder extends BaseEntity {
     private String contactMobile;
     private String vehicleNo;
     private Long status;
+    private String idempotentKey;
 
     public String getDeliveryNo() {
         return deliveryNo;
@@ -108,4 +109,7 @@ public class PurDeliveryOrder extends BaseEntity {
     public void setStatus(final Long status) {
         this.status = status;
     }
+
+    public String getIdempotentKey() { return idempotentKey; }
+    public void setIdempotentKey(final String idempotentKey) { this.idempotentKey = idempotentKey; }
 }

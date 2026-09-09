@@ -57,8 +57,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BTag } from '@/components/common';
 import { pageCommissions, type CommissionDTO } from '@/api/dashboard';
 

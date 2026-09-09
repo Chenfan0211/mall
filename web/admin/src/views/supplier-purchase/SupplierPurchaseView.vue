@@ -26,10 +26,6 @@
         <el-table-column label="操作" width="220" fixed="right">
           <template #default="{ row }">
             <span class="lnk" @click="openDetail(row)">详情</span>
-            <span v-if="row.auditStatus === 10" v-perm="'supplier:audit'" class="lnk" @click="audit(row, '通过')">通过</span>
-            <span v-if="row.auditStatus === 10" v-perm="'supplier:audit'" class="lnk lnk--danger" @click="audit(row, '驳回')">驳回</span>
-            <span v-if="row.status === 1" v-perm="'supplier:status'" class="lnk lnk--danger" @click="toggle(row, '停用')">停用</span>
-            <span v-else-if="row.status === 2" v-perm="'supplier:status'" class="lnk" @click="toggle(row, '启用')">启用</span>
           </template>
         </el-table-column>
       </el-table>
@@ -64,8 +60,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
 import { pageSupplierProfiles, type SupplierProfileDTO } from '@/api/dashboard';
 
@@ -110,15 +106,6 @@ function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.status = filter.auditStatus = undefined; query.pageNum = 1; load(); }
 function openDetail(row: SupplierProfileDTO) { current.value = row; drawerVisible.value = true; }
 
-// 供应商准入审核 / 停用启用为高风险动作，接口就绪前仅二次确认提示，不伪造成功态
-function audit(row: SupplierProfileDTO, label: string) {
-    ElMessageBox.confirm(`确认${label}供应商「${row.supplierName}」资质？`, `资质${label}`, { type: 'warning' })
-        .then(() => ElMessage.info(`${label}待接 /supplier/profiles/{id}/audit 接口`)).catch(() => {});
-}
-function toggle(row: SupplierProfileDTO, label: string) {
-    ElMessageBox.confirm(`确认${label}供应商「${row.supplierName}」？${label === '停用' ? '停用后不可参与新采购。' : ''}`, `${label}确认`, { type: 'warning' })
-        .then(() => ElMessage.info(`${label}待接 /supplier/profiles/{id}/status 接口`)).catch(() => {});
-}
 onMounted(load);
 </script>
 

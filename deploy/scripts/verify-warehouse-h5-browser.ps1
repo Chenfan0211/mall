@@ -1,9 +1,10 @@
 param(
-    [string]$Url = "http://192.168.28.242/warehouse/",
+    [string]$Url = $(if ($env:WAREHOUSE_H5_URL) { $env:WAREHOUSE_H5_URL } else { "" }),
     [int]$DebugPort = 9333
 )
 
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($Url)) { throw "WAREHOUSE_H5_URL is required." }
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $scriptPath = Join-Path $PSScriptRoot "verify-warehouse-h5-local.ps1"

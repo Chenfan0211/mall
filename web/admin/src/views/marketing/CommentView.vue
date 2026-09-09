@@ -12,54 +12,64 @@
         </el-select>
         <template #actions>
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary">查询</el-button>
+          <el-button type="primary" @click="query">查询</el-button>
         </template>
       </BFilterBar>
-      <div class="phead"><b>评论列表</b><span class="cnt">共 {{ rows.length }} 条</span></div>
-      <el-table :data="rows" style="width: 100%">
-        <el-table-column prop="user" label="用户" width="100" />
-        <el-table-column prop="product" label="商品" width="130" />
+      <div class="phead"><b>评论列表</b><span class="cnt">共 {{ total }} 条</span></div>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
+        <el-table-column label="用户" width="120"><template #default="{ row }">{{ userNames.get(row.userId) || '-' }}</template></el-table-column>
+        <el-table-column label="商品" width="160"><template #default="{ row }">{{ productNames.get(row.productId) || '-' }}</template></el-table-column>
         <el-table-column label="评分" width="120"><template #default="{ row }"><span class="stars" :class="{ low: row.score <= 2 }">{{ '★'.repeat(row.score) }}{{ '☆'.repeat(5 - row.score) }}</span></template></el-table-column>
         <el-table-column prop="content" label="评论内容" min-width="220" />
-        <el-table-column prop="time" label="时间" width="130" />
-        <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="commentStatusMap[row.status].text" :type="commentStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="210" fixed="right">
-          <template #default="{ row }">
-            <span v-if="row.status === 'pending'" class="lnk lnk--danger" @click="toException(row)">转异常</span>
-            <span v-if="row.status !== 'deleted'" class="lnk" @click="toggleHide(row)">{{ row.status === 'hidden' ? '显示' : '隐藏' }}</span>
-            <span v-if="row.status !== 'deleted'" class="lnk lnk--danger" @click="del(row)">删除</span>
-          </template>
-        </el-table-column>
+        <el-table-column prop="createTime" label="时间" width="180" />
+        <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="statusMeta(row.status).text" :type="statusMeta(row.status).type" /></template></el-table-column>
       </el-table>
+      <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { computed, onMounted, ref } from 'vue';
 import { BFilterBar, BTag } from '@/components/common';
-import { comments, commentStatusMap, type CommentRow } from '@/mock/user';
+import { pageOperationProducts } from '@/api/dashboard';
+import { pageAdminUsers, pageUserComments, type UserCommentDTO } from '@/api/management';
 
-const router = useRouter();
-const kw = ref(''); const score = ref<number | ''>(''); const status = ref('');
-const rows = computed(() => comments.filter((c) =>
-    (!kw.value || c.user.includes(kw.value) || c.product.includes(kw.value)) &&
-    (score.value === '' || c.score === score.value) &&
-    (!status.value || c.status === status.value)));
-
-function reset() { kw.value = ''; score.value = ''; status.value = ''; }
-function toggleHide(row: CommentRow) { ElMessage.success(`已${row.status === 'hidden' ? '显示' : '隐藏'}评论（示例）`); }
-function del(row: CommentRow) {
-    ElMessageBox.prompt('删除后不可恢复，请填写删除原因（将保留内容摘要留痕）', '删除确认', {
-        type: 'warning', confirmButtonText: '确认删除', inputPlaceholder: '删除原因'
-    }).then(({ value }) => ElMessage.success(`已删除评论 ${row.commentNo}，原因：${value || '未填写'}（示例）`)).catch(() => {});
+const kw = ref(''); const score = ref<number | ''>(''); const status = ref<number | ''>('');
+const sourceRows = ref<UserCommentDTO[]>([]);
+const userNames = ref(new Map<number, string>());
+const productNames = ref(new Map<number, string>());
+const total = ref(0); const loading = ref(false); const pageNum = ref(1); const pageSize = 20;
+const commentStatusMap = { 1: { text: '展示中', type: 'ok' }, 2: { text: '已隐藏', type: 'pri' }, 3: { text: '已删除', type: 'danger' } } as const;
+function statusMeta(value: number) { return commentStatusMap[value as keyof typeof commentStatusMap] || { text: String(value), type: 'pri' as const }; }
+const rows = computed(() => sourceRows.value.filter((row) => {
+    const keyword = kw.value.trim();
+    return (score.value === '' || row.score === score.value)
+        && (status.value === '' || row.status === status.value)
+        && (!keyword || userNames.value.get(row.userId)?.includes(keyword) || productNames.value.get(row.productId)?.includes(keyword));
+}));
+async function load() {
+    loading.value = true;
+    try {
+        const [comments, users, products] = await Promise.all([
+            pageUserComments({ pageNum: pageNum.value, pageSize }),
+            pageAdminUsers({ pageNum: 1, pageSize: 200 }),
+            pageOperationProducts({ pageNum: 1, pageSize: 200 })
+        ]);
+        sourceRows.value = comments.list;
+        total.value = comments.total;
+        userNames.value = new Map(users.list.map((item) => [item.id, item.nickname || item.userNo]));
+        productNames.value = new Map(products.list.map((item) => [item.id, item.productName]));
+    } catch {
+        sourceRows.value = [];
+        total.value = 0;
+        ElMessage.error('评论列表加载失败');
+    } finally { loading.value = false; }
 }
-function toException(row: CommentRow) {
-    ElMessage.success(`已将低评分评论 ${row.commentNo} 转异常中心`);
-    setTimeout(() => router.push('/operation/exception'), 500);
-}
+function query() { pageNum.value = 1; load(); }
+function reset() { kw.value = ''; score.value = ''; status.value = ''; query(); }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

@@ -1,32 +1,21 @@
 package com.mall.job.mapper;
 
+import com.mall.job.dto.JobEventSource;
+import java.util.List;
+
 public interface MallJobBizMapper {
 
-    int closeTimeoutOrders();
+    List<JobEventSource> selectTimeoutOrderEventSources();
 
-    int releaseTimeoutOrderLocks();
+    List<JobEventSource> selectPendingPaymentEventSources();
+
+    List<JobEventSource> selectInventoryLockCompensationSources();
+
+    List<JobEventSource> selectDuePeriodEventSources();
 
     int createPayReminderMessages();
 
-    int generateVirtualPurchaseOrders();
-
-    int generateVirtualPurchaseItems();
-
-    int generateWarehouseWaves();
-
-    int generatePickTasks();
-
-    int generateLoadingOrders();
-
-    int closeDuePublishedPeriods();
-
     int retryFailedMessages();
-
-    int retryFailedRefunds();
-
-    int retryFailedSplits();
-
-    int createReconciliationBatches();
 
     int refreshReportSnapshots();
 

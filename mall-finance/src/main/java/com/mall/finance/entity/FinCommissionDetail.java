@@ -15,6 +15,9 @@ public class FinCommissionDetail extends BaseEntity {
     private Long supplierId;
     private Long stationId;
     private BigDecimal commissionAmount;
+    private BigDecimal clawedBackAmount;
+    private Long clawedBackQty;
+    private String lastClawbackKey;
     private Long status;
 
     public String getCommissionNo() {
@@ -79,6 +82,30 @@ public class FinCommissionDetail extends BaseEntity {
 
     public void setCommissionAmount(final BigDecimal commissionAmount) {
         this.commissionAmount = commissionAmount;
+    }
+
+    public BigDecimal getClawedBackAmount() {
+        return clawedBackAmount;
+    }
+
+    public void setClawedBackAmount(final BigDecimal clawedBackAmount) {
+        this.clawedBackAmount = clawedBackAmount;
+    }
+
+    public Long getClawedBackQty() {
+        return clawedBackQty;
+    }
+
+    public void setClawedBackQty(final Long clawedBackQty) {
+        this.clawedBackQty = clawedBackQty;
+    }
+
+    public String getLastClawbackKey() {
+        return lastClawbackKey;
+    }
+
+    public void setLastClawbackKey(final String lastClawbackKey) {
+        this.lastClawbackKey = lastClawbackKey;
     }
 
     public Long getStatus() {

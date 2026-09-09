@@ -1,16 +1,14 @@
 package com.mall.operation.mq;
 
-import com.mall.common.event.EventEnvelope;
-import com.mall.common.event.EventConsumeRecord;
 import com.mall.common.event.EventConsumeRecordMapper;
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import com.mall.common.event.EventConsumerCoordinator;
+import com.mall.common.event.EventEnvelope;
+import com.mall.common.event.EventRuntimeMetrics;
 
-/** 事件消费幂等和重试边界；生产环境可注入数据库 ConsumeRecordStore。 */
+/** 兼容运行模块 API，实际消费状态协调统一由 mall-common 提供。 */
 public class MallEventConsumer {
 
-    public enum ConsumeStatus { PROCESSING, SUCCESS, DEAD_LETTER }
+    public enum ConsumeStatus { PROCESSING, RETRY, SUCCESS, DEAD_LETTER }
 
     @FunctionalInterface
     public interface EventHandler {
@@ -25,181 +23,75 @@ public class MallEventConsumer {
         ConsumeStatus status(String key);
     }
 
-    private final EventHandler handler;
-    private final ConsumeRecordStore store;
+    private final EventConsumerCoordinator delegate;
 
     public MallEventConsumer(final EventHandler handler) {
-        this(handler, new InMemoryConsumeRecordStore());
+        this.delegate = new EventConsumerCoordinator(handler::handle);
+    }
+
+    public MallEventConsumer(final EventHandler handler, final EventRuntimeMetrics metrics) {
+        this.delegate = new EventConsumerCoordinator(handler::handle, metrics);
     }
 
     public MallEventConsumer(final EventHandler handler, final ConsumeRecordStore store) {
-        this.handler = handler;
-        this.store = store;
+        this(handler, store, EventRuntimeMetrics.noop());
+    }
+
+    public MallEventConsumer(final EventHandler handler, final ConsumeRecordStore store,
+            final EventRuntimeMetrics metrics) {
+        this.delegate = new EventConsumerCoordinator(handler::handle, new StoreAdapter(store), metrics);
     }
 
     public MallEventConsumer(final EventHandler handler, final EventConsumeRecordMapper mapper,
             final String consumerGroup) {
-        this(handler, new MybatisConsumeRecordStore(mapper, consumerGroup));
+        this(handler, mapper, consumerGroup, EventRuntimeMetrics.noop());
+    }
+
+    public MallEventConsumer(final EventHandler handler, final EventConsumeRecordMapper mapper,
+            final String consumerGroup, final EventRuntimeMetrics metrics) {
+        this.delegate = new EventConsumerCoordinator(handler::handle, mapper, consumerGroup, metrics);
     }
 
     public boolean consume(final EventEnvelope event) {
-        final String key = keyOf(event);
-        if (!store.tryStart(key, event)) {
-            return false;
-        }
-        try {
-            handler.handle(event);
-            store.markSuccess(key);
-            return true;
-        } catch (final RuntimeException ex) {
-            final int attempts = store.markFailure(key, ex.getMessage());
-            if (attempts >= 3) {
-                store.markDeadLetter(key, ex.getMessage());
-            }
-            return false;
-        }
+        return delegate.consume(event);
     }
 
     public ConsumeStatus statusOf(final EventEnvelope event) {
-        return store.status(keyOf(event));
+        final EventConsumerCoordinator.Status status = delegate.statusOf(event);
+        return status == null ? null : ConsumeStatus.valueOf(status.name());
     }
 
-    private static String keyOf(final EventEnvelope event) {
-        return String.join("|", nullToEmpty(event.getBizKey()), nullToEmpty(event.getEventType()),
-                String.valueOf(event.getEventVersion() == null ? 1 : event.getEventVersion()));
-    }
+    private static final class StoreAdapter implements EventConsumerCoordinator.ConsumeRecordStore {
+        private final ConsumeRecordStore delegate;
 
-    private static String nullToEmpty(final String value) { return value == null ? "" : value; }
-
-    private static final class InMemoryConsumeRecordStore implements ConsumeRecordStore {
-        private final Map<String, Record> records = new ConcurrentHashMap<>();
-
-        @Override
-        public boolean tryStart(final String key, final EventEnvelope event) {
-            final Record record = records.computeIfAbsent(key, ignored -> new Record());
-            synchronized (record) {
-                if (record.status == ConsumeStatus.SUCCESS || record.status == ConsumeStatus.DEAD_LETTER) {
-                    return false;
-                }
-                record.status = ConsumeStatus.PROCESSING;
-                return true;
-            }
-        }
-
-        @Override
-        public void markSuccess(final String key) {
-            final Record record = records.get(key);
-            synchronized (record) { record.status = ConsumeStatus.SUCCESS; record.updatedAt = LocalDateTime.now(); }
-        }
-
-        @Override
-        public int markFailure(final String key, final String error) {
-            final Record record = records.get(key);
-            synchronized (record) {
-                record.retryCount++;
-                record.status = ConsumeStatus.PROCESSING;
-                record.error = error;
-                record.updatedAt = LocalDateTime.now();
-                return record.retryCount;
-            }
-        }
-
-        @Override
-        public void markDeadLetter(final String key, final String error) {
-            final Record record = records.get(key);
-            synchronized (record) { record.status = ConsumeStatus.DEAD_LETTER; record.error = error; }
-        }
-
-        @Override
-        public ConsumeStatus status(final String key) {
-            final Record record = records.get(key);
-            return record == null ? null : record.status;
-        }
-
-        private static final class Record {
-            private ConsumeStatus status;
-            private int retryCount;
-            private String error;
-            private LocalDateTime updatedAt;
-        }
-    }
-
-    private static final class MybatisConsumeRecordStore implements ConsumeRecordStore {
-        private final EventConsumeRecordMapper mapper;
-        private final String consumerGroup;
-
-        private MybatisConsumeRecordStore(final EventConsumeRecordMapper mapper, final String consumerGroup) {
-            this.mapper = mapper;
-            this.consumerGroup = consumerGroup;
+        private StoreAdapter(final ConsumeRecordStore delegate) {
+            this.delegate = delegate;
         }
 
         @Override
         public boolean tryStart(final String key, final EventEnvelope event) {
-            final Integer version = event.getEventVersion() == null ? 1 : event.getEventVersion();
-            EventConsumeRecord row = mapper.find(consumerGroup, event.getEventType(), event.getBizKey(), version);
-            if (row != null) {
-                return !"SUCCESS".equals(row.getStatus()) && !"DEAD_LETTER".equals(row.getStatus());
-            }
-            row = new EventConsumeRecord();
-            row.setConsumerGroup(consumerGroup);
-            row.setEventType(event.getEventType());
-            row.setBizKey(event.getBizKey());
-            row.setEventVersion(version);
-            row.setMsgId(event.getMsgId());
-            row.setStatus(ConsumeStatus.PROCESSING.name());
-            row.setRetryCount(0);
-            try {
-                mapper.insert(row);
-                return true;
-            } catch (final RuntimeException duplicate) {
-                final EventConsumeRecord existing =
-                        mapper.find(consumerGroup, event.getEventType(), event.getBizKey(), version);
-                return existing != null && !"SUCCESS".equals(existing.getStatus())
-                        && !"DEAD_LETTER".equals(existing.getStatus());
-            }
+            return delegate.tryStart(key, event);
         }
 
         @Override
         public void markSuccess(final String key) {
-            final EventConsumeRecord row = findByKey(key);
-            if (row != null) {
-                row.setStatus(ConsumeStatus.SUCCESS.name());
-                row.setConsumedAt(LocalDateTime.now());
-                mapper.updateById(row);
-            }
+            delegate.markSuccess(key);
         }
 
         @Override
         public int markFailure(final String key, final String error) {
-            final EventConsumeRecord row = findByKey(key);
-            if (row == null) return 0;
-            final int count = (row.getRetryCount() == null ? 0 : row.getRetryCount()) + 1;
-            row.setRetryCount(count);
-            row.setLastError(error);
-            mapper.updateById(row);
-            return count;
+            return delegate.markFailure(key, error);
         }
 
         @Override
         public void markDeadLetter(final String key, final String error) {
-            final EventConsumeRecord row = findByKey(key);
-            if (row != null) {
-                row.setStatus(ConsumeStatus.DEAD_LETTER.name());
-                row.setLastError(error);
-                mapper.updateById(row);
-            }
+            delegate.markDeadLetter(key, error);
         }
 
         @Override
-        public ConsumeStatus status(final String key) {
-            final EventConsumeRecord row = findByKey(key);
-            return row == null || row.getStatus() == null ? null : ConsumeStatus.valueOf(row.getStatus());
-        }
-
-        private EventConsumeRecord findByKey(final String key) {
-            final String[] values = key.split("\\|", -1);
-            if (values.length != 3) return null;
-            return mapper.find(consumerGroup, values[1], values[0], Integer.valueOf(values[2]));
+        public EventConsumerCoordinator.Status status(final String key) {
+            final ConsumeStatus status = delegate.status(key);
+            return status == null ? null : EventConsumerCoordinator.Status.valueOf(status.name());
         }
     }
 }

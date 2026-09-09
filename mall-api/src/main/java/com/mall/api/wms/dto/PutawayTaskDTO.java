@@ -2,9 +2,21 @@ package com.mall.api.wms.dto;
 
 import java.time.LocalDateTime;
 
-public class PutawayTaskDTO {
+public class PutawayTaskDTO implements WmsSnapshotAware {
+
+    private WmsBusinessSnapshotDTO snapshot;
 
     private Long id;
+
+    @Override
+    public WmsBusinessSnapshotDTO getSnapshot() {
+        return snapshot;
+    }
+
+    @Override
+    public void setSnapshot(final WmsBusinessSnapshotDTO snapshot) {
+        this.snapshot = snapshot;
+    }
     private String putawayNo;
     private Long inboundId;
     private Long skuId;

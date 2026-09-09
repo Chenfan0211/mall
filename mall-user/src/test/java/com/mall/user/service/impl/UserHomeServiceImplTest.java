@@ -82,7 +82,6 @@ class UserHomeServiceImplTest {
     @Test
     void getHome_success() {
         final UserHomeQueryVO query = new UserHomeQueryVO();
-        query.setUserId(740001L);
         final UsrUser user = new UsrUser();
         user.setId(740001L);
         user.setDefaultCityId(440100L);
@@ -99,7 +98,7 @@ class UserHomeServiceImplTest {
         when(orderItemMapper.selectCount(any())).thenReturn(1L);
         when(msgRecordMapper.selectCount(any())).thenReturn(1L);
 
-        final UserHomeDTO result = userHomeService.getHome(query);
+        final UserHomeDTO result = userHomeService.getHome(740001L, query);
 
         assertEquals(440100L, result.getCityId());
         assertEquals(720001L, result.getStationId());
@@ -110,25 +109,23 @@ class UserHomeServiceImplTest {
     @Test
     void getHome_disabledUser_throwConflict() {
         final UserHomeQueryVO query = new UserHomeQueryVO();
-        query.setUserId(740002L);
         final UsrUser user = new UsrUser();
         user.setId(740002L);
         user.setStatus(2L);
         when(userMapper.selectById(740002L)).thenReturn(user);
 
-        assertThrows(BusinessException.class, () -> userHomeService.getHome(query));
+        assertThrows(BusinessException.class, () -> userHomeService.getHome(740002L, query));
     }
 
     @Test
     void getHome_missingUser_returnEmptySummary() {
         final UserHomeQueryVO query = new UserHomeQueryVO();
-        query.setUserId(999001L);
         query.setCityId(440100L);
         query.setStationId(720001L);
         when(userMapper.selectById(999001L)).thenReturn(null);
         when(publishProductItemMapper.selectCount(any())).thenReturn(0L);
 
-        final UserHomeDTO result = userHomeService.getHome(query);
+        final UserHomeDTO result = userHomeService.getHome(999001L, query);
 
         assertEquals(999001L, result.getUserId());
         assertEquals(440100L, result.getCityId());

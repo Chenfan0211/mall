@@ -1,5 +1,7 @@
 param(
-    [string]$OutputPath = "docs/api/openapi/mall-openapi.json"
+    [string]$OutputPath = "docs/api/openapi/mall-openapi.json",
+    [ValidateSet("all", "prod", "sandbox", "test")]
+    [string]$Profile = "all"
 )
 
 $ErrorActionPreference = "Stop"
@@ -209,6 +211,26 @@ function Normalize-JavaSource {
     $source = $Source -replace "(?s)/\*.*?\*/", ""
     $source = $source -replace "(?m)//.*$", ""
     return $source
+}
+
+function Test-ControllerProfile {
+    param(
+        [string]$Source,
+        [string]$TargetProfile
+    )
+
+    if ($TargetProfile -eq "all") {
+        return $true
+    }
+
+    $profileMatch = [regex]::Match($Source, '@Profile\s*\(([^)]*)\)')
+    if (-not $profileMatch.Success) {
+        return $true
+    }
+
+    $declaredProfiles = [regex]::Matches($profileMatch.Groups[1].Value, '"([^"]+)"') |
+        ForEach-Object { $_.Groups[1].Value }
+    return $declaredProfiles -contains $TargetProfile
 }
 
 function Get-AnnotationPath {
@@ -732,7 +754,11 @@ $paths = [ordered]@{}
 $tags = [ordered]@{}
 
 foreach ($controllerFile in $controllerFiles) {
-    $source = Normalize-JavaSource (Get-Content -LiteralPath $controllerFile.FullName -Raw -Encoding UTF8)
+    $rawSource = Get-Content -LiteralPath $controllerFile.FullName -Raw -Encoding UTF8
+    if (-not (Test-ControllerProfile -Source $rawSource -TargetProfile $Profile)) {
+        continue
+    }
+    $source = Normalize-JavaSource $rawSource
     $module = if ($controllerFile.FullName -match "\\mall-([^\\]+)\\") { $matches[1] } else { "default" }
     $controllerName = $controllerFile.BaseName
     $classPath = ""
@@ -830,7 +856,7 @@ $openApi = [ordered]@{
     info = [ordered]@{
         title = T "\u793e\u533a\u56e2\u8d2d\u5546\u57ce\u5168\u94fe\u8def\u7cfb\u7edf\u63a5\u53e3\u6587\u6863"
         version = "1.0.0"
-        description = T "\u6839\u636e Spring Controller \u6e90\u7801\u81ea\u52a8\u751f\u6210\uff0c\u7528\u4e8e\u5bfc\u5165 Apifox\u3002\u6240\u6709\u63a5\u53e3\u7edf\u4e00\u8fd4\u56de Result \u7ed3\u6784\uff0ccode=0 \u8868\u793a\u6210\u529f\u3002"
+        description = (T "\u6839\u636e Spring Controller \u6e90\u7801\u81ea\u52a8\u751f\u6210\uff0c\u7528\u4e8e\u5bfc\u5165 Apifox\u3002\u6240\u6709\u63a5\u53e3\u7edf\u4e00\u8fd4\u56de Result \u7ed3\u6784\uff0ccode=0 \u8868\u793a\u6210\u529f\u3002") + " profile=$Profile"
     }
     servers = @(
         [ordered]@{ url = "http://localhost:18000"; description = (T "\u672c\u5730\u7f51\u5173") },

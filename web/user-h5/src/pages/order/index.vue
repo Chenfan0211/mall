@@ -2,24 +2,24 @@
   <view class="order-page shop-page" data-m-page="orders">
     <view class="order-list-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>我的订单</b>
-        <span>2026</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">我的订单</b>
+        <span class="uni-inline-text">2026</span>
       </view>
       <view class="order-summary-card">
-        <strong>{{ orders.length }} 笔订单</strong>
+        <strong class="uni-strong-text">{{ orders.length }} 笔订单</strong>
         <view class="order-count-grid">
-          <button @click="activeTab = 30"><b>{{ preparingCount }}</b>备货中</button>
-          <button @click="activeTab = 40"><b>{{ afterSaleCount }}</b>售后</button>
-          <button @click="activeTab = -1"><b>¥{{ orderTotalAmount }}</b>实付合计</button>
+          <button @click="activeTab = 30"><b class="uni-inline-bold">{{ preparingCount }}</b>备货中</button>
+          <button @click="activeTab = 40"><b class="uni-inline-bold">{{ afterSaleCount }}</b>售后</button>
+          <button @click="activeTab = -1"><b class="uni-inline-bold">¥{{ orderTotalAmount }}</b>实付合计</button>
         </view>
       </view>
     </view>
 
     <view class="order-panel">
       <view class="order-search-row">
-        <span>⌕</span>
-        <b>输入订单号 / 商品名称搜索</b>
+        <span class="uni-inline-text">⌕</span>
+        <b class="uni-inline-bold">输入订单号 / 商品名称搜索</b>
       </view>
       <scroll-view class="order-tabs" scroll-x :show-scrollbar="false">
         <button
@@ -35,10 +35,10 @@
         <view v-for="item in filteredOrders" :key="item.id" class="order-card">
           <view class="order-card-top">
             <view class="order-station">
-              <b>{{ item.stationName || stationName(item.stationId) }}</b>
-              <button class="order-no-copy" @click.stop="copyOrderNo(item.orderNo)">订单号：{{ item.orderNo }}</button>
+              <b class="uni-inline-bold">{{ item.stationName || stationName(item.stationId) }}</b>
+              <button class="uni-inline-bold order-no-copy" @click.stop="copyOrderNo(item.orderNo)">订单号：{{ item.orderNo }}</button>
             </view>
-            <span class="order-status" :class="statusClass(item)">{{ statusText(item) }}</span>
+            <span class="uni-inline-text order-status" :class="statusClass(item)">{{ statusText(item) }}</span>
           </view>
 
           <view class="order-product-row" @click="openDetail(item.id)">
@@ -48,32 +48,38 @@
               </view>
             </view>
             <view class="order-product-main">
-              <h4>{{ orderProductTitle(item) }}</h4>
-              <p>{{ orderProductSpec(item) }}</p>
+              <h4 class="uni-heading-4">{{ orderProductTitle(item) }}</h4>
+              <p class="uni-paragraph">{{ orderProductSpec(item) }}</p>
             </view>
-            <span class="order-arrow">›</span>
+            <span class="uni-inline-text order-arrow">›</span>
           </view>
 
           <view class="order-meta-line">
-            <span>{{ item.createTime || '待同步时间' }}</span>
-            <span class="order-total">共 {{ orderQty(item) }} 件 <b>¥{{ item.payAmount || item.totalAmount || '0.00' }}</b></span>
+            <span class="uni-inline-text">{{ item.createTime || '待同步时间' }}</span>
+            <span class="uni-inline-text order-total">共 {{ orderQty(item) }} 件 <b class="uni-inline-bold">¥{{ item.payAmount || item.totalAmount || '0.00' }}</b></span>
           </view>
 
           <view class="order-card-actions">
-            <view v-if="item.tradeStatus === 10" class="pay-countdown">剩余支付时间 15:00</view>
+            <view v-if="paymentGate(item).state === 'confirming'" class="pay-countdown">库存确认中，确认成功后即可支付</view>
+            <view v-else-if="paymentGate(item).state === 'ready'" class="pay-countdown">剩余支付时间 15:00</view>
             <view class="order-action-buttons">
               <button @click="openDetail(item.id)">详情</button>
-              <button v-if="item.tradeStatus === 10" class="primary" @click="openPay(item.id)">继续支付</button>
-              <button v-if="item.tradeStatus === 10" @click="cancelOrder(item.id)">取消订单</button>
-              <button v-if="item.fulfillStatus === 60" class="primary" @click="confirmReceive(item.id)">确认收货</button>
+              <button
+                v-if="item.tradeStatus === orderTrade.WAIT_PAY"
+                class="uni-inline-bold primary"
+                :disabled="!paymentGate(item).canPay"
+                @click="openPay(item)"
+              >{{ paymentGate(item).actionText }}</button>
+              <button v-if="item.tradeStatus === orderTrade.WAIT_PAY" @click="cancelOrder(item.id)">取消订单</button>
+              <button v-if="pendingItem(item)" class="uni-inline-bold primary" @click="confirmReceive(item.id, pendingItem(item)!.id)">确认收货</button>
               <button v-if="canReviewOrder(item)" @click="openReview(item.id)">评价</button>
             </view>
           </view>
         </view>
 
         <view v-if="filteredOrders.length === 0" class="order-empty">
-          <b>暂无订单</b>
-          <span>近 6 个月内还没有下单记录，可以先去首页看看今天可提的商品。</span>
+          <b class="uni-inline-bold">暂无订单</b>
+          <span class="uni-inline-text">近 6 个月内还没有下单记录，可以先去首页看看今天可提的商品。</span>
           <button @click="goHome">去首页逛逛</button>
         </view>
       </view>
@@ -99,63 +105,77 @@ import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
 import { cancelOrder as cancelOrderApi, confirmOrderReceipt, pageOrderItems, pageOrders, type UserOrderDTO, type UserOrderItemDTO } from '@/api/user';
+import { STATUS_CODES } from '@/generated/status-contracts';
 import { navigateUser, showUserToast, statusText as mapStatusText, useUserState } from '@/stores/userState';
+import { inventoryPaymentGate, shouldRefreshInventoryPayment } from '@/utils/inventory-payment-gate';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 type OrderView = UserOrderDTO & { stationName?: string; items?: UserOrderItemDTO[] };
 
+const orderTrade = STATUS_CODES.ORDER_TRADE;
+const orderFulfillment = STATUS_CODES.ORDER_FULFILLMENT;
+const preparingFulfillmentStatuses: number[] = [
+    orderFulfillment.WAIT_PURCHASE,
+    orderFulfillment.WAIT_INBOUND,
+    orderFulfillment.WAIT_PICK
+];
+
 const tabs = [
     { label: '全部', value: -1 },
-    { label: '待付款', value: 10 },
-    { label: '备货中', value: 30 },
-    { label: '配送中', value: 50 },
-    { label: '待提货', value: 60 },
-    { label: '已完成', value: 70 },
+    { label: '待付款', value: orderTrade.WAIT_PAY },
+    { label: '备货中', value: orderFulfillment.WAIT_INBOUND },
+    { label: '配送中', value: orderFulfillment.WAIT_DELIVERY },
+    { label: '待提货', value: orderFulfillment.WAIT_PICKUP },
+    { label: '已完成', value: orderFulfillment.PICKED },
     { label: '售后', value: 40 }
 ];
 
 const state = useUserState();
 const orders = ref<OrderView[]>([]);
 const activeTab = ref(-1);
+let inventoryRefreshTimer: ReturnType<typeof setInterval> | undefined;
 const confirmDialog = reactive({
     visible: false,
     title: '',
     content: '',
     confirmText: '确认',
     action: '',
-    orderId: 0
+    orderId: 0,
+    orderItemId: 0
 });
 
 const filteredOrders = computed(() => {
     if (activeTab.value === -1) {
         return orders.value;
     }
-    if (activeTab.value === 10) {
-        return orders.value.filter((item) => item.tradeStatus === 10);
+    if (activeTab.value === orderTrade.WAIT_PAY) {
+        return orders.value.filter((item) => item.tradeStatus === orderTrade.WAIT_PAY);
     }
     if (activeTab.value === 40) {
-        return orders.value.filter((item) => item.tradeStatus === 40 || item.fulfillStatus === 40);
+        return orders.value.filter(hasAfterSale);
     }
-    if (activeTab.value === 30) {
-        return orders.value.filter((item) => [20, 30, 40].includes(item.fulfillStatus) && item.tradeStatus !== 10 && item.tradeStatus !== 40);
+    if (activeTab.value === orderFulfillment.WAIT_INBOUND) {
+        return orders.value.filter((item) => preparingFulfillmentStatuses.includes(item.fulfillStatus)
+            && item.tradeStatus !== orderTrade.WAIT_PAY && item.tradeStatus !== orderTrade.CANCELLED);
     }
     return orders.value.filter((item) => item.fulfillStatus === activeTab.value);
 });
-const preparingCount = computed(() => orders.value.filter((item) => [20, 30, 40].includes(item.fulfillStatus) && item.tradeStatus !== 10 && item.tradeStatus !== 40).length);
-const afterSaleCount = computed(() => orders.value.filter((item) => item.tradeStatus === 40 || item.fulfillStatus === 40).length);
+const preparingCount = computed(() => orders.value.filter((item) => preparingFulfillmentStatuses.includes(item.fulfillStatus)
+    && item.tradeStatus !== orderTrade.WAIT_PAY && item.tradeStatus !== orderTrade.CANCELLED).length);
+const afterSaleCount = computed(() => orders.value.filter(hasAfterSale).length);
 const orderTotalAmount = computed(() => orders.value.reduce((sum, item) => sum + Number(item.payAmount || item.totalAmount || 0), 0).toFixed(2));
 
 const statusTabMap: Record<string, number> = {
     all: -1,
-    unpaid: 10,
-    preparing: 30,
-    picking: 30,
-    paid: 30,
-    shipping: 50,
-    delivery: 50,
-    pickup: 60,
-    done: 70,
-    completed: 70,
+    unpaid: orderTrade.WAIT_PAY,
+    preparing: orderFulfillment.WAIT_INBOUND,
+    picking: orderFulfillment.WAIT_INBOUND,
+    paid: orderFulfillment.WAIT_INBOUND,
+    shipping: orderFulfillment.WAIT_DELIVERY,
+    delivery: orderFulfillment.WAIT_DELIVERY,
+    pickup: orderFulfillment.WAIT_PICKUP,
+    done: orderFulfillment.PICKED,
+    completed: orderFulfillment.PICKED,
     aftersale: 40,
     refund: 40
 };
@@ -178,7 +198,6 @@ async function loadData() {
             {
                 pageNum: 1,
                 pageSize: 20,
-                userId: state.user.id
             },
             { silent: true }
         );
@@ -196,7 +215,7 @@ async function loadOrderItems() {
         return;
     }
     try {
-        const page = await pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id });
+        const page = await pageOrderItems({ pageNum: 1, pageSize: 200 });
         const grouped = new Map<number, UserOrderItemDTO[]>();
         (page?.list || []).forEach((item) => {
             const list = grouped.get(Number(item.orderId)) || [];
@@ -212,6 +231,26 @@ async function loadOrderItems() {
     }
 }
 
+async function refreshInventoryStatuses() {
+    if (!orders.value.some(shouldRefreshInventoryPayment)) {
+        return;
+    }
+    try {
+        const page = await pageOrders(
+            { pageNum: 1, pageSize: 20 },
+            { silent: true }
+        );
+        const latestById = new Map((page?.list || []).map((item) => [Number(item.id), item]));
+        orders.value = orders.value.map((item) => ({
+            ...item,
+            ...latestById.get(Number(item.id)),
+            items: item.items
+        }));
+    } catch {
+        // 保留当前订单快照，下次轮询继续查询，避免网络抖动误放行支付。
+    }
+}
+
 function stationName(stationId: number) {
     return state.stations.find((item) => item.id === stationId)?.name || `自提点 ${stationId}`;
 }
@@ -220,34 +259,63 @@ function fulfillText(status: number) {
     return mapStatusText('fulfill', status);
 }
 
+function pendingItem(order: OrderView) {
+    return orderItems(order).find((item) => item.fulfillStatus === orderFulfillment.WAIT_PICKUP);
+}
+
+function afterSaleStatusOf(order: OrderView) {
+    return orderItems(order).find((item) => Number(item.afterSaleStatus) > 0)?.afterSaleStatus;
+}
+
+function hasAfterSale(order: OrderView) {
+    return afterSaleStatusOf(order) !== undefined;
+}
+
 function statusText(item: OrderView) {
-    if (item.tradeStatus === 10) {
-        return '待付款';
+    const gate = paymentGate(item);
+    if (gate.state === 'failed') {
+        return '库存不足，已关闭';
     }
-    if (item.tradeStatus === 40 || item.fulfillStatus === 40) {
-        return '售后中';
+    if (gate.state === 'confirming') {
+        return '库存确认中';
+    }
+    if (item.tradeStatus === orderTrade.WAIT_PAY) {
+        return mapStatusText('trade', orderTrade.WAIT_PAY);
+    }
+    if (item.tradeStatus === orderTrade.CANCELLED) {
+        return mapStatusText('trade', orderTrade.CANCELLED);
+    }
+    const afterSaleStatus = afterSaleStatusOf(item);
+    if (afterSaleStatus !== undefined) {
+        return mapStatusText('afterSale', afterSaleStatus);
     }
     return fulfillText(item.fulfillStatus);
 }
 
 function statusClass(item: OrderView) {
-    if (item.tradeStatus === 10) {
-        return 'unpaid';
-    }
-    if (item.tradeStatus === 40 || item.fulfillStatus === 40) {
+    if (paymentGate(item).state === 'failed') {
         return 'rejected';
     }
-    if (item.fulfillStatus === 60) {
+    if (item.tradeStatus === orderTrade.WAIT_PAY) {
+        return 'unpaid';
+    }
+    if (item.tradeStatus === orderTrade.CANCELLED) {
+        return 'cancelled';
+    }
+    if (hasAfterSale(item)) {
+        return 'rejected';
+    }
+    if (item.fulfillStatus === orderFulfillment.WAIT_PICKUP) {
         return 'pickup';
     }
-    if (item.fulfillStatus === 70) {
+    if (item.fulfillStatus === orderFulfillment.PICKED) {
         return 'done';
     }
     return 'preparing';
 }
 
 function canReviewOrder(item: OrderView) {
-    return item.tradeStatus === 50 && item.fulfillStatus === 70;
+    return item.tradeStatus === orderTrade.COMPLETED && item.fulfillStatus === orderFulfillment.PICKED;
 }
 
 function orderQty(item: OrderView) {
@@ -290,8 +358,17 @@ function copyOrderNo(orderNo: string) {
     });
 }
 
-function openPay(id: number) {
-    navigateUser(`/pages/payment/index?orderId=${id}`);
+function paymentGate(item: OrderView) {
+    return inventoryPaymentGate(item);
+}
+
+function openPay(item: OrderView) {
+    const gate = paymentGate(item);
+    if (!gate.canPay) {
+        showUserToast(gate.message, 'warn');
+        return;
+    }
+    navigateUser(`/pages/payment/index?orderId=${item.id}`);
 }
 
 function openDetail(id: number) {
@@ -311,23 +388,24 @@ function cancelOrder(id: number) {
     confirmDialog.orderId = id;
 }
 
-function confirmReceive(id: number) {
+function confirmReceive(id: number, itemId: number) {
     confirmDialog.visible = true;
     confirmDialog.title = '确认收货';
-    confirmDialog.content = `确认订单 ${id} 已提货？确认后订单进入已完成，可评价或申请售后。`;
+    confirmDialog.content = `确认订单 ${id} 的该商品已提货？全部商品行确认后订单才会完成。`;
     confirmDialog.confirmText = '确认收货';
     confirmDialog.action = 'receive';
     confirmDialog.orderId = id;
+    confirmDialog.orderItemId = itemId;
 }
 
 async function confirmAction() {
     confirmDialog.visible = false;
     try {
         if (confirmDialog.action === 'receive') {
-            await confirmOrderReceipt(confirmDialog.orderId, { userId: state.user.id });
+            await confirmOrderReceipt(confirmDialog.orderId, confirmDialog.orderItemId, {});
             showUserToast('已确认收货');
         } else {
-            await cancelOrderApi(confirmDialog.orderId, { userId: state.user.id, cancelReason: '用户取消订单' });
+            await cancelOrderApi(confirmDialog.orderId, { cancelReason: '用户取消订单' });
             showUserToast('订单已取消');
         }
         await loadData();
@@ -350,11 +428,15 @@ onMounted(() => {
         window.addEventListener('hashchange', syncStatusFromHash);
     }
     void loadData();
+    inventoryRefreshTimer = setInterval(() => void refreshInventoryStatuses(), 1500);
 });
 
 onUnmounted(() => {
     if (typeof window !== 'undefined') {
         window.removeEventListener('hashchange', syncStatusFromHash);
+    }
+    if (inventoryRefreshTimer) {
+        clearInterval(inventoryRefreshTimer);
     }
 });
 </script>
@@ -412,7 +494,7 @@ onUnmounted(() => {
   line-height: 68rpx;
 }
 
-.order-nav b {
+.order-nav .uni-inline-bold {
   justify-self: center;
   color: #ffffff;
   font-size: 34rpx;
@@ -421,7 +503,7 @@ onUnmounted(() => {
   text-shadow: 0 2rpx 4rpx rgba(126, 43, 25, 0.16);
 }
 
-.order-nav span {
+.order-nav .uni-inline-text {
   justify-self: end;
   color: rgba(255, 255, 255, 0.9);
   font-size: 26rpx;
@@ -438,7 +520,7 @@ onUnmounted(() => {
   box-shadow: 0 24rpx 48rpx rgba(117, 69, 40, 0.14);
 }
 
-.order-summary-card strong {
+.order-summary-card .uni-strong-text {
   display: block;
   margin: 0 0 18rpx;
   color: $c-text;
@@ -474,7 +556,7 @@ onUnmounted(() => {
   text-align: center;
 }
 
-.order-count-grid b {
+.order-count-grid .uni-inline-bold {
   display: block;
   overflow: hidden;
   max-width: 100%;
@@ -508,14 +590,14 @@ onUnmounted(() => {
   line-height: 1;
 }
 
-.order-search-row b {
+.order-search-row .uni-inline-bold {
   overflow: hidden;
   min-width: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.order-search-row span {
+.order-search-row .uni-inline-text {
   color: #d84e34;
   font-size: 30rpx;
 }
@@ -591,7 +673,7 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.order-station b {
+.order-station .uni-inline-bold {
   overflow: hidden;
   max-width: 410rpx;
   color: $c-text;
@@ -653,6 +735,12 @@ onUnmounted(() => {
   border-color: #f3c7bd;
 }
 
+.order-status.cancelled {
+  color: #6d7280;
+  background: #f3f4f6;
+  border-color: #d9dce3;
+}
+
 .order-product-row {
   min-height: 112rpx;
   gap: 16rpx;
@@ -699,22 +787,22 @@ onUnmounted(() => {
   flex: 1;
 }
 
-.order-product-main h4,
-.order-product-main p {
+.order-product-main .uni-heading-4,
+.order-product-main .uni-paragraph {
   overflow: hidden;
   margin: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.order-product-main h4 {
+.order-product-main .uni-heading-4 {
   color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
   line-height: 1.2;
 }
 
-.order-product-main p {
+.order-product-main .uni-paragraph {
   margin-top: 6rpx;
   color: $c-muted;
   font-size: 25rpx;
@@ -745,7 +833,7 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 
-.order-total b {
+.order-total .uni-inline-bold {
   color: #d84e34;
   font-size: 30rpx;
   font-weight: 900;
@@ -803,6 +891,14 @@ onUnmounted(() => {
   box-shadow: 0 10rpx 24rpx rgba(216, 78, 52, 0.18);
 }
 
+.order-action-buttons button.primary[disabled],
+.order-action-buttons :deep(uni-button.primary[disabled]) {
+  color: #8b817b !important;
+  background: #eee3dc !important;
+  border-color: #dfd1c8;
+  box-shadow: none;
+}
+
 .order-empty {
   display: grid;
   justify-items: center;
@@ -811,12 +907,12 @@ onUnmounted(() => {
   text-align: center;
 }
 
-.order-empty b {
+.order-empty .uni-inline-bold {
   color: $c-text;
   font-size: 32rpx;
 }
 
-.order-empty span {
+.order-empty .uni-inline-text {
   color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;

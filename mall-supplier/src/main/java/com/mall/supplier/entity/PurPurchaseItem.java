@@ -17,6 +17,7 @@ public class PurPurchaseItem extends BaseEntity {
     private Long purchaseQty;
     private Long receivedQty;
     private Long rejectedQty;
+    private Long shortageQty;
     private BigDecimal purchasePrice;
     private Long status;
 
@@ -99,6 +100,9 @@ public class PurPurchaseItem extends BaseEntity {
     public void setRejectedQty(final Long rejectedQty) {
         this.rejectedQty = rejectedQty;
     }
+
+    public Long getShortageQty() { return shortageQty; }
+    public void setShortageQty(final Long shortageQty) { this.shortageQty = shortageQty; }
 
     public BigDecimal getPurchasePrice() {
         return purchasePrice;

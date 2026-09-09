@@ -7,7 +7,7 @@
           <text class="sku-sheet-title">{{ title || '选择规格' }}</text>
           <text class="sku-sheet-sub">选择规格后加入购物车</text>
         </view>
-        <button class="sku-sheet-close" @click="$emit('close')">×</button>
+        <button class="uni-inline-bold sku-sheet-close" @click="$emit('close')">×</button>
       </view>
 
       <view class="sku-sheet-label">规格</view>
@@ -15,7 +15,7 @@
         <button
           v-for="item in skus"
           :key="item.publishSkuId"
-          class="sku-sheet-option"
+          class="uni-inline-bold sku-sheet-option"
           :class="{ active: item.publishSkuId === selectedId, disabled: item.availableQty <= 0 }"
           :disabled="item.availableQty <= 0"
           @click="$emit('select', item.publishSkuId)"
@@ -34,7 +34,7 @@
         </view>
       </view>
 
-      <button class="sheet-submit" :disabled="!selectedId" @click="$emit('confirm')">加入购物车</button>
+      <button class="uni-inline-bold sheet-submit" :disabled="!selectedId" @click="$emit('confirm')">加入购物车</button>
     </view>
   </view>
 </template>

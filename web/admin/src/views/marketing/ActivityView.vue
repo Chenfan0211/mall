@@ -2,7 +2,6 @@
   <section>
     <div class="head">
       <h1 class="page-title">活动运营</h1>
-      <el-button type="primary" @click="msg('新增运营位')"><BIcon name="Plus" :size="16" /> 新增运营位</el-button>
     </div>
     <div class="panel">
       <BFilterBar>
@@ -12,46 +11,50 @@
         </el-select>
         <template #actions>
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary">查询</el-button>
+          <el-button type="primary" @click="query">查询</el-button>
         </template>
       </BFilterBar>
-      <div class="phead"><b>运营位</b><span class="cnt">共 {{ rows.length }} 个</span></div>
-      <el-table :data="rows" style="width: 100%">
-        <el-table-column prop="name" label="活动名称" min-width="150" />
-        <el-table-column prop="position" label="展示位置" width="120" />
-        <el-table-column prop="type" label="类型" width="100" />
-        <el-table-column prop="validRange" label="有效期" width="150" />
-        <el-table-column label="商品数" width="90"><template #default="{ row }"><span class="mono">{{ row.productCount }}</span></template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="activityStatusMap[row.status].text" :type="activityStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <span class="lnk" @click="msg('编辑')">编辑</span>
-            <span class="lnk" @click="msg('查看商品')">商品</span>
-            <span v-if="row.status !== 'online'" class="lnk" @click="toggle(row, '发布')">发布</span>
-            <span v-else class="lnk lnk--danger" @click="toggle(row, '停用')">停用</span>
-          </template>
-        </el-table-column>
+      <div class="phead"><b>运营位</b><span class="cnt">共 {{ total }} 个</span></div>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
+        <el-table-column prop="activityName" label="活动名称" min-width="150" />
+        <el-table-column prop="positionCode" label="展示位置" width="140"><template #default="{ row }">{{ row.positionCode || '-' }}</template></el-table-column>
+        <el-table-column label="类型" width="100"><template #default="{ row }">{{ typeName(row.activityType) }}</template></el-table-column>
+        <el-table-column label="有效期" width="280"><template #default="{ row }">{{ row.startTime || '-' }} ~ {{ row.endTime || '-' }}</template></el-table-column>
+        <el-table-column label="商品数" width="90"><template #default>-</template></el-table-column>
+        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="statusMeta(row.status).text" :type="statusMeta(row.status).type" /></template></el-table-column>
       </el-table>
+      <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, ref } from 'vue';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { activities, activityStatusMap, type ActivityRow } from '@/mock/user';
+import { pageActivities, type ActivityDTO } from '@/api/management';
 
-const kw = ref(''); const status = ref('');
-const rows = computed(() => activities.filter((a) =>
-    (!kw.value || a.name.includes(kw.value)) && (!status.value || a.status === status.value)));
-
-function reset() { kw.value = status.value = ''; }
-function toggle(row: ActivityRow, label: string) {
-    ElMessageBox.confirm(`确认${label}「${row.name}」？${label === '发布' ? '发布前将校验商品可售性。' : ''}`, `${label}确认`, { type: 'warning' })
-        .then(() => ElMessage.success(`已${label}（示例）`)).catch(() => {});
+const kw = ref(''); const status = ref<number | ''>('');
+const rows = ref<ActivityDTO[]>([]); const total = ref(0); const loading = ref(false);
+const pageNum = ref(1); const pageSize = 20;
+const activityStatusMap = { 10: { text: '草稿', type: 'pri' }, 20: { text: '已发布', type: 'ok' }, 30: { text: '已下线', type: 'danger' } } as const;
+function statusMeta(value: number) { return activityStatusMap[value as keyof typeof activityStatusMap] || { text: String(value), type: 'pri' as const }; }
+function typeName(value: number) { return ({ 1: 'Banner', 2: '活动入口', 3: '专题页' } as Record<number, string>)[value] || '-'; }
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageActivities({ pageNum: pageNum.value, pageSize, keyword: kw.value, status: status.value });
+        rows.value = result.list;
+        total.value = result.total;
+    } catch {
+        rows.value = [];
+        total.value = 0;
+        ElMessage.error('活动列表加载失败');
+    } finally { loading.value = false; }
 }
-function msg(label: string) { ElMessage.success(`${label}（示例）`); }
+function query() { pageNum.value = 1; load(); }
+function reset() { kw.value = ''; status.value = ''; query(); }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

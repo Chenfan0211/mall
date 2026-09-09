@@ -139,7 +139,7 @@
               <text class="task-note">{{ order.returnCount }} 件退货待回仓</text>
               <view class="home-task-foot">
                 <text>{{ order.deliveryDate }}</text>
-                <text class="home-task-action">{{ order.status === '待发车' ? '确认出发' : '发起回仓' }}</text>
+                <text class="home-task-action">查看详情</text>
               </view>
             </button>
             <button v-if="todoTasks.length === 0 && homeDriverOrders.length === 0" v-for="todo in todos" :key="todo.title" class="warehouse-task" @click="openTodo(todo.taskId)">
@@ -199,15 +199,26 @@ const homeDriverOrders = computed(() => role.value === 'driver' ? driverOrders.v
 
 async function loadData() {
     role.value = getCurrentRole();
-    const dashboard = await loadWarehouseDashboard(role.value);
-    profile.value = dashboard.profile;
-    kpis.value = dashboard.kpis;
-    todos.value = dashboard.todos;
-    tasks.value = dashboard.tasks;
-    driverOrders.value = dashboard.driverOrders;
-    receiverTodoSummary.value = dashboard.receiverTodoSummary;
-    operations.value = dashboard.operations;
-    managerStatusRows.value = dashboard.managerStatusRows;
+    kpis.value = [];
+    todos.value = [];
+    tasks.value = [];
+    driverOrders.value = [];
+    receiverTodoSummary.value = [];
+    operations.value = [];
+    managerStatusRows.value = [];
+    try {
+        const dashboard = await loadWarehouseDashboard(role.value);
+        profile.value = dashboard.profile;
+        kpis.value = dashboard.kpis;
+        todos.value = dashboard.todos;
+        tasks.value = dashboard.tasks;
+        driverOrders.value = dashboard.driverOrders;
+        receiverTodoSummary.value = dashboard.receiverTodoSummary;
+        operations.value = dashboard.operations;
+        managerStatusRows.value = dashboard.managerStatusRows;
+    } catch (error) {
+        console.error('[warehouse-h5] 工作台加载失败', error);
+    }
 }
 
 function goTasks() {

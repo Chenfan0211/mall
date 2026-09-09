@@ -29,8 +29,6 @@
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <span class="lnk" @click="openDetail(row)">详情</span>
-            <span v-if="row.status === 10" v-perm="'sale:publish'" class="lnk" @click="publish(row)">发布</span>
-            <span v-if="row.status === 20" v-perm="'sale:offline'" class="lnk lnk--danger" @click="offline(row)">下架</span>
           </template>
         </el-table-column>
       </el-table>
@@ -45,13 +43,13 @@
       </div>
     </div>
 
-    <PeriodDetailDrawer v-model="drawerVisible" :period="current" :city-name="cityName" @publish="publish" @offline="offline" />
+    <PeriodDetailDrawer v-model="drawerVisible" :period="current" :city-name="cityName" />
   </section>
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag } from '@/components/common';
 import { pagePublishPeriods, type PublishPeriodDTO } from '@/api/dashboard';
 import PeriodDetailDrawer from './components/PeriodDetailDrawer.vue';
@@ -91,14 +89,6 @@ function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.status = undefined; query.pageNum = 1; load(); }
 function openDetail(row: PublishPeriodDTO) { current.value = row; drawerVisible.value = true; }
 
-// 发布/下架为高风险操作，接口就绪前仅提示，不伪造成功态
-function publish(row: PublishPeriodDTO) {
-    ElMessage.info(`发布「${row.periodName}」需走发布校验（待接团期发布接口）`);
-}
-function offline(row: PublishPeriodDTO) {
-    ElMessageBox.confirm(`确认下架「${row.periodName}」？下架后用户不可再下单。`, '下架确认', { type: 'warning' })
-        .then(() => ElMessage.info('下架待接团期下架接口')).catch(() => {});
-}
 onMounted(load);
 </script>
 

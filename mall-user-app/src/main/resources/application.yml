@@ -1,0 +1,46 @@
+server:
+  port: 18092
+
+spring:
+  application:
+    name: mall-user-app
+  config:
+    import:
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-user-app.yaml?group=${NACOS_GROUP:MALL_GROUP}
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:nacos}
+      password: ${NACOS_PASSWORD:nacos}
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+        file-extension: yaml
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      database: ${SPRING_DATA_REDIS_DATABASE:0}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:3s}
+
+mall:
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  wms:
+    base-url: ${MALL_WMS_BASE_URL:http://mall-wms:18090}
+  trade:
+    base-url: ${MALL_TRADE_BASE_URL:http://mall-trade:18085}
+  internal-auth:
+    signing-secret: ${MALL_INTERNAL_AUTH_SIGNING_SECRET:}
+  storage:
+    minio:
+      endpoint: ${MALL_MINIO_ENDPOINT:}
+      public-endpoint: ${MALL_MINIO_PUBLIC_ENDPOINT:}
+      access-key: ${MALL_MINIO_ACCESS_KEY:}
+      secret-key: ${MALL_MINIO_SECRET_KEY:}
+      bucket: ${MALL_MINIO_BUCKET:mall-user-assets}

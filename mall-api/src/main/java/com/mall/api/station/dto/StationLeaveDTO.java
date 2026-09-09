@@ -8,6 +8,7 @@ public class StationLeaveDTO {
     private String leaveNo;
     private Long stationId;
     private Long leaderId;
+    private Long periodId;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private String reason;
@@ -48,6 +49,14 @@ public class StationLeaveDTO {
 
     public void setLeaderId(final Long leaderId) {
         this.leaderId = leaderId;
+    }
+
+    public Long getPeriodId() {
+        return periodId;
+    }
+
+    public void setPeriodId(final Long periodId) {
+        this.periodId = periodId;
     }
 
     public LocalDateTime getStartTime() {

@@ -2,9 +2,9 @@
   <view class="service-page shop-page" data-m-page="afterSale">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>售后记录</b>
-        <span>{{ afterSales.length }}单</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">售后记录</b>
+        <span class="uni-inline-text">{{ afterSales.length }}单</span>
       </view>
     </view>
 
@@ -29,18 +29,18 @@
       >
         <view class="after-sale-top">
           <view>
-            <b>{{ item.afterSaleNo }}</b>
-            <span>订单 {{ item.orderNo }} · 退款 ¥{{ item.refundAmount }}</span>
+            <b class="uni-inline-bold">{{ item.afterSaleNo }}</b>
+            <span class="uni-inline-text">订单 {{ item.orderNo }} · 退款 ¥{{ item.refundAmount }}</span>
           </view>
           <text class="pill">{{ statusLabel(item.status) }}</text>
         </view>
         <view class="after-sale-meta">
-          <span>{{ item.applyReason || '售后原因待同步' }}</span>
-          <span>{{ item.createTime || '创建时间待同步' }}</span>
+          <span class="uni-inline-text">{{ item.applyReason || '售后原因待同步' }}</span>
+          <span class="uni-inline-text">{{ item.createTime || '创建时间待同步' }}</span>
         </view>
         <view class="receiver-actions">
-          <button class="service-action" @click.stop="openDetail(item.id)">详情</button>
-          <button v-if="item.status === 10" class="service-action danger" @click.stop="askCancel(item.id)">撤销申请</button>
+          <button class="uni-inline-bold service-action" @click.stop="openDetail(item.id)">详情</button>
+          <button v-if="item.status === 10" class="uni-inline-bold service-action danger" @click.stop="askCancel(item.id)">撤销申请</button>
         </view>
       </view>
 
@@ -100,7 +100,6 @@ async function loadAfterSales() {
             {
                 pageNum: 1,
                 pageSize: 20,
-                userId: state.user.id,
                 status: status.value
             },
             { silent: true }
@@ -133,7 +132,7 @@ function askCancel(id: number) {
 async function confirmCancel() {
     cancelDialog.visible = false;
     try {
-        await cancelAfterSale(cancelDialog.id, { userId: state.user.id });
+        await cancelAfterSale(cancelDialog.id, {});
         showUserToast('售后已撤销');
         await loadAfterSales();
     } catch {
@@ -172,23 +171,23 @@ onMounted(() => {
   min-width: 0;
 }
 
-.after-sale-top b,
-.after-sale-top span,
-.after-sale-meta span {
+.after-sale-top .uni-inline-bold,
+.after-sale-top .uni-inline-text,
+.after-sale-meta .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.after-sale-top b {
+.after-sale-top .uni-inline-bold {
   color: #172033;
   font-size: 28rpx;
   font-weight: 900;
 }
 
-.after-sale-top span,
-.after-sale-meta span {
+.after-sale-top .uni-inline-text,
+.after-sale-meta .uni-inline-text {
   margin-top: 6rpx;
   color: #8c6a58;
   font-size: 25rpx;

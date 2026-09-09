@@ -13,10 +13,11 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(final HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(final HttpSecurity http,
+            final org.springframework.core.env.Environment environment) throws Exception {
         http.csrf(csrf -> csrf.disable())
-                .addFilterBefore(new GatewayAuthenticationFilter(), UsernamePasswordAuthenticationFilter.class)
-                .authorizeHttpRequests(registry -> registry.anyRequest().permitAll());
+                .addFilterBefore(new GatewayAuthenticationFilter(environment), UsernamePasswordAuthenticationFilter.class)
+                .authorizeHttpRequests(registry -> registry.anyRequest().authenticated());
         return http.build();
     }
 }

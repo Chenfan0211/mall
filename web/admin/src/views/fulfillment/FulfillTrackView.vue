@@ -35,8 +35,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { computed, onMounted, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BIcon } from '@/components/common';
 import { listFulfillmentTracks, type FulfillmentTrackDTO } from '@/api/dashboard';
 

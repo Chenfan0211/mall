@@ -9,4 +9,14 @@ public interface OrderItemService {
     PageResult<OrderItemDTO> pageOrderItems(OrderItemQueryVO query);
 
     OrderItemDTO getOrderItem(Long id);
+
+    Boolean reserveAfterSaleQty(Long afterSaleId, Long orderItemId, Long qty);
+
+    Boolean confirmAfterSaleQty(Long afterSaleId, Long orderItemId, Long qty);
+
+    Boolean releaseAfterSaleQty(Long afterSaleId, Long orderItemId);
+
+    Boolean recordRefundSuccess(Long afterSaleId, Long orderItemId, Long refundQty, String refundNo);
+
+    Boolean releaseOneExpiredAfterSaleReservation();
 }

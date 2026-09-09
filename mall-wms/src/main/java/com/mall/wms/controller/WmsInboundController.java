@@ -7,6 +7,7 @@ import com.mall.api.wms.dto.QualityFileDTO;
 import com.mall.api.wms.dto.ReceiveRecordDTO;
 import com.mall.api.wms.vo.WmsInboundQueryVO;
 import com.mall.api.wms.vo.WmsCommandVO;
+import com.mall.api.wms.vo.WmsInboundReceiptCommand;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
 import com.mall.wms.service.WmsInboundService;
@@ -91,15 +92,15 @@ public class WmsInboundController {
         return Result.success(wmsInboundService.getPutawayTask(id));
     }
 
-    @PostMapping("/orders/{id}/receive")
-    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:receive:confirm')")
+    @PostMapping("/orders/{id}/receipts")
+    @PreAuthorize("hasAuthority('wms:receive:confirm')")
     public Result<InboundOrderDTO> receiveInbound(@PathVariable final Long id,
-            @Valid @RequestBody final WmsCommandVO command) {
+            @Valid @RequestBody final WmsInboundReceiptCommand command) {
         return Result.success(wmsInboundService.receiveInbound(id, command));
     }
 
     @PostMapping("/putaway-tasks/{id}/confirm")
-    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:putaway:confirm')")
+    @PreAuthorize("hasAuthority('wms:putaway:confirm')")
     public Result<PutawayTaskDTO> confirmPutaway(@PathVariable final Long id,
             @Valid @RequestBody final WmsCommandVO command) {
         return Result.success(wmsInboundService.confirmPutaway(id, command));

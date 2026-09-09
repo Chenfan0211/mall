@@ -23,6 +23,7 @@ public class OrderDTO {
     private LocalDateTime payTime;
     private LocalDateTime completeTime;
     private String cancelReason;
+    private Long inventoryLockStatus;
     private LocalDateTime createTime;
 
     public Long getId() {
@@ -167,6 +168,14 @@ public class OrderDTO {
 
     public void setCancelReason(final String cancelReason) {
         this.cancelReason = cancelReason;
+    }
+
+    public Long getInventoryLockStatus() {
+        return inventoryLockStatus;
+    }
+
+    public void setInventoryLockStatus(final Long inventoryLockStatus) {
+        this.inventoryLockStatus = inventoryLockStatus;
     }
 
     public LocalDateTime getCreateTime() {

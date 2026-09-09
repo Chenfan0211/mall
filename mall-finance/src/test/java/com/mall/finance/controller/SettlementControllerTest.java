@@ -3,6 +3,7 @@ package com.mall.finance.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -173,6 +174,19 @@ class SettlementControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"))
                 .andExpect(jsonPath("$.message").value("pageSize:每页数量不能超过200"));
+    }
+
+    @Test
+    void internalCreateReconciliationBatchesUsesFinanceDomain() throws Exception {
+        when(settlementService.createDailyReconciliationBatches("JOB-RECON-1")).thenReturn(4);
+        useBackendAuthentication("finance:reconciliation:create-internal");
+
+        mockMvc.perform(post("/api/finance/settlements/reconciliations/internal/create")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"idempotentKey\":\"JOB-RECON-1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data").value(4));
     }
 
     private UsernamePasswordAuthenticationToken roleWorkbenchAuthentication() {

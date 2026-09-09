@@ -1,0 +1,61 @@
+server:
+  port: 18082
+
+spring:
+  application:
+    name: mall-operation-support
+  config:
+    import:
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-operation-support.yaml?group=${NACOS_GROUP:MALL_GROUP}
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:nacos}
+      password: ${NACOS_PASSWORD:nacos}
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+        file-extension: yaml
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      database: ${SPRING_DATA_REDIS_DATABASE:0}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:3s}
+
+mall:
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  trade:
+    base-url: ${MALL_TRADE_BASE_URL:http://mall-trade:18085}
+  aftersale:
+    base-url: ${MALL_AFTERSALE_BASE_URL:http://mall-settlement:18086}
+  internal-auth:
+    signing-secret: ${MALL_INTERNAL_AUTH_SIGNING_SECRET:}
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:false}
+      topic-prefix: ${MALL_EVENT_TOPIC_PREFIX:MALL_}
+      consumer-group: ${MALL_EVENT_CONSUMER_GROUP:mall_operation_support_group}
+      publish-interval-ms: ${MALL_EVENT_PUBLISH_INTERVAL_MS:1000}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}
+
+xxl:
+  job:
+    admin:
+      addresses: ${XXL_JOB_ADMIN_ADDRESSES:http://127.0.0.1:8080/xxl-job-admin}
+    accessToken: ${XXL_JOB_ACCESS_TOKEN:}
+    executor:
+      appname: ${XXL_JOB_EXECUTOR_APPNAME:mall-operation-support}
+      address: ${XXL_JOB_EXECUTOR_ADDRESS:}
+      ip: ${XXL_JOB_EXECUTOR_IP:}
+      port: ${XXL_JOB_EXECUTOR_PORT:9999}
+      logpath: ${XXL_JOB_EXECUTOR_LOG_PATH:./logs/xxl-job}
+      logretentiondays: ${XXL_JOB_EXECUTOR_LOG_RETENTION_DAYS:30}

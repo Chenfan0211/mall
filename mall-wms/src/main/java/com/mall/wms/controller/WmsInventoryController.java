@@ -69,6 +69,13 @@ public class WmsInventoryController {
         return Result.success(Boolean.TRUE);
     }
 
+    @PostMapping("/locks/orphans/release")
+    @PreAuthorize("hasAuthority('wms:inventory-lock:release')")
+    public Result<Boolean> releaseOrphans(@Valid @RequestBody final WmsCommandVO command) {
+        wmsInventoryService.releaseOrphanLocks();
+        return Result.success(Boolean.TRUE);
+    }
+
     @PostMapping("/locks/{bizNo}/confirm-sold")
     @PreAuthorize("hasAuthority('wms:inventory-lock:confirm-sold')")
     public Result<Boolean> confirmSold(@PathVariable final String bizNo,

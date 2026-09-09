@@ -6,6 +6,7 @@ public class UserStationQueryVO extends PageQuery {
 
     private String keyword;
     private Long cityId;
+    private Long periodId;
     private Long status;
 
     public String getKeyword() {
@@ -22,6 +23,14 @@ public class UserStationQueryVO extends PageQuery {
 
     public void setCityId(final Long cityId) {
         this.cityId = cityId;
+    }
+
+    public Long getPeriodId() {
+        return periodId;
+    }
+
+    public void setPeriodId(final Long periodId) {
+        this.periodId = periodId;
     }
 
     public Long getStatus() {

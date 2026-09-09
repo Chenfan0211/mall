@@ -122,20 +122,34 @@ export interface StationExceptionDTO {
 }
 
 export interface StationExceptionSubmitPayload {
-    stationId?: number;
-    leaderId?: number;
-    productId?: number;
-    skuId?: number;
-    productName?: string;
-    skuName?: string;
-    exceptionType?: string;
-    totalQty: number;
-    items: Array<{
-        orderItemId?: number;
-        orderId?: number;
-        orderNo?: string;
-        qty: number;
-    }>;
+    orderItemId: number;
+    qty: number;
+    exceptionType: 'SHORTAGE' | 'DAMAGED' | 'QUALITY';
+    reason: string;
+    idempotentKey: string;
+}
+
+export interface StationCapabilitiesDTO {
+    leaveEnabled: boolean;
+    withdrawEnabled: boolean;
+    exceptionEnabled: boolean;
+    pickupEnabled: boolean;
+    arrivalConfirmEnabled: boolean;
+}
+
+export interface StationLeaveApplyPayload {
+    periodId: number;
+    startTime: string;
+    endTime: string;
+    reason: string;
+    idempotentKey: string;
+}
+
+export interface StationWithdrawApplyPayload {
+    withdrawAmount: string;
+    receiveAccountName: string;
+    receiveAccountNo: string;
+    idempotentKey: string;
 }
 
 export interface StationFinanceAccountDTO {
@@ -266,8 +280,12 @@ export interface SupplierPurchaseItemDTO {
 export interface SupplierDeliveryDTO {
     id: number;
     deliveryNo?: string;
+    purchaseId?: number;
+    purchaseNo?: string;
     supplierId?: number;
     warehouseId?: number;
+    expectedArrivalTime?: string;
+    arrivalProofJson?: string;
     deliveryDate?: string;
     status?: number;
     createTime?: string;
@@ -301,6 +319,10 @@ export function getWorkbenchSummary(query: Record<string, string | number | unde
     return request<StationWorkbenchDTO>(`/station/workbench/summary${buildSearch(query)}`);
 }
 
+export function getStationCapabilities() {
+    return request<StationCapabilitiesDTO>('/station/capabilities');
+}
+
 export function getStationDetail(id: number) {
     return request<StationDTO>(`/station/base/stations/${id}`);
 }
@@ -325,26 +347,12 @@ export function getStationOrderItem(id: number) {
     return request<StationOrderItemDTO>(`/station/workbench/order-items/${id}`);
 }
 
-export function verifyPickup(id: number, payload: Record<string, string | number | undefined>) {
-    return request<StationOrderItemDTO>(`/station/workbench/order-items/${id}/pickup-confirm`, {
-        method: 'POST',
-        data: payload
-    });
-}
-
 export function pageDeliveryOrders(query: Record<string, string | number | undefined>) {
     return request<PageResult<DeliveryOrderDTO>>(`/station/workbench/deliveries${buildSearch(query)}`);
 }
 
 export function pageDeliveryStations(query: Record<string, string | number | undefined>) {
     return request<PageResult<DeliveryStationDTO>>(`/station/workbench/delivery-stations${buildSearch(query)}`);
-}
-
-export function confirmStationArrival(id: number, payload: Record<string, string | number | undefined>) {
-    return request<DeliveryStationDTO>(`/station/workbench/delivery-stations/${id}/arrival-confirm`, {
-        method: 'POST',
-        data: payload
-    });
 }
 
 export function pageReturnHandovers(query: Record<string, string | number | undefined>) {
@@ -378,7 +386,7 @@ export function pageWithdraws(query: Record<string, string | number | undefined>
     return request<PageResult<WithdrawApplyDTO>>(`/station/finance/withdraws${buildSearch(query)}`);
 }
 
-export function applyWithdraw(payload: Record<string, string | number | undefined>) {
+export function applyWithdraw(payload: StationWithdrawApplyPayload) {
     return request<WithdrawApplyDTO>('/station/finance/withdraws', {
         method: 'POST',
         data: payload
@@ -405,7 +413,7 @@ export function pageLeaves(query: Record<string, string | number | undefined>) {
     return request<PageResult<StationLeaveDTO>>(`/station/base/leaves${buildSearch(query)}`);
 }
 
-export function applyLeave(payload: Record<string, string | number | undefined>) {
+export function applyLeave(payload: StationLeaveApplyPayload) {
     return request<StationLeaveDTO>('/station/base/leaves', {
         method: 'POST',
         data: payload
@@ -436,6 +444,42 @@ export function pageSupplierPurchaseItems(query: Record<string, string | number 
 
 export function pageSupplierDeliveries(query: Record<string, string | number | undefined>) {
     return request<PageResult<SupplierDeliveryDTO>>(`/supplier/deliveries${buildSearch(query)}`);
+}
+
+export function submitSupplierShortage(payload: Record<string, string | number | undefined>) {
+    const purchaseId = payload.purchaseId;
+    const body = { ...payload };
+    delete body.purchaseId;
+    if (purchaseId === undefined || purchaseId === null) {
+        return request<Record<string, unknown>>('/supplier/deliveries/shortage', { method: 'POST', data: payload });
+    }
+    return request<Record<string, unknown>>(`/supplier/purchases/${encodeURIComponent(String(purchaseId))}/shortages`, {
+        method: 'POST', data: body
+    });
+}
+
+export function confirmSupplierPurchase(payload: Record<string, string | number | undefined>) {
+    return request<Record<string, unknown>>('/supplier/purchases/confirm', { method: 'POST', data: payload });
+}
+
+export function submitSupplierArrivalProof(payload: Record<string, string | number | undefined>) {
+    const deliveryId = payload.deliveryId;
+    const body = { ...payload };
+    delete body.deliveryId;
+    if (deliveryId === undefined || deliveryId === null) {
+        return request<Record<string, unknown>>('/supplier/deliveries/arrival-proof', { method: 'POST', data: payload });
+    }
+    return request<Record<string, unknown>>(`/supplier/deliveries/${encodeURIComponent(String(deliveryId))}/arrival-proof`, {
+        method: 'PUT', data: body
+    });
+}
+
+export function createSupplierDelivery(payload: Record<string, string | number | undefined>) {
+    return request<Record<string, unknown>>('/supplier/deliveries', { method: 'POST', data: payload });
+}
+
+export function supplementSupplierPurchase(payload: Record<string, string | number | undefined>) {
+    return request<Record<string, unknown>>('/supplier/purchases/supplement', { method: 'POST', data: payload });
 }
 
 export function pageSupplierSettlements(query: Record<string, string | number | undefined>) {

@@ -94,11 +94,13 @@
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { pageDeliveryStations, type DeliveryStationDTO } from '@/api/station';
+import { STATUS_CODES, statusLabel } from '@/generated/status-contracts';
 import { currentProfile, getRequiredRoleQuery, goPage } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
 
 const profile = computed(() => currentProfile.value);
+const deliveryStationStatus = STATUS_CODES.WMS_DELIVERY_STATION;
 const id = ref<number>();
 const loading = ref(false);
 const error = ref('');
@@ -111,13 +113,13 @@ const actionLine = computed(() => {
     if (!record.value) {
         return { need: '暂无可处理记录', next: '返回门店作业重新选择到站记录。' };
     }
-    if ([30].includes(Number(record.value.status || 0))) {
+    if (Number(record.value.status) === deliveryStationStatus.COMPLETED) {
         return { need: '无需我处理', next: '该配送记录已完成，可继续查看作业记录。' };
     }
-    if ([40].includes(Number(record.value.status || 0))) {
+    if (Number(record.value.status) === deliveryStationStatus.UNABLE_DELIVERY) {
         return { need: '需关注异常', next: '该配送记录无法送达，请按门店作业异常流程跟进。' };
     }
-    if ([20].includes(Number(record.value.status || 0))) {
+    if (Number(record.value.status) === deliveryStationStatus.ARRIVED) {
         return { need: '等待后续处理', next: '司机已到站，可从门店作业入口确认到货或发送通知。' };
     }
     return { need: '等待配送到站', next: '配送到站后再确认到货并预览通知范围。' };
@@ -153,13 +155,7 @@ async function load() {
 }
 
 function deliveryStatusText(status?: number) {
-    const map: Record<number, string> = {
-        10: '待配送',
-        20: '已到达',
-        30: '已完成',
-        40: '无法送达'
-    };
-    return map[Number(status || 0)] || '等待处理';
+    return statusLabel('WMS_DELIVERY_STATION', status, '等待处理');
 }
 
 function roleStatusClass(status: string) {

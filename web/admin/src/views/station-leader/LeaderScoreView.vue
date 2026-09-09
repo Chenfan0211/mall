@@ -2,50 +2,61 @@
   <section>
     <div class="head">
       <h1 class="page-title">团长评分</h1>
-      <el-button type="primary" @click="exportData"><BIcon name="Download" :size="16" /> 导出评分</el-button>
     </div>
     <div class="panel">
-      <div class="phead"><b><BIcon name="Star" :size="18" /> 评分明细</b><span class="cnt">按签收率/缺货率/评价/休假频率/异常综合计算</span></div>
-      <el-table :data="scores" style="width: 100%">
-        <el-table-column prop="station" label="自提点" width="140" />
-        <el-table-column prop="leader" label="团长" width="90" />
+      <div class="phead"><b><BIcon name="Star" :size="18" /> 评分明细</b><span class="cnt">由真实订单、履约、售后与异常数据聚合</span></div>
+      <el-table v-loading="loading" :data="scores" style="width: 100%">
+        <el-table-column prop="stationName" label="自提点" width="160"><template #default="{ row }">{{ row.stationName || '-' }}</template></el-table-column>
+        <el-table-column prop="leaderName" label="团长" width="100" />
         <el-table-column label="综合评分" width="140">
           <template #default="{ row }">
-            <span class="total" :class="scoreClass(row.total)">{{ row.total }}</span>
-            <span class="stars">{{ stars(row.total) }}</span>
+            <template v-if="hasMetric(row.score)">
+              <span class="total" :class="scoreClass(row.score)">{{ row.score }}</span>
+              <span class="stars">{{ stars(row.score) }}</span>
+            </template>
+            <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column label="签收率" width="150">
-          <template #default="{ row }"><BProgress :pct="row.signRate" :color="row.signRate >= 96 ? 'ok' : row.signRate >= 90 ? 'warn' : 'danger'" /></template>
-        </el-table-column>
-        <el-table-column label="缺货率" width="90"><template #default="{ row }"><span :class="{ bad: row.shortageRate > 3 }">{{ row.shortageRate }}%</span></template></el-table-column>
-        <el-table-column label="评价分" width="90"><template #default="{ row }">{{ row.reviewScore }}</template></el-table-column>
-        <el-table-column label="休假次数" width="90"><template #default="{ row }">{{ row.leaveFreq }}</template></el-table-column>
-        <el-table-column label="异常数" width="90"><template #default="{ row }"><span :class="{ bad: row.exceptionCount > 0 }">{{ row.exceptionCount }}</span></template></el-table-column>
-        <el-table-column label="趋势" width="90">
           <template #default="{ row }">
-            <span v-if="row.trend === 'up'" class="tr up"><BIcon name="TrendingUp" :size="16" /></span>
-            <span v-else-if="row.trend === 'down'" class="tr down"><BIcon name="TrendingDown" :size="16" /></span>
-            <span v-else class="tr flat"><BIcon name="Minus" :size="16" /></span>
+            <BProgress v-if="hasMetric(row.fulfillRate)" :pct="row.fulfillRate" :color="row.fulfillRate >= 96 ? 'ok' : row.fulfillRate >= 90 ? 'warn' : 'danger'" />
+            <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }"><span class="lnk" @click="detail(row)">评分明细</span></template>
-        </el-table-column>
+        <el-table-column prop="totalOrderCount" label="订单数" width="90" />
+        <el-table-column prop="afterSaleCount" label="售后数" width="90" />
+        <el-table-column label="异常数" width="90"><template #default="{ row }"><span :class="{ bad: row.exceptionCount > 0 }">{{ row.exceptionCount }}</span></template></el-table-column>
+        <el-table-column label="趋势" width="90"><template #default>-</template></el-table-column>
       </el-table>
+      <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ElMessage } from 'element-plus';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, ref } from 'vue';
 import { BIcon, BProgress } from '@/components/common';
-import { scores, type ScoreRow } from '@/mock/station';
+import { pageLeaderScores, type LeaderScoreDTO } from '@/api/management';
 
+function hasMetric(v: number | null): v is number { return typeof v === 'number' && Number.isFinite(v); }
 function scoreClass(v: number) { return v >= 4.5 ? 'ok' : v >= 4 ? 'warn' : 'bad'; }
 function stars(v: number) { const n = Math.round(v); return '★'.repeat(n) + '☆'.repeat(5 - n); }
-function exportData() { ElMessage.success('评分数据导出中（示例）'); }
-function detail(row: ScoreRow) { ElMessage.info(`查看「${row.station}」评分明细与历史时间线（示例）`); }
+const scores = ref<LeaderScoreDTO[]>([]); const total = ref(0); const loading = ref(false);
+const pageNum = ref(1); const pageSize = 20;
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageLeaderScores({ pageNum: pageNum.value, pageSize });
+        scores.value = result.list;
+        total.value = result.total;
+    } catch {
+        scores.value = [];
+        total.value = 0;
+        ElMessage.error('团长评分加载失败');
+    } finally { loading.value = false; }
+}
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

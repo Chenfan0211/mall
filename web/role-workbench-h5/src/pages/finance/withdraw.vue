@@ -15,9 +15,20 @@
 
     <view class="role-main">
       <view class="role-withdraw-card">
+        <text class="role-withdraw-account">{{ accountText }}</text>
         <view class="role-withdraw-amount-box">
           <text class="role-withdraw-label">提现金额</text>
           <input class="role-withdraw-input" v-model="amount" type="digit" placeholder="请输入提现金额" />
+        </view>
+
+        <view class="role-withdraw-amount-box">
+          <text class="role-withdraw-label">收款账户名</text>
+          <input class="role-withdraw-input" v-model="receiveAccountName" placeholder="请输入收款人姓名或账户名称" />
+        </view>
+
+        <view class="role-withdraw-amount-box">
+          <text class="role-withdraw-label">收款账号</text>
+          <input class="role-withdraw-input" v-model="receiveAccountNo" password placeholder="请输入收款账号" />
         </view>
 
         <view class="role-wallet-actions three">
@@ -34,7 +45,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import { applyWithdraw, pageFinanceAccounts, type StationFinanceAccountDTO } from '@/api/station';
+import {
+    applyWithdraw,
+    getStationCapabilities,
+    pageFinanceAccounts,
+    type StationFinanceAccountDTO
+} from '@/api/station';
 import { confirmAction, getRequiredFinanceQuery, goPage, moneyText, showRoleToast } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
@@ -42,7 +58,10 @@ import RoleBottomNav from '@/components/RoleBottomNav.vue';
 const account = ref<StationFinanceAccountDTO | null>(null);
 const accountError = ref('');
 const amount = ref('');
+const receiveAccountName = ref('');
+const receiveAccountNo = ref('');
 const loading = ref(false);
+const requestKey = ref(createIdempotentKey('withdraw'));
 
 const accountText = computed(() => {
     if (account.value) {
@@ -57,6 +76,12 @@ async function loadAccount() {
     accountError.value = '';
     account.value = null;
     try {
+        const capabilities = await getStationCapabilities();
+        if (!capabilities.withdrawEnabled) {
+            showRoleToast('提现申请能力暂未开放');
+            back();
+            return;
+        }
         const page = await pageFinanceAccounts({ ...getRequiredFinanceQuery(), pageNum: 1, pageSize: 1 });
         account.value = page.list?.[0] || null;
         if (!account.value) {
@@ -77,15 +102,19 @@ async function submit() {
         showRoleToast(accountError.value || '请先加载资金账户');
         return;
     }
+    if (!receiveAccountName.value.trim() || !receiveAccountNo.value.trim()) {
+        showRoleToast('请填写完整收款账户信息');
+        return;
+    }
     const ok = await confirmAction(`确认申请提现 ¥${value.toFixed(2)}？`, '申请提现');
     if (!ok) return;
     loading.value = true;
     try {
         await applyWithdraw({
-            accountId: account.value.id,
             withdrawAmount: value.toFixed(2),
-            receiveAccountName: account.value.accountNo || '默认收款账户',
-            receiveAccountNo: account.value.accountNo || String(account.value.id)
+            receiveAccountName: receiveAccountName.value.trim(),
+            receiveAccountNo: receiveAccountNo.value.trim(),
+            idempotentKey: requestKey.value
         });
         showRoleToast('提现申请已提交');
         back();
@@ -94,6 +123,10 @@ async function submit() {
     } finally {
         loading.value = false;
     }
+}
+
+function createIdempotentKey(prefix: string) {
+    return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function openWithdrawList() {

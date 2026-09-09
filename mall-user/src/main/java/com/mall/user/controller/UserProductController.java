@@ -11,6 +11,7 @@ import com.mall.api.user.vo.UserCommentSubmitVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
+import com.mall.common.security.CurrentUser;
 import com.mall.user.service.UserProductService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -35,54 +36,54 @@ public class UserProductController {
 
     @GetMapping("/categories")
     public Result<PageResult<CategoryDTO>> pageCategories(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageCategories(query));
+        return Result.success(userProductService.pageCategories(CurrentUser.idOrNull(), query));
     }
 
     @GetMapping("/hot-keywords")
     public Result<List<String>> hotKeywords(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.hotKeywords(query));
+        return Result.success(userProductService.hotKeywords(CurrentUser.idOrNull(), query));
     }
 
     @GetMapping
     public Result<PageResult<UserProductCardDTO>> pageProducts(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageProducts(query));
+        return Result.success(userProductService.pageProducts(CurrentUser.idOrNull(), query));
     }
 
     @GetMapping("/{id}")
     public Result<UserProductDetailDTO> getProductDetail(
             @PathVariable final Long id,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.getProductDetail(id, query));
+        return Result.success(userProductService.getProductDetail(id, CurrentUser.idOrNull(), query));
     }
 
     @GetMapping("/{id}/review-stats")
     public Result<UserProductReviewStatsDTO> getReviewStats(
             @PathVariable final Long id,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.getReviewStats(id, query));
+        return Result.success(userProductService.getReviewStats(id, CurrentUser.idOrNull(), query));
     }
 
     @GetMapping("/{id}/purchase-records")
     public Result<PageResult<UserProductPurchaseRecordDTO>> pagePurchaseRecords(
             @PathVariable final Long id,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pagePurchaseRecords(id, query));
+        return Result.success(userProductService.pagePurchaseRecords(id, CurrentUser.idOrNull(), query));
     }
 
     @GetMapping("/comments")
     public Result<PageResult<UserCommentDTO>> pageComments(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageComments(query));
+        return Result.success(userProductService.pageComments(CurrentUser.idOrNull(), query));
     }
 
     @PostMapping("/comments")
     public Result<UserCommentDTO> submitComment(@Valid @RequestBody final UserCommentSubmitVO request) {
-        return Result.success(userProductService.submitComment(request));
+        return Result.success(userProductService.submitComment(CurrentUser.requireId(), request));
     }
 
     @PostMapping("/{id}/arrival-notices")
     public Result<Boolean> subscribeArrivalNotice(
             @PathVariable final Long id,
             @Valid @RequestBody final UserArrivalNoticeVO request) {
-        return Result.success(userProductService.subscribeArrivalNotice(id, request));
+        return Result.success(userProductService.subscribeArrivalNotice(id, CurrentUser.requireId(), request));
     }
 }

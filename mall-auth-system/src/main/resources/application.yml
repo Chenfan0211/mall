@@ -1,0 +1,31 @@
+server:
+  port: 18080
+
+spring:
+  application:
+    name: mall-auth-system
+  config:
+    import:
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-auth-system.yaml?group=${NACOS_GROUP:MALL_GROUP}
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:nacos}
+      password: ${NACOS_PASSWORD:nacos}
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+        file-extension: yaml
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+
+mall:
+  security:
+    token-secret: ${MALL_TOKEN_SECRET:}
+    access-token-secret: ${MALL_ACCESS_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    refresh-token-secret: ${MALL_REFRESH_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    environment-mode: ${MALL_ENVIRONMENT_MODE:PROD}
+    token-issuer: ${MALL_TOKEN_ISSUER:mall-production}
+    session-prefix: ${MALL_SESSION_PREFIX:prod:}

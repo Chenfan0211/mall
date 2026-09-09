@@ -24,9 +24,6 @@ export interface RoleProfile {
     title: string;
     entity: string;
     account: string;
-    boundMobile: string;
-    mobilePlain: string;
-    password: string;
     subtitle: string;
     loginNote: string;
     subjectId?: number;
@@ -75,10 +72,7 @@ const defaultProfiles: Record<RoleType, RoleProfile> = {
         roleName: '自提点角色',
         title: '团点协同工作台',
         entity: '当前自提点',
-        account: 'test_station',
-        boundMobile: '13800000012',
-        mobilePlain: '13800000012',
-        password: 'Test@123456',
+        account: '',
         subtitle: '查看当前自提点订单、到货、退货、资金和休假记录',
         loginNote: '自提点账号登录后按账号数据范围读取自提点和团长数据。',
         status: 'normal'
@@ -87,10 +81,7 @@ const defaultProfiles: Record<RoleType, RoleProfile> = {
         roleName: '供应商角色',
         title: '供应商协同工作台',
         entity: '当前供应商',
-        account: 'test_supplier_h5',
-        boundMobile: '13800000014',
-        mobilePlain: '13800000014',
-        password: 'Test@123456',
+        account: '',
         subtitle: '查看当前供应商采购、送货和结算数据',
         loginNote: '供应商账号登录后按账号数据范围读取自身供应商数据。',
         status: 'normal'
@@ -116,8 +107,6 @@ export const currentProfile = computed<RoleProfile>(() => {
         ...base,
         entity: resolveEntityName(base, session),
         account: session.username || base.account,
-        boundMobile: maskMobile(session.mobile || base.mobilePlain),
-        mobilePlain: session.mobile || base.mobilePlain,
         subjectId,
         supplierId: session.supplierId,
         leaderId: session.leaderId
@@ -361,11 +350,4 @@ function resolveEntityName(base: RoleProfile, session: RoleSession) {
         return state.entityNames.leader || `团长 #${session.leaderId}`;
     }
     return base.entity;
-}
-
-function maskMobile(mobile: string) {
-    if (!mobile || mobile.length < 7) {
-        return mobile || '-';
-    }
-    return `${mobile.slice(0, 3)}****${mobile.slice(-4)}`;
 }

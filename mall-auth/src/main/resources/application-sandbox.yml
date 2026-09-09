@@ -1,0 +1,11 @@
+mall:
+  wechat:
+    sandbox:
+      aliases:
+        buyer-a: ${MALL_SANDBOX_ALIAS_BUYER_A:ACC_TEST_USER_H5}
+  security:
+    environment-mode: SANDBOX
+    token-issuer: ${MALL_SANDBOX_TOKEN_ISSUER:mall-sandbox}
+    session-prefix: ${MALL_SANDBOX_SESSION_PREFIX:sandbox:}
+    access-token-secret: ${MALL_SANDBOX_ACCESS_TOKEN_SECRET:}
+    refresh-token-secret: ${MALL_SANDBOX_REFRESH_TOKEN_SECRET:}

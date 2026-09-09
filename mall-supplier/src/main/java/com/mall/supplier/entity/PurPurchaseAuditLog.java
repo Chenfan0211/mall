@@ -12,6 +12,7 @@ public class PurPurchaseAuditLog extends BaseEntity {
     private Long afterStatus;
     private Long auditAccountId;
     private String auditRemark;
+    private String idempotentKey;
 
     public Long getPurchaseId() {
         return purchaseId;
@@ -60,4 +61,7 @@ public class PurPurchaseAuditLog extends BaseEntity {
     public void setAuditRemark(final String auditRemark) {
         this.auditRemark = auditRemark;
     }
+
+    public String getIdempotentKey() { return idempotentKey; }
+    public void setIdempotentKey(final String idempotentKey) { this.idempotentKey = idempotentKey; }
 }

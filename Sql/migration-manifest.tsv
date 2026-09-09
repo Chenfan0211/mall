@@ -1,0 +1,8 @@
+# version	sha256 (normalized LF content between matching markers in mall.sql)
+2026-08-31-mall-schema-v1	be5ff4f6e1567e6fc3151b8c46545e26f62c6a654ece8703805d177f85745fd8
+2026-09-02-final-blockers-v1	fc44ffe5ad48a82f9d53d8ca7a5b98ca402be5ef56ced86e1a9dd7a54ccdcf6b
+2026-09-03-sandbox-channel-hardening-v1	a701403585e6ec62858348e3299fffe8dacd777bf1babc358bb5a48a4e3a4b11
+2026-09-03-order-delivery-binding-v1	869a8aa83099552449387d9158b91437d520867a4bb744e86c06d44b9d735acb
+2026-09-07-wms-write-authorities-v1	3d06ce02b55ca63dca2e7cb029d1c5801b9c366091761b15c965d09cd60c82d6
+2026-09-08-sandbox-station-finance-boundary-v1	1dd25daebb096bcd8b48d9e41eddb27a80d8503caa5f41984997904eadd25aa9
+2026-09-08-station-leave-approval-v1	23ceb1be1ed9bd58ca69079198b6ad404ff3a50359bfb69de6168cd914d9f773

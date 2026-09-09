@@ -4,17 +4,27 @@
       <text>14:49</text>
       <text>▮▮▮ WiFi 80</text>
     </view>
+    <view v-if="isSandbox" class="sandbox-environment-badge">Sandbox 模拟环境</view>
     <view class="shop-login-card">
-      <h3>登录鲜选到家</h3>
-      <p>登录后可查看订单、售后、收藏和消息。</p>
+      <h3 class="uni-heading-3">登录鲜选到家</h3>
+      <p class="uni-paragraph">登录后可查看订单、售后、收藏和消息。</p>
 
       <label class="login-agreement-row" @click="state.agreementAccepted = !state.agreementAccepted">
         <view class="login-check" :class="{ checked: state.agreementAccepted }">{{ state.agreementAccepted ? '✓' : '' }}</view>
-        <span>我已阅读并同意《用户协议》和《隐私协议》</span>
+        <span class="uni-inline-text">我已阅读并同意《用户协议》和《隐私协议》</span>
       </label>
 
-      <button class="login-main-btn" @click="login(true)">微信授权登录并授权手机号</button>
-      <button class="plain" @click="goHome">先逛逛</button>
+      <template v-if="isSandbox">
+        <view class="sandbox-login-hint">Sandbox 登录别名：{{ sandboxAlias }}</view>
+        <button class="uni-inline-bold login-main-btn" :disabled="submitting" @click="loginByWechat">Sandbox 模拟登录</button>
+      </template>
+      <template v-else>
+        <input v-model="form.username" class="uni-inline-icon login-input" placeholder="请输入账号" />
+        <input v-model="form.password" class="uni-inline-icon login-input" password placeholder="请输入密码" />
+        <button class="uni-inline-bold login-main-btn" :disabled="submitting" @click="login">账号密码登录</button>
+        <button class="uni-inline-bold wechat-login-btn" :disabled="submitting" @click="loginByWechat">微信快捷登录</button>
+      </template>
+      <button class="uni-inline-bold plain" @click="goHome">先逛逛</button>
     </view>
 
     <UserToast />
@@ -25,17 +35,70 @@
 <script setup lang="ts">
 import UserTabBar from '@/components/UserTabBar.vue';
 import UserToast from '@/components/UserToast.vue';
+import { reactive, ref } from 'vue';
+import { wechatLogin } from '@/api/user';
 import { loginUser, navigateUser, showUserToast, useUserState } from '@/stores/userState';
+import { getLoginCode, resolveChannelMode } from '@/utils/channel-payment.mjs';
 
 const state = useUserState();
+const form = reactive({ username: '', password: '' });
+const submitting = ref(false);
+const channelMode = resolveChannelMode(import.meta.env.VITE_CHANNEL_MODE);
+const isSandbox = channelMode === 'sandbox';
+const sandboxAlias = String(import.meta.env.VITE_SANDBOX_LOGIN_ALIAS || 'buyer-a').trim() || 'buyer-a';
 
-function login(authorizeMobile: boolean) {
+async function login() {
     if (!state.agreementAccepted) {
         showUserToast('请先勾选用户协议和隐私协议', 'warn');
         return;
     }
-    loginUser(authorizeMobile);
-    navigateUser(state.afterLoginUrl || '/pages/home/index', true);
+    if (submitting.value) return;
+    submitting.value = true;
+    try {
+        await loginUser(form.username, form.password);
+        navigateUser(state.afterLoginUrl || '/pages/home/index', true);
+    } catch (error) {
+        showUserToast(error instanceof Error ? error.message : '登录失败，请稍后重试', 'warn');
+    } finally {
+        submitting.value = false;
+    }
+}
+
+async function loginByWechat() {
+    if (!state.agreementAccepted || submitting.value) {
+        if (!state.agreementAccepted) showUserToast('请先勾选用户协议和隐私协议', 'warn');
+        return;
+    }
+    submitting.value = true;
+    try {
+        const code = await getLoginCode({
+            mode: channelMode,
+            sandboxAlias,
+            requestWechatCode: () => new Promise<string>((resolve, reject) => {
+                const loginApi = (uni as any).login;
+                if (typeof loginApi !== 'function') return reject(new Error('当前环境不支持微信登录'));
+                loginApi({
+                    provider: 'weixin',
+                    success: (result: { code?: string }) => {
+                        if (result.code) {
+                            resolve(result.code);
+                            return;
+                        }
+                        reject(new Error('微信登录凭证为空'));
+                    },
+                    fail: reject
+                });
+            })
+        });
+        const loginResult = await wechatLogin(code);
+        if (loginResult.accessToken) uni.setStorageSync('mall_user_h5_token', loginResult.accessToken);
+        if (loginResult.refreshToken) uni.setStorageSync('mall_user_h5_refresh_token', loginResult.refreshToken);
+        navigateUser(state.afterLoginUrl || '/pages/home/index', true);
+    } catch (error) {
+        showUserToast(error instanceof Error ? error.message : '微信登录失败，请稍后重试', 'warn');
+    } finally {
+        submitting.value = false;
+    }
 }
 
 function goHome() {
@@ -55,7 +118,7 @@ function goHome() {
   overflow: hidden;
   background:
     linear-gradient(180deg, rgba(84, 42, 24, 0.38) 0%, rgba(84, 42, 24, 0.18) 30%, rgba(247, 241, 234, 0.62) 43%, #f7f1ea 100%),
-    url("/static/user-home/login-market.svg") center top / 100% 520rpx no-repeat,
+    url("../../static/user-home/login-market.svg") center top / 100% 520rpx no-repeat,
     #f7f1ea;
 }
 
@@ -71,6 +134,21 @@ function goHome() {
   color: #ffffff;
   font-size: 30rpx;
   font-weight: 800;
+}
+
+.sandbox-environment-badge {
+  position: fixed;
+  top: 14rpx;
+  right: 20rpx;
+  z-index: 10;
+  padding: 10rpx 18rpx;
+  color: #ffffff;
+  background: #b42318;
+  border: 2rpx solid #ffffff;
+  border-radius: 999rpx;
+  box-shadow: 0 8rpx 20rpx rgba(180, 35, 24, 0.35);
+  font-size: 24rpx;
+  font-weight: 900;
 }
 
 .shop-login-card {
@@ -104,12 +182,12 @@ function goHome() {
   font-weight: 900;
 }
 
-.shop-login-card h3,
-.shop-login-card p {
+.shop-login-card .uni-heading-3,
+.shop-login-card .uni-paragraph {
   margin: 0;
 }
 
-.shop-login-card h3 {
+.shop-login-card .uni-heading-3 {
   margin-bottom: 14rpx;
   color: #172033;
   font-size: 48rpx;
@@ -118,7 +196,7 @@ function goHome() {
   text-align: center;
 }
 
-.shop-login-card p {
+.shop-login-card .uni-paragraph {
   margin-bottom: 36rpx;
   color: #7b4a32;
   font-size: 26rpx;
@@ -160,7 +238,20 @@ function goHome() {
   border-color: #e85d3f;
 }
 
+.sandbox-login-hint {
+  margin: 0 0 18rpx;
+  padding: 20rpx 22rpx;
+  color: #8a391a;
+  background: #fff0e8;
+  border: 1rpx solid #f0b899;
+  border-radius: 18rpx;
+  font-size: 26rpx;
+  font-weight: 800;
+  text-align: left;
+}
+
 .login-main-btn,
+.wechat-login-btn,
 .shop-login-card .plain {
   width: 100%;
   min-height: 92rpx;
@@ -171,6 +262,13 @@ function goHome() {
   line-height: 1;
 }
 
+.wechat-login-btn {
+  margin-top: 18rpx;
+  color: #1aad19 !important;
+  background: #effbed !important;
+  box-shadow: none;
+}
+
 .login-main-btn {
   display: flex !important;
   align-items: center;
@@ -178,6 +276,20 @@ function goHome() {
   color: #ffffff !important;
   background: linear-gradient(135deg, #e85d3f, #f28a42) !important;
   box-shadow: 0 20rpx 44rpx rgba(232, 93, 63, 0.22);
+}
+
+.login-input {
+  width: 100%;
+  min-height: 84rpx;
+  margin-bottom: 18rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  color: #172033;
+  background: #fffaf6;
+  border: 1rpx solid #e6d4c9;
+  border-radius: 18rpx;
+  font-size: 28rpx;
+  text-align: left;
 }
 
 .shop-login-card .plain {

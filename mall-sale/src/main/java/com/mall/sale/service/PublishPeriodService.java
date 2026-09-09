@@ -13,4 +13,6 @@ public interface PublishPeriodService {
     PublishPeriodDTO getPeriod(Long id);
 
     List<PeriodSnapshotDTO> listSnapshots(Long periodId);
+
+    int closePeriod(String periodNo, String idempotentKey);
 }

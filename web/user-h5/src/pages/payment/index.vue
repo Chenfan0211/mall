@@ -2,49 +2,69 @@
   <view class="pay-page shop-page" data-m-page="pay">
     <view class="pay-head">
       <view class="order-nav">
-        <button class="order-back" @click="goBack">‹</button>
-        <b>订单支付</b>
-        <span>{{ countdownText }}</span>
+        <button class="uni-inline-bold order-back" @click="goBack">‹</button>
+        <b class="uni-inline-bold">订单支付</b>
+        <span class="uni-inline-text">{{ countdownText }}</span>
       </view>
       <view class="pay-title-block">
-        <b>微信支付</b>
-        <span>订单号 {{ order?.orderNo || '订单加载中' }}</span>
+        <b class="uni-inline-bold">{{ isSandbox ? 'Sandbox 模拟支付' : '微信支付' }}</b>
+        <span class="uni-inline-text">订单号 {{ order?.orderNo || '订单加载中' }}</span>
       </view>
     </view>
 
     <view class="pay-body">
       <view class="pay-card pay-amount-card">
-        <span>微信支付金额</span>
-        <b>¥{{ amount }}</b>
+        <span class="uni-inline-text">微信支付金额</span>
+        <b class="uni-inline-bold">¥{{ amount }}</b>
+      </view>
+
+      <view v-if="paymentGate.state === 'confirming'" class="pay-processing-card">
+        <b class="uni-inline-bold">库存确认中</b>
+        <span class="uni-inline-text">{{ paymentGate.message }}</span>
+      </view>
+
+      <view v-else-if="paymentGate.state === 'failed'" class="pay-fail-tip">
+        {{ paymentGate.message }}
       </view>
 
       <view v-if="processing" class="pay-processing-card">
-        <b>支付处理中</b>
-        <span>正在确认支付结果，请稍后查看订单状态。</span>
+        <b class="uni-inline-bold">支付处理中</b>
+        <span class="uni-inline-text">正在确认支付结果，请稍后查看订单状态。</span>
       </view>
 
       <view v-if="payFailed" class="pay-fail-tip">支付未完成，订单仍保留在待支付状态。</view>
 
+      <view v-if="isSandbox" class="sandbox-payment-tip">
+        <b class="uni-inline-bold">Sandbox 模拟环境</b>
+        <span class="uni-inline-text">确认后不发生真实扣款，支付结果以服务端二次查询为准。</span>
+      </view>
+
+      <view v-else-if="prodPaymentDisabled" class="pay-fail-tip">真实支付渠道未启用</view>
+
       <view v-if="state.station.status !== 1" class="station-abnormal-card">
-        <b>自提点状态异常</b>
-        <span>{{ state.station.abnormalReason || '支付前请确认自提点仍可用。' }}</span>
+        <b class="uni-inline-bold">自提点状态异常</b>
+        <span class="uni-inline-text">{{ state.station.abnormalReason || '支付前请确认自提点仍可用。' }}</span>
       </view>
 
       <view class="pay-card">
-        <h3>支付方式</h3>
+        <h3 class="uni-heading-3">支付方式</h3>
         <view class="pay-method active">
-          <view><i>微</i>微信支付</view>
-          <span aria-label="已选择微信支付"></span>
+          <view><i class="uni-inline-icon">微</i>微信支付</view>
+          <span class="uni-inline-text" aria-label="已选择微信支付"></span>
         </view>
       </view>
     </view>
 
     <view class="pay-bottom">
       <view>
-        <span>应付金额</span>
-        <b>¥{{ amount }}</b>
+        <span class="uni-inline-text">应付金额</span>
+        <b class="uni-inline-bold">¥{{ amount }}</b>
       </view>
-      <button class="pay-submit" @click="createPay">确认支付</button>
+      <button
+        class="uni-inline-bold pay-submit"
+        :disabled="!paymentGate.canPay || processing || prodPaymentDisabled"
+        @click="createPay"
+      >{{ processing ? '支付处理中' : paymentActionText }}</button>
     </view>
 
     <UserToast />
@@ -55,8 +75,16 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import UserToast from '@/components/UserToast.vue';
-import { confirmPaymentTrade, createPaymentTrade, pageOrders, type UserOrderDTO } from '@/api/user';
+import {
+    confirmSandboxPayment,
+    createWechatPrepay,
+    getOrder,
+    queryWechatPaymentTrade,
+    type UserOrderDTO
+} from '@/api/user';
 import { navigateUser, showUserToast, useUserState } from '@/stores/userState';
+import { resolveChannelMode, runPaymentFlow } from '@/utils/channel-payment.mjs';
+import { inventoryPaymentGate, shouldRefreshInventoryPayment } from '@/utils/inventory-payment-gate';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 const state = useUserState();
@@ -65,9 +93,19 @@ const amountFromQuery = ref('');
 const leftSeconds = ref(15 * 60);
 const processing = ref(false);
 const payFailed = ref(false);
+const channelMode = resolveChannelMode(import.meta.env.VITE_CHANNEL_MODE);
+const isSandbox = channelMode === 'sandbox';
+const paymentEnabled = String(import.meta.env.VITE_PAYMENT_ENABLED || '').trim().toLowerCase() === 'true';
+const prodPaymentDisabled = channelMode === 'prod' && !paymentEnabled;
 let timer: ReturnType<typeof setInterval> | undefined;
+let inventoryTimer: ReturnType<typeof setInterval> | undefined;
 
 const amount = computed(() => order.value?.payAmount || amountFromQuery.value || '0.00');
+const paymentGate = computed(() => inventoryPaymentGate(order.value));
+const paymentActionText = computed(() => {
+    if (prodPaymentDisabled) return '真实支付渠道未启用';
+    return isSandbox ? '确认模拟支付' : paymentGate.value.actionText;
+});
 const countdownText = computed(() => {
     const minutes = Math.floor(leftSeconds.value / 60).toString().padStart(2, '0');
     const seconds = (leftSeconds.value % 60).toString().padStart(2, '0');
@@ -83,45 +121,97 @@ async function loadOrder() {
         return;
     }
     try {
-        const page = await pageOrders({ pageNum: 1, pageSize: 20, userId: state.user.id }, { silent: true });
-        order.value = (page?.list || []).find((item) => Number(item.id) === id);
+        order.value = await getOrder(id, { silent: true });
     } catch {
         order.value = undefined;
     }
 }
 
 async function createPay() {
-    processing.value = true;
     payFailed.value = false;
+    await loadOrder();
     if (!order.value) {
-        processing.value = false;
         payFailed.value = true;
         showUserToast('订单数据加载失败，暂不能支付', 'warn');
         return;
     }
+    if (!paymentGate.value.canPay) {
+        showUserToast(paymentGate.value.message, 'warn');
+        return;
+    }
+    if (prodPaymentDisabled) {
+        showUserToast('真实支付渠道未启用', 'warn');
+        return;
+    }
+    processing.value = true;
     try {
         const idempotentKey = `user_h5_pay_${order.value.id}_${Date.now()}`;
-        await createPaymentTrade(order.value.id, {
-            userId: state.user.id,
-            channelType: 1,
-            idempotentKey
+        const result = await runPaymentFlow({
+            mode: channelMode,
+            paymentEnabled,
+            orderId: order.value.id,
+            idempotentKey,
+            createPrepay: createWechatPrepay,
+            confirmSandbox: async (orderId, payNo, key) => {
+                await requestSandboxConfirmation();
+                await confirmSandboxPayment(orderId, payNo, key);
+            },
+            requestPayment: async (prepay) => {
+                const requestPayment = (uni as any).requestPayment;
+                if (typeof requestPayment !== 'function') {
+                    throw new Error('当前环境不支持微信支付，请在微信小程序中完成支付');
+                }
+                await new Promise<void>((resolve, reject) => requestPayment({
+                    provider: 'wxpay',
+                    timeStamp: prepay.timeStamp,
+                    nonceStr: prepay.nonceStr,
+                    package: prepay.packageValue,
+                    signType: prepay.signType,
+                    paySign: prepay.paySign,
+                    success: resolve,
+                    fail: reject
+                }));
+            },
+            queryPayment: (orderId, payNo) => queryWechatPaymentTrade(orderId, payNo, { silent: true }),
+            queryOrder: async (orderId) => {
+                const latestOrder = await getOrder(orderId, { silent: true });
+                order.value = latestOrder;
+                return latestOrder;
+            }
         });
-        // 模拟支付：立即向后端确认支付成功，使订单真正进入已支付状态
-        await confirmPaymentTrade(order.value.id, {
-            userId: state.user.id,
-            channelType: 1,
-            idempotentKey
-        });
-        finish('success');
+        if (result.status === 'success') {
+            finish('success', result.payNo);
+        } else {
+            processing.value = false;
+            payFailed.value = true;
+            showUserToast(result.status === 'disabled' ? result.message : '支付结果仍在确认，请稍后查看订单', 'warn');
+        }
     } catch {
+        await loadOrder();
         processing.value = false;
         payFailed.value = true;
         showUserToast('支付接口暂不可用，请稍后重试', 'warn');
     }
 }
 
-function finish(status: string) {
-    navigateUser(`/pages/payment/result?status=${status}&amount=${amount.value}&orderId=${order.value?.id || ''}`, true);
+function requestSandboxConfirmation() {
+    return new Promise<void>((resolve, reject) => {
+        uni.showModal({
+            title: '确认模拟支付',
+            content: 'Sandbox 模拟环境不发生真实扣款，是否确认完成模拟支付？',
+            confirmText: '确认支付',
+            success: (result) => result.confirm ? resolve() : reject(new Error('已取消模拟支付')),
+            fail: reject
+        });
+    });
+}
+
+function finish(status: string, payNo: string) {
+    navigateUser(
+        `/pages/payment/result?status=${status}&amount=${amount.value}&orderId=${order.value?.id || ''}`
+        + `&payNo=${encodeURIComponent(payNo)}`,
+        true
+    );
 }
 
 function goBack() {
@@ -134,6 +224,11 @@ function goBack() {
 
 onMounted(() => {
     void loadOrder();
+    inventoryTimer = setInterval(() => {
+        if (shouldRefreshInventoryPayment(order.value)) {
+            void loadOrder();
+        }
+    }, 1500);
     timer = setInterval(() => {
         leftSeconds.value = Math.max(0, leftSeconds.value - 1);
         if (leftSeconds.value === 0 && timer) {
@@ -145,6 +240,9 @@ onMounted(() => {
 onUnmounted(() => {
     if (timer) {
         clearInterval(timer);
+    }
+    if (inventoryTimer) {
+        clearInterval(inventoryTimer);
     }
 });
 </script>
@@ -192,12 +290,12 @@ onUnmounted(() => {
   line-height: 50rpx;
 }
 
-.order-nav b {
+.order-nav .uni-inline-bold {
   font-size: 34rpx;
   font-weight: 900;
 }
 
-.order-nav span {
+.order-nav .uni-inline-text {
   padding: 8rpx 14rpx;
   color: #ffffff;
   background: rgba(255, 255, 255, 0.16);
@@ -210,18 +308,18 @@ onUnmounted(() => {
   margin-top: 0;
 }
 
-.pay-title-block b,
-.pay-title-block span {
+.pay-title-block .uni-inline-bold,
+.pay-title-block .uni-inline-text {
   display: block;
 }
 
-.pay-title-block b {
+.pay-title-block .uni-inline-bold {
   font-size: 50rpx;
   font-weight: 900;
   line-height: 1.1;
 }
 
-.pay-title-block span {
+.pay-title-block .uni-inline-text {
   margin-top: 12rpx;
   font-size: 26rpx;
   opacity: 0.88;
@@ -236,6 +334,7 @@ onUnmounted(() => {
 .pay-card,
 .pay-processing-card,
 .pay-fail-tip,
+.sandbox-payment-tip,
 .station-abnormal-card {
   margin-bottom: 0;
   padding: 30rpx;
@@ -249,18 +348,18 @@ onUnmounted(() => {
   text-align: center;
 }
 
-.pay-amount-card span,
-.pay-amount-card b {
+.pay-amount-card .uni-inline-text,
+.pay-amount-card .uni-inline-bold {
   display: block;
 }
 
-.pay-amount-card span {
+.pay-amount-card .uni-inline-text {
   color: #8c6a58;
   font-size: 26rpx;
   font-weight: 800;
 }
 
-.pay-amount-card b {
+.pay-amount-card .uni-inline-bold {
   margin-top: 14rpx;
   color: #f20d0d;
   font-size: 66rpx;
@@ -269,24 +368,33 @@ onUnmounted(() => {
 }
 
 .pay-processing-card,
+.sandbox-payment-tip,
 .pay-fail-tip,
 .station-abnormal-card {
   color: #7b5f51;
   background: #fff7f1;
 }
 
-.pay-processing-card b,
-.station-abnormal-card b {
+.pay-processing-card .uni-inline-bold,
+.sandbox-payment-tip .uni-inline-bold,
+.station-abnormal-card .uni-inline-bold {
   display: block;
   color: #172033;
   font-size: 28rpx;
 }
 
-.pay-processing-card span,
-.station-abnormal-card span {
+.pay-processing-card .uni-inline-text,
+.sandbox-payment-tip .uni-inline-text,
+.station-abnormal-card .uni-inline-text {
   display: block;
   margin-top: 8rpx;
   font-size: 26rpx;
+}
+
+.sandbox-payment-tip {
+  color: #8a391a;
+  background: #fff0e8;
+  border-color: #f0b899;
 }
 
 .pay-fail-tip,
@@ -295,7 +403,7 @@ onUnmounted(() => {
   background: #fff1e9;
 }
 
-.pay-card h3 {
+.pay-card .uni-heading-3 {
   margin: 0 0 18rpx;
   color: #172033;
   font-size: 30rpx;
@@ -326,7 +434,7 @@ onUnmounted(() => {
   gap: 20rpx;
 }
 
-.pay-method i {
+.pay-method .uni-inline-icon {
   display: grid;
   width: 72rpx;
   height: 72rpx;
@@ -338,7 +446,7 @@ onUnmounted(() => {
   place-items: center;
 }
 
-.pay-method span {
+.pay-method .uni-inline-text {
   position: relative;
   width: 36rpx;
   height: 36rpx;
@@ -349,7 +457,7 @@ onUnmounted(() => {
   font-size: 0;
 }
 
-.pay-method span::after {
+.pay-method .uni-inline-text::after {
   position: absolute;
   inset: 6rpx;
   background: #d94b34;
@@ -364,7 +472,7 @@ onUnmounted(() => {
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 292rpx;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 58%);
   align-items: center;
   gap: 20rpx;
   width: min(100%, 390px);
@@ -378,29 +486,39 @@ onUnmounted(() => {
   transform: translateX(-50%);
 }
 
-.pay-bottom span,
-.pay-bottom b {
+.pay-bottom .uni-inline-text,
+.pay-bottom .uni-inline-bold {
   display: block;
 }
 
-.pay-bottom span {
+.pay-bottom .uni-inline-text {
   color: #8c6a58;
   font-size: 25rpx;
 }
 
-.pay-bottom b {
+.pay-bottom .uni-inline-bold {
   margin-top: 4rpx;
   color: #f20d0d;
   font-size: 38rpx;
   font-weight: 900;
 }
 
-.pay-submit {
+.pay-bottom .pay-submit {
+  width: 100%;
+  max-width: 100%;
   min-width: 0;
   min-height: 76rpx;
+  margin: 0;
   border-radius: 36rpx !important;
   background: linear-gradient(135deg, #d94b34, #f28a42) !important;
   box-shadow: 0 20rpx 36rpx rgba(217, 75, 52, 0.22);
-  font-size: 30rpx;
+  font-size: min(30rpx, 16px);
+  white-space: nowrap;
+}
+
+.pay-bottom .pay-submit[disabled] {
+  color: #8b817b !important;
+  background: #eee3dc !important;
+  box-shadow: none;
 }
 </style>

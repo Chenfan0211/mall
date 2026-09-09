@@ -33,8 +33,6 @@
 
     <template #footer>
       <el-button @click="$emit('update:modelValue', false)">关闭</el-button>
-      <el-button v-if="period?.status === 10" v-perm="'sale:publish'" type="primary" @click="$emit('publish', period)">发布</el-button>
-      <el-button v-if="period?.status === 20" v-perm="'sale:offline'" type="danger" plain @click="$emit('offline', period)">下架</el-button>
     </template>
   </el-drawer>
 </template>
@@ -45,7 +43,7 @@ import { BTag } from '@/components/common';
 import { type PublishPeriodDTO } from '@/api/dashboard';
 
 defineProps<{ modelValue: boolean; period?: PublishPeriodDTO; cityName?: (id?: number) => string }>();
-defineEmits<{ 'update:modelValue': [boolean]; publish: [PublishPeriodDTO]; offline: [PublishPeriodDTO] }>();
+defineEmits<{ 'update:modelValue': [boolean] }>();
 const tab = ref('base');
 
 // status 10待发布 20已发布 30已下架 40已过期

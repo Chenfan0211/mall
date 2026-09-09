@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page home-page shop-page" data-m-page="home">
     <view class="shop-header">
       <view class="status-bar">
@@ -7,7 +7,7 @@
       </view>
       <view class="shop-header-row">
         <view class="logo-mark">
-          <small>今日鲜选</small>
+          <small class="uni-small-text">今日鲜选</small>
           <text>鲜选到家</text>
         </view>
         <view class="shop-search" @click="openSearch">
@@ -17,20 +17,20 @@
       </view>
       <view class="station-bar" @click="stationSheetVisible = true">
         <view class="station-main">
-          <strong>中轮 - {{ state.station.name }}</strong>
-          <em>提货 {{ stationPickupText }}</em>
+          <strong class="uni-strong-text">中轮 - {{ state.station.name }}</strong>
+          <em class="uni-inline-emphasis">提货 {{ stationPickupText }}</em>
           <view class="station-meta-row">
-            <span class="station-meta-pill">提货人 <b>{{ receiverName }}</b></span>
-            <span class="station-meta-pill">团点自提</span>
+            <span class="uni-inline-text station-meta-pill">提货人 <b class="uni-inline-bold">{{ receiverName }}</b></span>
+            <span class="uni-inline-text station-meta-pill">团点自提</span>
           </view>
         </view>
-        <button class="station-switch" @click.stop="stationSheetVisible = true">切换</button>
+        <button class="uni-inline-bold station-switch" @click.stop="stationSheetVisible = true">切换</button>
       </view>
     </view>
 
     <view v-if="state.station.status !== 1" class="station-alert">
       <text>{{ state.station.abnormalReason || '当前自提点暂不可选，请重新选择自提点' }}</text>
-      <button class="plain small" @click="stationSheetVisible = true">重新选择</button>
+      <button class="uni-inline-bold plain small" @click="stationSheetVisible = true">重新选择</button>
     </view>
 
     <view class="cat-grid">
@@ -38,25 +38,25 @@
         <view class="cat-img" :style="backgroundImageStyle(item.imageUrl)" />
         <text class="cat-name">{{ item.label }}</text>
       </view>
-      <view class="dot-page"><span></span><span></span></view>
+      <view class="dot-page"><span class="uni-inline-text"></span><span class="uni-inline-text"></span></view>
     </view>
 
     <view v-if="activeBanner" class="hero-banner" :style="backgroundImageStyle(activeBanner.imageUrl)" @click="openHomeAsset(activeBanner)">
       <view class="banner-text">
-        <span class="banner-kicker">{{ activeBanner.title }}</span>
-        <b>{{ bannerMainTitle }}</b>
-        <span>{{ bannerSubTitle }}</span>
+        <span class="uni-inline-text banner-kicker">{{ activeBanner.title }}</span>
+        <b class="uni-inline-bold">{{ bannerMainTitle }}</b>
+        <span class="uni-inline-text">{{ bannerSubTitle }}</span>
       </view>
       <view class="banner-dots">
-        <span class="active"></span>
-        <span></span>
-        <span></span>
+        <span class="uni-inline-text active"></span>
+        <span class="uni-inline-text"></span>
+        <span class="uni-inline-text"></span>
       </view>
     </view>
 
     <view v-if="primaryPromo" class="promo-grid" :class="{ 'single-promo': secondaryPromoCards.length === 0 }">
       <view class="promo-card" @click="openHomeAsset(primaryPromo)">
-        <b>{{ primaryPromo.title }} <span>{{ primaryPromo.actionText || '全部' }} ❯</span></b>
+        <b class="uni-inline-bold">{{ primaryPromo.title }} <span class="uni-inline-text">{{ primaryPromo.actionText || '全部' }} ❯</span></b>
         <view class="promo-img" :style="backgroundImageStyle(primaryPromo.imageUrl)" />
       </view>
       <view v-if="secondaryPromoCards.length > 0">
@@ -67,14 +67,14 @@
           :class="{ 'promo-gap': index > 0 }"
           @click="openHomeAsset(item)"
         >
-          <b>{{ item.title }} <span>{{ item.actionText || '全部' }} ❯</span></b>
+          <b class="uni-inline-bold">{{ item.title }} <span class="uni-inline-text">{{ item.actionText || '全部' }} ❯</span></b>
           <view class="promo-img" :style="backgroundImageStyle(item.imageUrl)" />
         </view>
       </view>
     </view>
 
     <view class="product-sort-card" data-sort-card="product">
-      <b>推荐排序</b>
+      <b class="uni-inline-bold">推荐排序</b>
       <view>
         <button
           v-for="item in sortOptions"
@@ -101,32 +101,32 @@
             <text>鲜果榜</text>{{ productRank(item) }}
           </view>
           <button
-            class="product-fav-btn"
+            class="uni-inline-bold product-fav-btn"
             :class="{ active: state.favorites.has(item.productId) }"
             @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
           >
             {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
           </button>
-          <span class="shop-product-date">提货 {{ productPickupMonthDay(item.deliveryDate) }}</span>
+          <span class="uni-inline-text shop-product-date">提货 {{ productPickupMonthDay(item.deliveryDate) }}</span>
         </view>
         <view class="shop-product-info">
-          <h4>{{ item.productName }}</h4>
+          <h4 class="uni-heading-4">{{ item.productName }}</h4>
           <view class="shop-product-spec">{{ productListSpecText(item) }}</view>
           <view class="shop-product-foot">
             <view class="price-block">
               <view class="price-row">
-                <span class="shop-price">¥{{ productDisplayPrice(item) }}</span>
-                <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+                <span class="uni-inline-text shop-price">¥{{ productDisplayPrice(item) }}</span>
+                <span v-if="productOldPrice(item)" class="uni-inline-text old-price">¥{{ productOldPrice(item) }}</span>
               </view>
               <view class="shop-sale-meta">
-                <span v-if="Number(item.soldQty || 0) > 0" class="sold-count">已售{{ item.soldQty }}</span>
-                <span class="sale-stock">
-                  <b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b>
+                <span v-if="Number(item.soldQty || 0) > 0" class="uni-inline-text sold-count">已售{{ item.soldQty }}</span>
+                <span class="uni-inline-text sale-stock">
+                  <b class="uni-inline-bold">{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b>
                 </span>
               </view>
             </view>
             <button
-              class="round-add"
+              class="uni-inline-bold round-add"
               :aria-label="isSoldout(item) ? '已售罄' : '加入购物车'"
               @click.stop="onCardCartTap(item)"
             >
@@ -304,7 +304,6 @@ const rankMap = computed(() => {
 async function loadData() {
     const currentLoad = ++loadVersion;
     const queryContext = {
-        userId: state.user.id,
         cityId: state.city.id,
         stationId: state.station.id
     };
@@ -453,7 +452,6 @@ async function openSkuSheet(item: UserProductCardDTO) {
     skuSheetQty.value = 1;
     try {
         const detail = await getProductDetail(item.productId, {
-            userId: state.user.id,
             cityId: state.city.id,
             stationId: state.station.id
         }, { silent: true });
@@ -525,11 +523,8 @@ async function addSelectedSkuToCart(
     if (state.authenticated) {
         try {
             const apiItem = await addCartItem({
-                userId: state.user.id,
-                cityId: state.city.id,
                 stationId: state.station.id,
                 periodId: cartSku.periodId,
-                productId,
                 skuId: cartSku.skuId,
                 qty: quantity
             });
@@ -693,7 +688,7 @@ watch(
   white-space: nowrap;
 }
 
-.logo-mark small {
+.logo-mark .uni-small-text {
   display: block;
   margin-bottom: 4rpx;
   font-size: 26rpx;
@@ -763,7 +758,7 @@ watch(
   font-size: 25rpx;
 }
 
-.station-main strong {
+.station-main .uni-strong-text {
   display: block;
   overflow: hidden;
   font-size: 28rpx;
@@ -773,7 +768,7 @@ watch(
   white-space: nowrap;
 }
 
-.station-main em {
+.station-main .uni-inline-emphasis {
   display: none;
 }
 
@@ -851,7 +846,7 @@ watch(
   line-height: 16rpx;
 }
 
-.dot-page span {
+.dot-page .uni-inline-text {
   display: inline-block;
   width: 14rpx;
   height: 14rpx;
@@ -860,7 +855,7 @@ watch(
   border-radius: 8rpx;
 }
 
-.dot-page span:first-child {
+.dot-page .uni-inline-text:first-child {
   width: 40rpx;
   background: $c-primary;
 }
@@ -903,7 +898,7 @@ watch(
   font-weight: 800;
 }
 
-.banner-text b {
+.banner-text .uni-inline-bold {
   display: block;
   margin: 8rpx 0;
   font-size: 52rpx;
@@ -912,7 +907,7 @@ watch(
   white-space: pre-line;
 }
 
-.banner-text span:last-child {
+.banner-text .uni-inline-text:last-child {
   max-width: 430rpx;
   font-size: 26rpx;
   font-weight: 800;
@@ -928,7 +923,7 @@ watch(
   gap: 10rpx;
 }
 
-.banner-dots span {
+.banner-dots .uni-inline-text {
   width: 14rpx;
   height: 14rpx;
   background: rgba(255, 255, 255, 0.5);
@@ -957,7 +952,7 @@ watch(
   border-radius: 20rpx;
 }
 
-.promo-card b {
+.promo-card .uni-inline-bold {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -967,7 +962,7 @@ watch(
   line-height: 1.2;
 }
 
-.promo-card b span {
+.promo-card .uni-inline-bold .uni-inline-text {
   color: $c-primary;
   font-size: 25rpx;
   font-weight: 900;
@@ -998,7 +993,7 @@ watch(
   border-radius: 18rpx;
 }
 
-.product-sort-card b {
+.product-sort-card .uni-inline-bold {
   color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
@@ -1130,7 +1125,7 @@ watch(
   padding: 16rpx 18rpx 18rpx;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   display: -webkit-box;
   min-height: 74rpx;
   margin: 0;
@@ -1198,7 +1193,7 @@ watch(
   line-height: 1.2;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   display: inline-flex;
   align-items: center;
   padding: 0;
@@ -1218,7 +1213,7 @@ watch(
   border: 0;
 }
 
-.shop-sale-meta .sale-stock b {
+.shop-sale-meta .sale-stock .uni-inline-bold {
   color: #3f8f6b;
   font-weight: 800;
   white-space: nowrap;
@@ -1307,7 +1302,7 @@ watch(
   white-space: nowrap;
 }
 
-.logo-mark small {
+.logo-mark .uni-small-text {
   margin-bottom: 4rpx;
   font-size: 26rpx;
   line-height: 1;
@@ -1355,7 +1350,7 @@ watch(
   line-height: 34rpx;
 }
 
-.station-main strong {
+.station-main .uni-strong-text {
   position: relative;
   display: block;
   padding-left: 0;
@@ -1367,11 +1362,11 @@ watch(
   white-space: nowrap;
 }
 
-.station-main strong::before {
+.station-main .uni-strong-text::before {
   content: none;
 }
 
-.station-main em {
+.station-main .uni-inline-emphasis {
   display: block;
   overflow: hidden;
   color: $c-muted;
@@ -1410,7 +1405,7 @@ watch(
   white-space: nowrap;
 }
 
-.station-meta-pill b {
+.station-meta-pill .uni-inline-bold {
   min-width: 0;
   overflow: hidden;
   color: $c-text;
@@ -1456,12 +1451,12 @@ watch(
   line-height: 12rpx;
 }
 
-.dot-page span {
+.dot-page .uni-inline-text {
   width: 36rpx;
   height: 12rpx;
 }
 
-.dot-page span:first-child {
+.dot-page .uni-inline-text:first-child {
   width: 48rpx;
 }
 
@@ -1488,13 +1483,13 @@ watch(
   font-size: 30rpx;
 }
 
-.banner-text b {
+.banner-text .uni-inline-bold {
   margin: 4rpx 0;
   font-size: 56rpx;
   line-height: 1.08;
 }
 
-.banner-text span:last-child {
+.banner-text .uni-inline-text:last-child {
   max-width: 560rpx;
   font-size: 30rpx;
 }
@@ -1529,7 +1524,7 @@ watch(
   min-height: 132rpx;
 }
 
-.promo-card b {
+.promo-card .uni-inline-bold {
   position: absolute;
   z-index: 2;
   top: 20rpx;
@@ -1539,7 +1534,7 @@ watch(
   text-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.55);
 }
 
-.promo-grid > view .promo-card b {
+.promo-grid > view .promo-card .uni-inline-bold {
   font-size: 30rpx;
 }
 
@@ -1571,7 +1566,7 @@ watch(
   box-shadow: 0 10rpx 24rpx rgba(126, 76, 49, 0.06);
 }
 
-.product-sort-card b {
+.product-sort-card .uni-inline-bold {
   font-size: 28rpx;
 }
 
@@ -1654,7 +1649,7 @@ watch(
   font-size: 25rpx;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   display: -webkit-box;
   margin: 0 0 6rpx;
   overflow: hidden;
@@ -1701,8 +1696,8 @@ watch(
   font-size: 25rpx;
 }
 
-.shop-sale-meta span,
-.shop-sale-meta .sale-stock b {
+.shop-sale-meta .uni-inline-text,
+.shop-sale-meta .sale-stock .uni-inline-bold {
   min-width: 0;
   min-height: 34rpx;
   padding: 0 10rpx;
@@ -1798,7 +1793,7 @@ watch(
   white-space: normal;
 }
 
-.logo-mark small {
+.logo-mark .uni-small-text {
   margin-bottom: 2rpx;
   font-size: 25rpx;
 }
@@ -1841,11 +1836,11 @@ watch(
   line-height: 30rpx;
 }
 
-.station-main strong {
+.station-main .uni-strong-text {
   font-size: 26rpx;
 }
 
-.station-main em {
+.station-main .uni-inline-emphasis {
   display: block;
   color: $c-muted;
   font-size: 25rpx;
@@ -1908,12 +1903,12 @@ watch(
   font-size: 26rpx;
 }
 
-.banner-text b {
+.banner-text .uni-inline-bold {
   margin: 8rpx 0;
   font-size: 52rpx;
 }
 
-.banner-text span:last-child {
+.banner-text .uni-inline-text:last-child {
   max-width: 480rpx;
   font-size: 26rpx;
 }
@@ -1939,14 +1934,14 @@ watch(
   height: 130rpx;
 }
 
-.promo-card b {
+.promo-card .uni-inline-bold {
   top: 16rpx;
   left: 16rpx;
   right: 16rpx;
   font-size: 34rpx;
 }
 
-.promo-grid > view .promo-card b {
+.promo-grid > view .promo-card .uni-inline-bold {
   font-size: 28rpx;
 }
 
@@ -1968,7 +1963,7 @@ watch(
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.06));
 }
 
-.promo-card b {
+.promo-card .uni-inline-bold {
   z-index: 2;
 }
 
@@ -2002,7 +1997,7 @@ watch(
   height: 192rpx;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   font-size: 28rpx;
   line-height: 1.28;
 }
@@ -2059,7 +2054,7 @@ watch(
   white-space: nowrap;
 }
 
-.logo-mark small {
+.logo-mark .uni-small-text {
   font-size: 30rpx;
   font-weight: 950;
 }
@@ -2110,12 +2105,12 @@ watch(
   line-height: 1;
 }
 
-.station-main strong {
+.station-main .uni-strong-text {
   font-size: 32rpx;
   font-weight: 950;
 }
 
-.station-main em {
+.station-main .uni-inline-emphasis {
   display: none;
 }
 
@@ -2161,8 +2156,8 @@ watch(
   gap: 16rpx;
 }
 
-.dot-page span,
-.dot-page span:first-child {
+.dot-page .uni-inline-text,
+.dot-page .uni-inline-text:first-child {
   width: 36rpx;
   height: 12rpx;
 }
@@ -2185,11 +2180,11 @@ watch(
   font-size: 30rpx;
 }
 
-.banner-text b {
+.banner-text .uni-inline-bold {
   font-size: 52rpx;
 }
 
-.banner-text span:last-child {
+.banner-text .uni-inline-text:last-child {
   font-size: 26rpx;
 }
 
@@ -2213,11 +2208,11 @@ watch(
   min-height: 112rpx;
 }
 
-.promo-card b {
+.promo-card .uni-inline-bold {
   font-size: 32rpx;
 }
 
-.promo-grid > view .promo-card b {
+.promo-grid > view .promo-card .uni-inline-bold {
   font-size: 30rpx;
 }
 
@@ -2256,7 +2251,7 @@ watch(
   border-radius: 16rpx;
 }
 
-.shop-product-info h4 {
+.shop-product-info .uni-heading-4 {
   margin-bottom: 8rpx;
   font-size: 28rpx;
   line-height: 1.28;
@@ -2298,7 +2293,7 @@ watch(
   font-weight: 950;
 }
 
-.shop-sale-meta .sale-stock b {
+.shop-sale-meta .sale-stock .uni-inline-bold {
   min-height: 0;
   padding: 0;
   color: inherit;
@@ -2393,7 +2388,7 @@ watch(
   white-space: nowrap;
 }
 
-.home-page .logo-mark small {
+.home-page .logo-mark .uni-small-text {
   display: block;
   margin: 0 0 2rpx;
   font-size: 26rpx;
@@ -2466,7 +2461,7 @@ watch(
   line-height: 1;
 }
 
-.home-page .station-main strong {
+.home-page .station-main .uni-strong-text {
   min-width: 0;
   overflow: hidden;
   color: $c-text;
@@ -2477,7 +2472,7 @@ watch(
   white-space: nowrap;
 }
 
-.home-page .station-main em {
+.home-page .station-main .uni-inline-emphasis {
   display: none;
 }
 
@@ -2547,8 +2542,8 @@ watch(
   line-height: 12rpx;
 }
 
-.home-page .dot-page span,
-.home-page .dot-page span:first-child {
+.home-page .dot-page .uni-inline-text,
+.home-page .dot-page .uni-inline-text:first-child {
   width: 36rpx;
   height: 12rpx;
   margin: 0;
@@ -2556,7 +2551,7 @@ watch(
   border-radius: 999rpx;
 }
 
-.home-page .dot-page span:first-child {
+.home-page .dot-page .uni-inline-text:first-child {
   background: #e76545;
 }
 
@@ -2603,7 +2598,7 @@ watch(
   line-height: 1;
 }
 
-.home-page .banner-text b {
+.home-page .banner-text .uni-inline-bold {
   display: block;
   margin: 8rpx 0 0;
   color: #ffffff;
@@ -2613,7 +2608,7 @@ watch(
   letter-spacing: 0;
 }
 
-.home-page .banner-text span:last-child {
+.home-page .banner-text .uni-inline-text:last-child {
   max-width: 480rpx;
   color: #ffffff;
   font-size: 26rpx;
@@ -2630,14 +2625,14 @@ watch(
   gap: 10rpx;
 }
 
-.home-page .banner-dots span {
+.home-page .banner-dots .uni-inline-text {
   width: 32rpx;
   height: 10rpx;
   background: rgba(255, 255, 255, 0.55);
   border-radius: 999rpx;
 }
 
-.home-page .banner-dots span.active {
+.home-page .banner-dots .uni-inline-text.active {
   width: 48rpx;
   background: #ffffff;
 }
@@ -2680,7 +2675,7 @@ watch(
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.06));
 }
 
-.home-page .promo-card b {
+.home-page .promo-card .uni-inline-bold {
   position: absolute;
   top: 20rpx;
   right: 20rpx;
@@ -2696,11 +2691,11 @@ watch(
   text-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.55);
 }
 
-.home-page .promo-grid > view .promo-card b {
+.home-page .promo-grid > view .promo-card .uni-inline-bold {
   font-size: 28rpx;
 }
 
-.home-page .promo-card b span {
+.home-page .promo-card .uni-inline-bold .uni-inline-text {
   color: #df583a;
   font-size: 25rpx;
   font-weight: 950;
@@ -2731,7 +2726,7 @@ watch(
   box-shadow: 0 10rpx 24rpx rgba(126, 76, 49, 0.06);
 }
 
-.home-page .product-sort-card b {
+.home-page .product-sort-card .uni-inline-bold {
   color: $c-text;
   font-size: 28rpx;
   font-weight: 950;
@@ -2822,7 +2817,7 @@ watch(
   min-width: 0;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   display: block;
   margin: 0 0 6rpx;
   overflow: visible;
@@ -2891,7 +2886,7 @@ watch(
   white-space: nowrap;
 }
 
-.home-page .shop-sale-meta .sale-stock b {
+.home-page .shop-sale-meta .sale-stock .uni-inline-bold {
   min-height: 0;
   padding: 0;
   color: inherit;
@@ -3009,7 +3004,7 @@ watch(
   color: #ffffff;
 }
 
-.home-page .logo-mark small {
+.home-page .logo-mark .uni-small-text {
   font-size: 26rpx;
   line-height: 1.15;
 }
@@ -3069,11 +3064,11 @@ watch(
   font-size: 26rpx;
 }
 
-.home-page .station-main strong {
+.home-page .station-main .uni-strong-text {
   font-size: 28rpx;
 }
 
-.home-page .station-main em,
+.home-page .station-main .uni-inline-emphasis,
 .home-page .station-meta-row {
   display: none;
 }
@@ -3127,7 +3122,7 @@ watch(
   font-size: 26rpx;
 }
 
-.home-page .banner-text b {
+.home-page .banner-text .uni-inline-bold {
   font-size: 52rpx;
 }
 
@@ -3152,7 +3147,7 @@ watch(
   min-height: 268rpx;
 }
 
-.home-page .promo-card b {
+.home-page .promo-card .uni-inline-bold {
   top: 20rpx;
   right: 20rpx;
   left: 20rpx;
@@ -3192,7 +3187,7 @@ watch(
   border-radius: 16rpx;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   margin: 0 0 6rpx;
   font-size: 34rpx;
   line-height: 1.18;
@@ -3266,7 +3261,7 @@ watch(
   margin-top: 8rpx;
 }
 
-.home-page .logo-mark small {
+.home-page .logo-mark .uni-small-text {
   font-size: 25rpx;
 }
 
@@ -3317,7 +3312,7 @@ watch(
   border-radius: 50%;
 }
 
-.home-page .station-main strong {
+.home-page .station-main .uni-strong-text {
   font-size: 26rpx;
 }
 
@@ -3362,8 +3357,8 @@ watch(
   gap: 10rpx;
 }
 
-.home-page .dot-page span,
-.home-page .dot-page span:first-child {
+.home-page .dot-page .uni-inline-text,
+.home-page .dot-page .uni-inline-text:first-child {
   width: 22rpx;
   height: 8rpx;
 }
@@ -3386,11 +3381,11 @@ watch(
   font-size: 25rpx;
 }
 
-.home-page .banner-text b {
+.home-page .banner-text .uni-inline-bold {
   font-size: 42rpx;
 }
 
-.home-page .banner-text span:last-child {
+.home-page .banner-text .uni-inline-text:last-child {
   font-size: 25rpx;
 }
 
@@ -3426,14 +3421,14 @@ watch(
   min-height: 122rpx;
 }
 
-.home-page .promo-card b {
+.home-page .promo-card .uni-inline-bold {
   top: 14rpx;
   right: 14rpx;
   left: 14rpx;
   font-size: 28rpx;
 }
 
-.home-page .promo-grid > view .promo-card b {
+.home-page .promo-grid > view .promo-card .uni-inline-bold {
   font-size: 26rpx;
 }
 
@@ -3446,7 +3441,7 @@ watch(
   box-shadow: none;
 }
 
-.home-page .product-sort-card b {
+.home-page .product-sort-card .uni-inline-bold {
   font-size: 28rpx;
 }
 
@@ -3484,7 +3479,7 @@ watch(
   border-radius: 8rpx;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   margin-bottom: 4rpx;
   font-size: 28rpx;
   line-height: 1.22;
@@ -3587,7 +3582,7 @@ watch(
   margin-top: 0;
 }
 
-.home-page .logo-mark small {
+.home-page .logo-mark .uni-small-text {
   margin-bottom: 6rpx;
   font-size: 26rpx;
 }
@@ -3636,12 +3631,12 @@ watch(
   display: none;
 }
 
-.home-page .station-main strong {
+.home-page .station-main .uni-strong-text {
   font-size: 28rpx;
   line-height: 1.2;
 }
 
-.home-page .station-main em {
+.home-page .station-main .uni-inline-emphasis {
   display: block;
   color: $c-muted;
   font-size: 25rpx;
@@ -3696,13 +3691,13 @@ watch(
   gap: 6rpx;
 }
 
-.home-page .dot-page span,
-.home-page .dot-page span:first-child {
+.home-page .dot-page .uni-inline-text,
+.home-page .dot-page .uni-inline-text:first-child {
   width: 14rpx;
   height: 14rpx;
 }
 
-.home-page .dot-page span:first-child {
+.home-page .dot-page .uni-inline-text:first-child {
   width: 40rpx;
 }
 
@@ -3726,11 +3721,11 @@ watch(
   font-size: 26rpx;
 }
 
-.home-page .banner-text b {
+.home-page .banner-text .uni-inline-bold {
   font-size: 52rpx;
 }
 
-.home-page .banner-text span:last-child {
+.home-page .banner-text .uni-inline-text:last-child {
   font-size: 26rpx;
 }
 
@@ -3765,7 +3760,7 @@ watch(
   margin-top: 0;
 }
 
-.home-page .promo-card b {
+.home-page .promo-card .uni-inline-bold {
   position: relative;
   top: auto;
   right: auto;
@@ -3774,7 +3769,7 @@ watch(
   font-size: 34rpx;
 }
 
-.home-page .promo-grid > view .promo-card b {
+.home-page .promo-grid > view .promo-card .uni-inline-bold {
   font-size: 26rpx;
 }
 
@@ -3833,7 +3828,7 @@ watch(
   display: inline-flex;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   margin: 0 0 6rpx;
   font-size: 28rpx;
   line-height: 1.28;
@@ -3947,7 +3942,7 @@ watch(
   white-space: nowrap;
 }
 
-.home-page .logo-mark small {
+.home-page .logo-mark .uni-small-text {
   display: block;
   margin: 0;
   color: #ffffff;
@@ -4057,7 +4052,7 @@ watch(
   line-height: 1;
 }
 
-.home-page .station-main strong {
+.home-page .station-main .uni-strong-text {
   min-width: 0;
   display: block;
   color: $c-text;
@@ -4069,7 +4064,7 @@ watch(
   white-space: nowrap;
 }
 
-.home-page .station-main em,
+.home-page .station-main .uni-inline-emphasis,
 .home-page .station-meta-row,
 .home-page .station-meta-pill {
   display: none;
@@ -4157,14 +4152,14 @@ watch(
   gap: 16rpx;
 }
 
-.home-page .cat-grid .dot-page span {
+.home-page .cat-grid .dot-page .uni-inline-text {
   width: 36rpx;
   height: 12rpx;
   background: #d2d2d2;
   border-radius: 999rpx;
 }
 
-.home-page .cat-grid .dot-page span:first-child {
+.home-page .cat-grid .dot-page .uni-inline-text:first-child {
   width: 36rpx;
   height: 12rpx;
   background: #e76545;
@@ -4200,7 +4195,7 @@ watch(
   line-height: 1;
 }
 
-.home-page .banner-text b {
+.home-page .banner-text .uni-inline-bold {
   margin-top: 16rpx;
   color: #ffffff;
   font-size: 56rpx;
@@ -4209,7 +4204,7 @@ watch(
   letter-spacing: 0;
 }
 
-.home-page .banner-text span:not(.banner-kicker) {
+.home-page .banner-text .uni-inline-text:not(.banner-kicker) {
   color: #ffffff;
   font-size: 30rpx;
   font-weight: 850;
@@ -4257,8 +4252,8 @@ watch(
   height: 132rpx;
 }
 
-.home-page .promo-card b,
-.home-page .promo-grid > view .promo-card b {
+.home-page .promo-card .uni-inline-bold,
+.home-page .promo-grid > view .promo-card .uni-inline-bold {
   position: absolute;
   z-index: 2;
   left: 20rpx;
@@ -4276,11 +4271,11 @@ watch(
   text-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.55);
 }
 
-.home-page .promo-grid > view .promo-card b {
+.home-page .promo-grid > view .promo-card .uni-inline-bold {
   font-size: 26rpx;
 }
 
-.home-page .promo-card b span {
+.home-page .promo-card .uni-inline-bold .uni-inline-text {
   color: #df583a;
   font-size: 28rpx;
   font-weight: 950;
@@ -4375,7 +4370,7 @@ watch(
   padding: 0;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   min-height: 0;
   margin: 0 0 8rpx;
   color: #071a36;
@@ -4447,7 +4442,7 @@ watch(
   line-height: 1;
 }
 
-.home-page .shop-sale-meta .sale-stock b {
+.home-page .shop-sale-meta .sale-stock .uni-inline-bold {
   display: inline;
   min-height: 0;
   padding: 0;
@@ -4687,7 +4682,7 @@ watch(
   padding: 16rpx 18rpx 18rpx;
 }
 
-.home-page .shop-product-info h4 {
+.home-page .shop-product-info .uni-heading-4 {
   min-height: 74rpx;
   margin: 0;
   color: $c-text;
@@ -4745,7 +4740,7 @@ watch(
 }
 
 .home-page .shop-sale-meta .sale-stock,
-.home-page .shop-sale-meta .sale-stock b {
+.home-page .shop-sale-meta .sale-stock .uni-inline-bold {
   color: #3f8f6b;
   font-weight: 800;
 }

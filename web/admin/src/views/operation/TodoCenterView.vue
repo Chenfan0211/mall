@@ -28,10 +28,7 @@
           <template #default="{ row }"><BTag :text="statusText[row.status] || row.status" :type="statusType(row.status)" /></template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
-          <template #default="{ row }">
-            <span v-perm="'operation:todo:approve'" class="lnk" @click="act(row, '通过')">通过</span>
-            <span v-perm="'operation:todo:reject'" class="lnk" @click="act(row, '驳回')">驳回</span>
-          </template>
+          <template #default>—</template>
         </el-table-column>
       </el-table>
       <div class="pager">
@@ -48,8 +45,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BTag } from '@/components/common';
 import { pageOperationTodos, type TodoDTO, type OperationTodoQuery } from '@/api/dashboard';
 
@@ -92,8 +89,6 @@ async function load() {
 }
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.priority = filter.status = undefined; query.pageNum = 1; load(); }
-function act(row: TodoDTO, label: string) { ElMessage.info(`${label}：${row.title}（待接审批接口）`); }
-
 onMounted(load);
 </script>
 

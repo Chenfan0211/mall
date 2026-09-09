@@ -15,4 +15,6 @@ public interface SettlementService {
     PageResult<ReconciliationBatchDTO> pageReconciliationBatches(ReconciliationBatchQueryVO query);
 
     ReconciliationBatchDTO getReconciliationBatch(Long id);
+
+    int createDailyReconciliationBatches(String idempotentKey);
 }

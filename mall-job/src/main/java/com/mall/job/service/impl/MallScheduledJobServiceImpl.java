@@ -1,17 +1,21 @@
 package com.mall.job.service.impl;
 
 import com.mall.job.mapper.MallJobBizMapper;
+import com.mall.job.dto.JobEventSource;
 import com.mall.job.service.MallScheduledJobService;
+import com.mall.job.service.PaymentQueryGateway;
+import com.mall.job.service.PaymentRefundRetryGateway;
+import com.mall.job.service.SplitRetryGateway;
+import com.mall.job.service.DomainJobCommandGateway;
 import com.mall.job.service.SystemTaskExecutionService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional
 public class MallScheduledJobServiceImpl implements MallScheduledJobService {
 
     private static final DateTimeFormatter MINUTE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
@@ -20,14 +24,27 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
     private final MallJobBizMapper jobBizMapper;
     private final SystemTaskExecutionService systemTaskExecutionService;
     private final Clock clock;
+    private final PaymentQueryGateway paymentQueryGateway;
+    private final PaymentRefundRetryGateway paymentRefundRetryGateway;
+    private final SplitRetryGateway splitRetryGateway;
+    private final DomainJobCommandGateway domainJobCommandGateway;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public MallScheduledJobServiceImpl(
             final MallJobBizMapper jobBizMapper,
             final SystemTaskExecutionService systemTaskExecutionService,
-            final Clock clock) {
+            final Clock clock,
+            final PaymentQueryGateway paymentQueryGateway,
+            final PaymentRefundRetryGateway paymentRefundRetryGateway,
+            final SplitRetryGateway splitRetryGateway,
+            final DomainJobCommandGateway domainJobCommandGateway) {
         this.jobBizMapper = jobBizMapper;
         this.systemTaskExecutionService = systemTaskExecutionService;
         this.clock = clock;
+        this.paymentQueryGateway = paymentQueryGateway;
+        this.paymentRefundRetryGateway = paymentRefundRetryGateway;
+        this.splitRetryGateway = splitRetryGateway;
+        this.domainJobCommandGateway = domainJobCommandGateway;
     }
 
     @Override
@@ -38,7 +55,7 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
                 "order",
                 "ALL",
                 minuteKey("ORDER_CLOSE_TIMEOUT"),
-                () -> jobBizMapper.closeTimeoutOrders() + jobBizMapper.releaseTimeoutOrderLocks());
+                this::closeTimeoutOrdersAndPublish);
     }
 
     @Override
@@ -60,12 +77,7 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
                 "sale_period",
                 "ALL",
                 minuteKey("SALE_PERIOD_CUTOFF"),
-                () -> jobBizMapper.generateVirtualPurchaseOrders()
-                        + jobBizMapper.generateVirtualPurchaseItems()
-                        + jobBizMapper.generateWarehouseWaves()
-                        + jobBizMapper.generatePickTasks()
-                        + jobBizMapper.generateLoadingOrders()
-                        + jobBizMapper.closeDuePublishedPeriods());
+                this::closeDuePeriodsAndPublish);
     }
 
     @Override
@@ -87,7 +99,7 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
                 "refund",
                 "ALL",
                 minuteKey("REFUND_RETRY"),
-                jobBizMapper::retryFailedRefunds);
+                () -> paymentRefundRetryGateway.retryFailedRefunds("JOB-REFUND-RETRY-" + minuteKey("REFUND_RETRY")));
     }
 
     @Override
@@ -98,7 +110,7 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
                 "split",
                 "ALL",
                 minuteKey("SPLIT_RETRY"),
-                jobBizMapper::retryFailedSplits);
+                () -> splitRetryGateway.retryFailedSplits("JOB-SPLIT-RETRY-" + minuteKey("SPLIT_RETRY")));
     }
 
     @Override
@@ -109,7 +121,7 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
                 "finance",
                 "ALL",
                 dateKey("RECONCILIATION_BATCH_CREATE"),
-                jobBizMapper::createReconciliationBatches);
+                () -> domainJobCommandGateway.createReconciliationBatch(dateKey("RECONCILIATION_BATCH_CREATE")));
     }
 
     @Override
@@ -169,6 +181,68 @@ public class MallScheduledJobServiceImpl implements MallScheduledJobService {
 
     private String minuteKey(final String taskCode) {
         return taskCode + ":" + MINUTE_FORMATTER.format(LocalDateTime.now(clock));
+    }
+
+    @Override
+    public long reconcilePendingPayments() {
+        return systemTaskExecutionService.execute(
+                "PAYMENT_QUERY_RECONCILE", "支付查单补偿", "payment", "ALL",
+                minuteKey("PAYMENT_QUERY_RECONCILE"), this::reconcilePendingPaymentsAndCount);
+    }
+
+    @Override
+    public long reconcileInventoryLockCompensations() {
+        return systemTaskExecutionService.execute(
+                "INVENTORY_LOCK_COMPENSATION", "库存锁释放异常补偿", "inventory", "ALL",
+                minuteKey("INVENTORY_LOCK_COMPENSATION"), this::reconcileInventoryLockCompensationsAndCount);
+    }
+
+    private int closeTimeoutOrdersAndPublish() {
+        final List<JobEventSource> sources = jobBizMapper.selectTimeoutOrderEventSources();
+        // Trade 在同一事务内关闭订单并写库存释放、支付超时 Outbox；Job 只负责扫描和调用领域命令。
+        int affected = 0;
+        for (final JobEventSource source : sources) {
+            affected += domainJobCommandGateway.closeTimeoutOrder(source.getBizNo(),
+                    "JOB-ORDER_PAY_TIMEOUT-" + source.getBizNo());
+        }
+        return affected;
+    }
+
+    private int reconcileInventoryLockCompensationsAndCount() {
+        final List<JobEventSource> sources = jobBizMapper.selectInventoryLockCompensationSources();
+        for (final JobEventSource source : sources) {
+            final long status = source.getInventoryLockStatus() == null ? 50L : source.getInventoryLockStatus();
+            final long nextAttempt = (source.getInventoryLockRetryCount() == null
+                    ? 0L : source.getInventoryLockRetryCount()) + 1L;
+            if (status == 60L) {
+                domainJobCommandGateway.retryInventorySaleConfirmation(source.getBizNo(),
+                        "JOB-INVENTORY-SALE-" + source.getBizNo() + "-R" + nextAttempt);
+            } else if (status == 50L || status == 70L) {
+                domainJobCommandGateway.retryInventoryRelease(source.getBizNo(),
+                        "JOB-INVENTORY-RELEASE-" + source.getBizNo() + "-R" + nextAttempt);
+            } else {
+                throw new IllegalStateException("未知库存 Saga 补偿状态: " + status);
+            }
+        }
+        return sources.size();
+    }
+
+    private int reconcilePendingPaymentsAndCount() {
+        final List<JobEventSource> sources = jobBizMapper.selectPendingPaymentEventSources();
+        for (final JobEventSource source : sources) {
+            paymentQueryGateway.reconcile(source.getPayNo(), "JOB-PAYMENT-QUERY-" + source.getPayNo());
+        }
+        return sources.size();
+    }
+
+    private int closeDuePeriodsAndPublish() {
+        final List<JobEventSource> sources = jobBizMapper.selectDuePeriodEventSources();
+        int affected = 0;
+        for (final JobEventSource source : sources) {
+            final String key = "JOB-SALE_PERIOD_CUTOFF-" + source.getBizNo();
+            affected += domainJobCommandGateway.closePeriod(source.getBizNo(), key);
+        }
+        return affected;
     }
 
     private String dateKey(final String taskCode) {

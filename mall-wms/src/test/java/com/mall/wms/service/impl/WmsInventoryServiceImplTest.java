@@ -97,8 +97,11 @@ class WmsInventoryServiceImplTest {
 
         assertEquals(true, first.isSuccess());
         verify(inventoryMapper).lockAvailable(100L, 1L);
-        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(
-                new com.mall.wms.entity.WmsInventoryLock()));
+        final com.mall.wms.entity.WmsInventoryLock existing = new com.mall.wms.entity.WmsInventoryLock();
+        existing.setSkuId(9L);
+        existing.setLockQty(1L);
+        existing.setLockStatus(10L);
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(existing));
         final var second = wmsInventoryService.lock("ORD-1", List.of(item));
         assertEquals(true, second.isSuccess());
     }
@@ -114,13 +117,41 @@ class WmsInventoryServiceImplTest {
     }
 
     @Test
+    void lock_rejectsDuplicateSkuInOneRequest() {
+        final InventoryLockCommandVO first = new InventoryLockCommandVO();
+        first.setSkuId(9L);
+        first.setQuantity(1L);
+        final InventoryLockCommandVO second = new InventoryLockCommandVO();
+        second.setSkuId(9L);
+        second.setQuantity(1L);
+
+        assertThrows(BusinessException.class,
+                () -> wmsInventoryService.lock("ORD-DUP", List.of(first, second)));
+    }
+
+    @Test
+    void lockSameBizWithDifferentQuantityRejectsIdempotencyConflict() {
+        final com.mall.wms.entity.WmsInventoryLock existing = new com.mall.wms.entity.WmsInventoryLock();
+        existing.setSkuId(9L);
+        existing.setLockQty(1L);
+        existing.setLockStatus(10L);
+        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(existing));
+        final InventoryLockCommandVO item = new InventoryLockCommandVO();
+        item.setSkuId(9L);
+        item.setQuantity(2L);
+
+        assertThrows(BusinessException.class,
+                () -> wmsInventoryService.lock("ORD-CONFLICT", List.of(item)));
+    }
+
+    @Test
     void releaseAndConfirmSold_areIdempotentForTerminalLocks() {
         final var lock = new com.mall.wms.entity.WmsInventoryLock();
         lock.setId(1L);
         lock.setInventoryId(100L);
         lock.setLockQty(1L);
         lock.setLockStatus(10L);
-        when(inventoryLockMapper.selectList(any())).thenReturn(List.of(lock));
+        when(inventoryLockMapper.selectActiveByBizNoForUpdate("ORD-3")).thenReturn(List.of(lock));
         when(inventoryMapper.releaseLocked(100L, 1L)).thenReturn(1);
         wmsInventoryService.release("ORD-3");
         verify(inventoryMapper).releaseLocked(100L, 1L);
@@ -129,5 +160,28 @@ class WmsInventoryServiceImplTest {
         when(inventoryMapper.confirmSold(100L, 1L)).thenReturn(1);
         wmsInventoryService.confirmSold("ORD-3");
         verify(inventoryMapper).confirmSold(100L, 1L);
+    }
+
+    @Test
+    void releaseOrphanLocks_delegatesInventoryMutationThroughWmsService() {
+        final var first = new com.mall.wms.entity.WmsInventoryLock();
+        first.setId(11L);
+        first.setInventoryId(100L);
+        first.setLockQty(2L);
+        first.setLockStatus(10L);
+        final var second = new com.mall.wms.entity.WmsInventoryLock();
+        second.setId(12L);
+        second.setInventoryId(101L);
+        second.setLockQty(1L);
+        second.setLockStatus(10L);
+        when(inventoryLockMapper.selectOrphanActiveForUpdate()).thenReturn(List.of(first, second));
+        when(inventoryMapper.releaseLocked(100L, 2L)).thenReturn(1);
+        when(inventoryMapper.releaseLocked(101L, 1L)).thenReturn(1);
+
+        assertEquals(2, wmsInventoryService.releaseOrphanLocks());
+        verify(inventoryMapper).releaseLocked(100L, 2L);
+        verify(inventoryMapper).releaseLocked(101L, 1L);
+        verify(inventoryLockMapper).updateById(first);
+        verify(inventoryLockMapper).updateById(second);
     }
 }

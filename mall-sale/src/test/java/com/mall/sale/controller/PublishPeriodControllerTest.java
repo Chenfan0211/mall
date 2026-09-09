@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,5 +56,18 @@ class PublishPeriodControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"))
                 .andExpect(jsonPath("$.message").value("pageSize:每页数量不能超过200"));
+    }
+
+    @Test
+    void internalCloseUsesSaleStateMachine() throws Exception {
+        when(publishPeriodService.closePeriod("PERIOD_1", "JOB-CLOSE-1")).thenReturn(1);
+
+        mockMvc.perform(post("/api/sale/periods/internal/close")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"periodNo\":\"PERIOD_1\",\"idempotentKey\":\"JOB-CLOSE-1\"}")
+                        .with(user("mall-job").authorities(() -> "sale:period:close-internal")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data").value(1));
     }
 }

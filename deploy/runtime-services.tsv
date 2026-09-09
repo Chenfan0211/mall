@@ -1,0 +1,11 @@
+# ADR-002 default runtime topology. Fields: service|compose-service|port|nacos-data-id|gateway-route-env-vars
+mall-gateway|mall-gateway|18000|mall-gateway.yaml|
+mall-auth-system|mall-auth-system|18080|mall-auth-system.yaml|MALL_ROUTE_AUTH_URI,MALL_ROUTE_SYSTEM_URI
+mall-operation-support|mall-operation-support|18082|mall-operation-support.yaml|MALL_ROUTE_OPERATION_URI,MALL_ROUTE_JOB_URI,MALL_ROUTE_NOTIFY_URI,MALL_ROUTE_REPORT_URI
+mall-catalog|mall-catalog|18083|mall-catalog.yaml|MALL_ROUTE_PRODUCT_URI,MALL_ROUTE_SALE_URI,MALL_ROUTE_CONTENT_URI
+mall-trade|mall-trade|18085|mall-trade.yaml|MALL_ROUTE_TRADE_URI
+mall-settlement|mall-settlement|18086|mall-settlement.yaml|MALL_ROUTE_PAYMENT_URI,MALL_ROUTE_AFTERSALE_URI,MALL_ROUTE_FINANCE_URI
+mall-supplier|mall-supplier|18088|mall-supplier.yaml|MALL_ROUTE_SUPPLIER_URI
+mall-wms|mall-wms|18090|mall-wms.yaml|MALL_ROUTE_WMS_URI
+mall-station|mall-station|18091|mall-station.yaml|MALL_ROUTE_STATION_URI
+mall-user-app|mall-user-app|18092|mall-user-app.yaml|MALL_ROUTE_USER_URI

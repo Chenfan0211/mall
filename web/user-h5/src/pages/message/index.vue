@@ -2,9 +2,9 @@
   <view class="service-page shop-page" data-m-page="messages">
     <view class="service-head dark">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>站内消息</b>
-        <span>{{ unreadCount }}条未读</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">站内消息</b>
+        <span class="uni-inline-text">{{ unreadCount }}条未读</span>
       </view>
     </view>
 
@@ -20,7 +20,7 @@
         </button>
       </view>
 
-      <button class="message-read-all" @click="readAll">全部已读</button>
+      <button class="uni-inline-bold message-read-all" @click="readAll">全部已读</button>
 
       <view
         v-for="item in filteredMessages"
@@ -30,13 +30,13 @@
         @click="openMessage(item)"
       >
         <view class="message-row-top">
-          <em>{{ displayCategory(item) }}</em>
-          <span>{{ formatTime(item.createTime) }}</span>
+          <em class="uni-inline-emphasis">{{ displayCategory(item) }}</em>
+          <span class="uni-inline-text">{{ formatTime(item.createTime) }}</span>
         </view>
-        <b>{{ item.title }}</b>
-        <span>{{ item.bizNo ? `业务单号 ${item.bizNo}` : '系统通知' }}</span>
+        <b class="uni-inline-bold">{{ item.title }}</b>
+        <span class="uni-inline-text">{{ item.bizNo ? `业务单号 ${item.bizNo}` : '系统通知' }}</span>
         <view class="message-actions-row">
-          <span>{{ item.bizNo ? '查看详情' : '仅记录通知' }}</span>
+          <span class="uni-inline-text">{{ item.bizNo ? '查看详情' : '仅记录通知' }}</span>
           <button @click.stop="markRead(item)">{{ item.readStatus === 1 ? '已读' : '标记已读' }}</button>
         </view>
       </view>
@@ -95,7 +95,7 @@ function displayCategory(item: UserMessageDTO) {
 async function loadMessages() {
     loading.value = true;
     try {
-        const page = await pageMessages({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true });
+        const page = await pageMessages({ pageNum: 1, pageSize: 50 }, { silent: true });
         messages.value = page?.list || [];
     } catch (error) {
         messages.value = [];
@@ -127,7 +127,7 @@ async function markRead(item: UserMessageDTO, toast = true) {
         return;
     }
     try {
-        await markMessageReadApi(item.id, { userId: state.user.id });
+        await markMessageReadApi(item.id, {});
         item.readStatus = 1;
         if (toast) {
             showUserToast('消息已标记为已读');
@@ -141,7 +141,7 @@ async function markRead(item: UserMessageDTO, toast = true) {
 
 async function readAll() {
     try {
-        await markAllMessagesReadApi({ userId: state.user.id });
+        await markAllMessagesReadApi({});
         messages.value.forEach((item) => {
             if (activeCategory.value === '全部' || displayCategory(item) === activeCategory.value) {
                 item.readStatus = 1;

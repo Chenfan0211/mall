@@ -6,40 +6,52 @@
         <b><BIcon name="Timer" :size="18" /> 定时任务调度</b>
         <span class="cnt">基于 XXL-Job，此处监控与手动触发，Cron 变更需走运维</span>
       </div>
-      <el-table :data="jobs" style="width: 100%">
-        <el-table-column prop="jobName" label="任务名称" width="160" />
-        <el-table-column prop="cron" label="Cron 表达式" width="160"><template #default="{ row }"><span class="code">{{ row.cron }}</span></template></el-table-column>
-        <el-table-column prop="handler" label="执行器" min-width="180"><template #default="{ row }"><span class="code">{{ row.handler }}</span></template></el-table-column>
-        <el-table-column prop="lastRun" label="上次执行" width="130" />
-        <el-table-column label="上次结果" width="100"><template #default="{ row }"><BTag :text="jobResultMap[row.lastResult].text" :type="jobResultMap[row.lastResult].type" /></template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="jobStatusMap[row.status].text" :type="jobStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="220" fixed="right">
-          <template #default="{ row }">
-            <span class="lnk" @click="trigger(row)">手动触发</span>
-            <span v-if="row.status === 'running'" class="lnk lnk--danger" @click="toggle(row, '暂停')">暂停</span>
-            <span v-else class="lnk" @click="toggle(row, '恢复')">恢复</span>
-            <span class="lnk" @click="msg('日志 ' + row.jobName)">日志</span>
-          </template>
-        </el-table-column>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
+        <el-table-column prop="taskName" label="任务名称" width="180" />
+        <el-table-column prop="taskCode" label="任务编码" min-width="180"><template #default="{ row }"><span class="code">{{ row.taskCode }}</span></template></el-table-column>
+        <el-table-column prop="bizNo" label="业务编号" min-width="160"><template #default="{ row }">{{ row.bizNo || '-' }}</template></el-table-column>
+        <el-table-column prop="retryCount" label="重试次数" width="90" />
+        <el-table-column prop="nextRetryTime" label="下次重试" width="170"><template #default="{ row }">{{ row.nextRetryTime || '-' }}</template></el-table-column>
+        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="statusMeta(row.status).text" :type="statusMeta(row.status).type" /></template></el-table-column>
       </el-table>
+      <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, ref } from 'vue';
 import { BTag, BIcon } from '@/components/common';
-import { jobs, jobStatusMap, jobResultMap, type JobRow } from '@/mock/system';
+import { pageJobTasks, type JobTaskDTO } from '@/api/management';
 
-function trigger(row: JobRow) {
-    ElMessageBox.confirm(`确认立即手动触发「${row.jobName}」一次？`, '手动触发', { type: 'warning' })
-        .then(() => ElMessage.success('已触发（示例）')).catch(() => {});
+const rows = ref<JobTaskDTO[]>([]);
+const loading = ref(false);
+const pageNum = ref(1);
+const pageSize = 20;
+const total = ref(0);
+const statusMap = {
+    10: { text: '待执行', type: 'pri' }, 20: { text: '执行中', type: 'warn' },
+    30: { text: '成功', type: 'ok' }, 40: { text: '失败', type: 'danger' }, 50: { text: '关闭', type: 'pri' }
+} as const;
+function statusMeta(status: number) {
+    return statusMap[status as keyof typeof statusMap] || { text: String(status), type: 'pri' as const };
 }
-function toggle(row: JobRow, label: string) {
-    ElMessageBox.confirm(`确认${label}任务「${row.jobName}」？`, `${label}确认`, { type: 'warning' })
-        .then(() => ElMessage.success(`已${label}（示例）`)).catch(() => {});
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageJobTasks({ pageNum: pageNum.value, pageSize });
+        rows.value = result.list;
+        total.value = result.total;
+    } catch {
+        rows.value = [];
+        total.value = 0;
+        ElMessage.error('系统任务加载失败');
+    } finally {
+        loading.value = false;
+    }
 }
-function msg(label: string) { ElMessage.info(`${label}（示例）`); }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

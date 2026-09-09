@@ -45,13 +45,11 @@ export const useSessionStore = defineStore('session', {
             this.permissions = authorities || [];
             localStorage.setItem(PERM_KEY, JSON.stringify(this.permissions));
         },
-        // 是否具备某权限码：无码=公开；'*' 通配=全量；精确匹配或前缀匹配
-        // 前缀匹配用于兼容后端更细粒度的 authority（如菜单码 operation:dashboard 由 operation:dashboard:view 满足）
+        // 无码=公开；'*' 通配=全量；其余权限码必须与后端 authority 精确匹配。
         hasPerm(code?: string): boolean {
             if (!code) return true;
             if (this.permissions.includes('*')) return true;
-            if (this.permissions.includes(code)) return true;
-            return this.permissions.some((p) => p.startsWith(code + ':'));
+            return this.permissions.includes(code);
         },
         clearSession() {
             this.token = '';

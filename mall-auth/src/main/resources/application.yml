@@ -6,8 +6,8 @@ spring:
     name: mall-auth
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-auth.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-auth.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -37,5 +37,16 @@ mybatis-plus:
       logic-not-delete-value: 0
 
 mall:
+  wechat:
+    mini-program:
+      app-id: ${MALL_WECHAT_APP_ID:}
+      app-secret: ${MALL_WECHAT_APP_SECRET:}
+      code2-session-endpoint: ${MALL_WECHAT_CODE2SESSION_ENDPOINT:https://api.weixin.qq.com/sns/jscode2session}
+      portal-code: user-h5
   security:
     token-secret: ${MALL_TOKEN_SECRET:}
+    access-token-secret: ${MALL_ACCESS_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    refresh-token-secret: ${MALL_REFRESH_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    environment-mode: ${MALL_ENVIRONMENT_MODE:PROD}
+    token-issuer: ${MALL_TOKEN_ISSUER:mall-production}
+    session-prefix: ${MALL_SESSION_PREFIX:prod:}

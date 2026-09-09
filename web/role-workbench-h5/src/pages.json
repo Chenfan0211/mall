@@ -7,12 +7,6 @@
       }
     },
     {
-      "path": "pages/login/forgot",
-      "style": {
-        "navigationBarTitleText": "忘记密码"
-      }
-    },
-    {
       "path": "pages/status/index",
       "style": {
         "navigationBarTitleText": "身份状态"

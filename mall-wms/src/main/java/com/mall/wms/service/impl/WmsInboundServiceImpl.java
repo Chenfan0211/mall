@@ -8,9 +8,14 @@ import com.mall.api.wms.dto.QualityFileDTO;
 import com.mall.api.wms.dto.ReceiveRecordDTO;
 import com.mall.api.wms.vo.WmsInboundQueryVO;
 import com.mall.api.wms.vo.WmsCommandVO;
+import com.mall.api.wms.vo.WmsInboundCreateCommand;
+import com.mall.api.wms.vo.WmsInboundReceiptCommand;
 import com.mall.common.page.PageResult;
+import com.mall.common.event.EventEnvelope;
+import com.mall.common.event.OutboxPublisher;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.result.CommonErrorCode;
+import com.mall.common.security.DataScopeContext;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.mall.wms.entity.WmsOperationLog;
 import com.mall.wms.mapper.WmsOperationLogMapper;
@@ -28,7 +33,14 @@ import com.mall.wms.mapper.WmsReceiveRecordMapper;
 import com.mall.wms.service.WmsInboundService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -44,7 +56,9 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
     private final WmsConvert wmsConvert;
     private final WmsSnapshotReadService snapshotReadService;
     private final WmsOperationLogMapper operationLogMapper;
+    private final OutboxPublisher outboxPublisher;
 
+    @Autowired
     public WmsInboundServiceImpl(
             final WmsInboundOrderMapper inboundOrderMapper,
             final WmsInboundItemMapper inboundItemMapper,
@@ -53,7 +67,8 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
             final WmsPutawayTaskMapper putawayTaskMapper,
             final WmsConvert wmsConvert,
             final WmsSnapshotReadService snapshotReadService,
-            final WmsOperationLogMapper operationLogMapper) {
+            final WmsOperationLogMapper operationLogMapper,
+            final OutboxPublisher outboxPublisher) {
         this.inboundOrderMapper = inboundOrderMapper;
         this.inboundItemMapper = inboundItemMapper;
         this.receiveRecordMapper = receiveRecordMapper;
@@ -62,6 +77,7 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
         this.wmsConvert = wmsConvert;
         this.snapshotReadService = snapshotReadService;
         this.operationLogMapper = operationLogMapper;
+        this.outboxPublisher = outboxPublisher;
     }
 
     @Override
@@ -176,79 +192,201 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
                 getById(id, putawayTaskMapper, wmsConvert::toPutawayTaskDTO, "PutawayTask"));
     }
 
+    /** 按商品行提交本次收货增量，支持部分收货和同 SKU 多行。 */
     @Override
     @Transactional
-    public InboundOrderDTO receiveInbound(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
-        final WmsInboundOrder inbound = inboundOrderMapper.selectById(id);
+    public InboundOrderDTO receiveInbound(final Long id, final WmsInboundReceiptCommand command) {
+        if (command == null || !StringUtils.hasText(command.getIdempotentKey())
+                || command.getItems() == null || command.getItems().isEmpty()) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "收货批次和明细不能为空");
+        }
+        final Long accountId = DataScopeContext.get() == null ? null : DataScopeContext.get().getAccountId();
+        if (accountId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "未获取到认证操作账号");
+        }
+        final Set<Long> itemIds = new HashSet<>();
+        for (final WmsInboundReceiptCommand.Item requestItem : command.getItems()) {
+            if (requestItem == null || requestItem.getInboundItemId() == null
+                    || requestItem.getReceivedQty() == null || requestItem.getRejectedQty() == null
+                    || requestItem.getDamagedQty() == null || requestItem.getReceivedQty() < 0L
+                    || requestItem.getRejectedQty() < 0L || requestItem.getDamagedQty() < 0L
+                    || requestItem.getReceivedQty() + requestItem.getRejectedQty()
+                            + requestItem.getDamagedQty() <= 0L
+                    || !itemIds.add(requestItem.getInboundItemId())) {
+                throw new BusinessException(CommonErrorCode.PARAM_ERROR, "收货明细无效或重复");
+            }
+        }
+        final WmsInboundOrder inbound = inboundOrderMapper.selectByIdForUpdate(id);
         if (inbound == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "入库单不存在");
         }
-        if (Long.valueOf(40L).equals(inbound.getStatus()) || Long.valueOf(50L).equals(inbound.getStatus())
-                || Long.valueOf(60L).equals(inbound.getStatus())) {
-            return wmsConvert.toInboundOrderDTO(inbound);
-        }
         if (!Long.valueOf(20L).equals(inbound.getStatus()) && !Long.valueOf(30L).equals(inbound.getStatus())) {
+            if (Long.valueOf(40L).equals(inbound.getStatus())) {
+                final boolean sameBatch = command.getItems().stream().allMatch(item ->
+                        receiveRecordMapper.selectOne(new LambdaQueryWrapper<WmsReceiveRecord>()
+                                .eq(WmsReceiveRecord::getReceiveNo,
+                                        command.getIdempotentKey() + "-" + item.getInboundItemId())) != null);
+                if (!sameBatch) {
+                    throw new BusinessException(CommonErrorCode.CONFLICT, "入库单已完成，不能提交新的收货批次");
+                }
+                return wmsConvert.toInboundOrderDTO(inbound);
+            }
             throw new BusinessException(CommonErrorCode.CONFLICT, "当前状态不可收货");
         }
-        final List<WmsInboundItem> items = inboundItemMapper.selectList(
-                new LambdaQueryWrapper<WmsInboundItem>().eq(WmsInboundItem::getInboundId, id));
-        if (items.isEmpty()) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "入库单没有收货明细");
-        }
-        final long totalExpected = items.stream().mapToLong(item -> zero(item.getExpectedQty())).sum();
-        final long totalReceived = command.getActualQty() == null ? totalExpected : command.getActualQty();
-        if (totalReceived < 0L || totalReceived > totalExpected) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "实收数量超出应收范围");
-        }
-        long remaining = totalReceived;
         final LocalDateTime now = LocalDateTime.now();
-        for (WmsInboundItem item : items) {
-            final long expected = zero(item.getExpectedQty());
-            final long received = Math.min(expected, remaining);
-            remaining -= received;
-            item.setReceivedQty(received);
-            item.setRejectedQty(expected - received);
-            if (expected != received) {
-                item.setDiffReason("实收与应收不一致");
-            }
-            inboundItemMapper.updateById(item);
-            final String receiveNo = command.getIdempotentKey() + "-" + item.getId();
+        final List<Map<String, Object>> eventItems = new ArrayList<>();
+        for (final WmsInboundReceiptCommand.Item requestItem : command.getItems()) {
+            final String receiveNo = command.getIdempotentKey() + "-" + requestItem.getInboundItemId();
             final WmsReceiveRecord existing = receiveRecordMapper.selectOne(
                     new LambdaQueryWrapper<WmsReceiveRecord>().eq(WmsReceiveRecord::getReceiveNo, receiveNo));
-            if (existing == null) {
-                final WmsReceiveRecord record = new WmsReceiveRecord();
-                record.setId(IdWorker.getId());
-                record.setReceiveNo(receiveNo);
-                record.setInboundId(id);
-                record.setInboundItemId(item.getId());
-                record.setSkuId(item.getSkuId());
-                record.setReceiveQty(received);
-                record.setRejectQty(expected - received);
-                record.setDiffQty(expected - received);
-                record.setReceiveAccountId(command.getAccountId());
-                record.setQualityStatus(received == expected ? 1L : (received == 0L ? 3L : 2L));
-                record.setRemark("命令收货");
-                record.setCreateTime(now);
-                record.setUpdateTime(now);
-                record.setDeleted(0L);
-                receiveRecordMapper.insert(record);
+            if (existing != null) {
+                continue;
             }
+            final WmsInboundItem item = inboundItemMapper.selectByIdForUpdate(requestItem.getInboundItemId());
+            if (item == null || !id.equals(item.getInboundId())) {
+                throw new BusinessException(CommonErrorCode.NOT_FOUND, "入库明细不存在或不属于当前入库单");
+            }
+            final long expected = zero(item.getExpectedQty());
+            final long previous = zero(item.getReceivedQty()) + zero(item.getRejectedQty()) + zero(item.getDamagedQty());
+            final long received = requestItem.getReceivedQty();
+            final long rejected = requestItem.getRejectedQty();
+            final long damaged = requestItem.getDamagedQty();
+            if (previous + received + rejected + damaged > expected) {
+                throw new BusinessException(CommonErrorCode.CONFLICT, "累计收货数量超过应收数量");
+            }
+            item.setReceivedQty(zero(item.getReceivedQty()) + received);
+            item.setRejectedQty(zero(item.getRejectedQty()) + rejected);
+            item.setDamagedQty(zero(item.getDamagedQty()) + damaged);
+            if (StringUtils.hasText(requestItem.getDiffReason())) {
+                item.setDiffReason(requestItem.getDiffReason());
+            }
+            item.setUpdateTime(now);
+            inboundItemMapper.updateById(item);
+
+            final WmsReceiveRecord record = new WmsReceiveRecord();
+            record.setId(IdWorker.getId());
+            record.setReceiveNo(receiveNo);
+            record.setInboundId(id);
+            record.setInboundItemId(item.getId());
+            record.setSkuId(item.getSkuId());
+            record.setReceiveQty(received);
+            record.setRejectQty(rejected + damaged);
+            record.setDiffQty(expected - (previous + received + rejected + damaged));
+            record.setReceiveAccountId(accountId);
+            record.setQualityStatus(damaged > 0L ? 3L : (rejected > 0L ? 2L : 1L));
+            record.setRemark(requestItem.getDiffReason());
+            record.setCreateTime(now);
+            record.setUpdateTime(now);
+            record.setDeleted(0L);
+            receiveRecordMapper.insert(record);
+
+            final Map<String, Object> eventItem = new LinkedHashMap<>();
+            eventItem.put("inboundItemId", item.getId());
+            eventItem.put("deliveryItemId", item.getDeliveryItemId());
+            eventItem.put("purchaseItemId", item.getPurchaseItemId());
+            eventItem.put("skuId", item.getSkuId());
+            eventItem.put("receivedQty", received);
+            eventItem.put("rejectedQty", rejected);
+            eventItem.put("damagedQty", damaged);
+            eventItem.put("diffReason", requestItem.getDiffReason());
+            eventItems.add(eventItem);
         }
+        if (eventItems.isEmpty()) {
+            return wmsConvert.toInboundOrderDTO(inbound);
+        }
+        final List<WmsInboundItem> allItems = inboundItemMapper.selectList(
+                new LambdaQueryWrapper<WmsInboundItem>().eq(WmsInboundItem::getInboundId, id));
+        final boolean complete = !allItems.isEmpty() && allItems.stream()
+                .allMatch(item -> zero(item.getReceivedQty()) + zero(item.getRejectedQty()) + zero(item.getDamagedQty())
+                        >= zero(item.getExpectedQty()));
+        final long nextStatus = complete ? 40L : 30L;
         final long before = zero(inbound.getStatus());
-        inbound.setStatus(40L);
-        inbound.setReceiveAccountId(command.getAccountId());
+        inbound.setStatus(nextStatus);
+        inbound.setReceiveAccountId(accountId);
         inbound.setReceiveTime(now);
+        inbound.setUpdateTime(now);
         inboundOrderMapper.updateById(inbound);
-        writeOperationLog(inbound.getWarehouseId(), command, "INBOUND_ORDER", inbound.getInboundNo(), before, 40L,
-                "RECEIVE_INBOUND");
+        final WmsCommandVO logCommand = new WmsCommandVO();
+        logCommand.setIdempotentKey(command.getIdempotentKey());
+        writeOperationLog(inbound.getWarehouseId(), logCommand, "INBOUND_ORDER", inbound.getInboundNo(), before,
+                nextStatus, "RECEIVE_INBOUND_ITEM");
+        publishInboundReceived(inbound, logCommand, eventItems);
+        return wmsConvert.toInboundOrderDTO(inbound);
+    }
+
+    private void publishInboundReceived(final WmsInboundOrder inbound, final WmsCommandVO command,
+            final List<Map<String, Object>> items) {
+        if (outboxPublisher == null) {
+            throw new IllegalStateException("WMS 收货必须配置 OutboxPublisher");
+        }
+        final Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("inboundId", inbound.getId());
+        payload.put("deliveryId", inbound.getDeliveryId());
+        payload.put("purchaseId", inbound.getPurchaseId());
+        payload.put("warehouseId", inbound.getWarehouseId());
+        payload.put("items", items);
+        outboxPublisher.enqueue(new EventEnvelope(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
+                "INBOUND-" + inbound.getId() + ":" + command.getIdempotentKey(), "INBOUND_RECEIVED", 1,
+                LocalDateTime.now(), payload));
+    }
+
+    @Override
+    @Transactional
+    public InboundOrderDTO createInboundForDelivery(final WmsInboundCreateCommand command) {
+        if (command == null || command.getDeliveryId() == null || command.getPurchaseId() == null
+                || command.getSupplierId() == null || command.getWarehouseId() == null
+                || !StringUtils.hasText(command.getSourceNo()) || !StringUtils.hasText(command.getIdempotentKey())
+                || command.getItems() == null || command.getItems().isEmpty()) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "入库单命令参数不完整");
+        }
+        final WmsInboundOrder existing = inboundOrderMapper.selectOne(new LambdaQueryWrapper<WmsInboundOrder>()
+                .eq(WmsInboundOrder::getDeliveryId, command.getDeliveryId())
+                .eq(WmsInboundOrder::getDeleted, 0L));
+        if (existing != null) {
+            return wmsConvert.toInboundOrderDTO(existing);
+        }
+        final long inboundId = IdWorker.getId();
+        final WmsInboundOrder inbound = new WmsInboundOrder();
+        inbound.setId(inboundId);
+        inbound.setInboundNo("INB-DEL-" + command.getDeliveryId());
+        inbound.setSourceType(30L);
+        inbound.setSourceNo(command.getSourceNo());
+        inbound.setPurchaseId(command.getPurchaseId());
+        inbound.setDeliveryId(command.getDeliveryId());
+        inbound.setSupplierId(command.getSupplierId());
+        inbound.setWarehouseId(command.getWarehouseId());
+        inbound.setStatus(20L);
+        inbound.setCreateTime(LocalDateTime.now());
+        inbound.setUpdateTime(LocalDateTime.now());
+        inbound.setDeleted(0L);
+        inboundOrderMapper.insert(inbound);
+        for (final WmsInboundCreateCommand.Item source : command.getItems()) {
+            if (source == null || source.getSkuId() == null || source.getExpectedQty() == null
+                    || source.getExpectedQty() <= 0) {
+                throw new BusinessException(CommonErrorCode.PARAM_ERROR, "入库明细数量必须大于0");
+            }
+            final WmsInboundItem item = new WmsInboundItem();
+            item.setId(IdWorker.getId());
+            item.setInboundId(inboundId);
+            item.setSkuId(source.getSkuId());
+            item.setDeliveryItemId(source.getDeliveryItemId());
+            item.setPurchaseItemId(source.getPurchaseItemId());
+            item.setSupplierId(command.getSupplierId());
+            item.setExpectedQty(source.getExpectedQty());
+            item.setReceivedQty(0L);
+            item.setRejectedQty(0L);
+            item.setCreateTime(LocalDateTime.now());
+            item.setUpdateTime(LocalDateTime.now());
+            item.setDeleted(0L);
+            inboundItemMapper.insert(item);
+        }
         return wmsConvert.toInboundOrderDTO(inbound);
     }
 
     @Override
     @Transactional
     public PutawayTaskDTO confirmPutaway(final Long id, final WmsCommandVO command) {
-        requireCommand(command);
+        final Long accountId = requireCommand(command);
         final WmsPutawayTask task = putawayTaskMapper.selectById(id);
         if (task == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "上架任务不存在");
@@ -265,14 +403,14 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
         }
         final long planned = zero(task.getPutawayQty());
         final long actual = command.getActualQty() == null ? planned : command.getActualQty();
-        if (actual < 0L || actual > planned) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "实际上架数量超出计划数量");
+        if (actual < 0L || actual != planned) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "实际上架数量必须等于计划数量，差异请先走异常处理");
         }
         final LocalDateTime now = LocalDateTime.now();
         final long before = zero(task.getStatus());
         task.setActualQty(actual);
         task.setStatus(30L);
-        task.setAssignAccountId(command.getAccountId());
+        task.setAssignAccountId(accountId);
         task.setCompleteTime(now);
         putawayTaskMapper.updateById(task);
         final List<WmsPutawayTask> tasks = putawayTaskMapper.selectList(
@@ -286,10 +424,15 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
         return wmsConvert.toPutawayTaskDTO(task);
     }
 
-    private void requireCommand(final WmsCommandVO command) {
-        if (command == null || command.getAccountId() == null || !StringUtils.hasText(command.getIdempotentKey())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "操作账号和幂等键不能为空");
+    private Long requireCommand(final WmsCommandVO command) {
+        if (command == null || !StringUtils.hasText(command.getIdempotentKey())) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "幂等键不能为空");
         }
+        final Long authenticatedAccountId = DataScopeContext.get() == null ? null : DataScopeContext.get().getAccountId();
+        if (authenticatedAccountId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "未获取到认证操作账号");
+        }
+        return authenticatedAccountId;
     }
 
     private void writeOperationLog(final Long warehouseId, final WmsCommandVO command, final String bizType,
@@ -298,7 +441,7 @@ public class WmsInboundServiceImpl extends WmsReadSupport implements WmsInboundS
         log.setId(IdWorker.getId());
         log.setLogNo("WMS" + IdWorker.getIdStr());
         log.setWarehouseId(warehouseId);
-        log.setAccountId(command.getAccountId());
+        log.setAccountId(requireCommand(command));
         log.setRoleCode("warehouse");
         log.setModuleCode("wms");
         log.setActionCode(action);

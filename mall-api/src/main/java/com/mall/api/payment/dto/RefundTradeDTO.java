@@ -10,11 +10,14 @@ public class RefundTradeDTO {
     private String payNo;
     private Long orderId;
     private Long afterSaleId;
+    private Long orderItemId;
+    private Long refundQty;
     private BigDecimal refundAmount;
     private Long refundStatus;
     private String channelRefundNo;
     private LocalDateTime refundTime;
     private String failReason;
+    private String environmentMode;
     private LocalDateTime createTime;
 
     public Long getId() {
@@ -57,6 +60,14 @@ public class RefundTradeDTO {
         this.afterSaleId = afterSaleId;
     }
 
+    public Long getOrderItemId() { return orderItemId; }
+
+    public void setOrderItemId(final Long orderItemId) { this.orderItemId = orderItemId; }
+
+    public Long getRefundQty() { return refundQty; }
+
+    public void setRefundQty(final Long refundQty) { this.refundQty = refundQty; }
+
     public BigDecimal getRefundAmount() {
         return refundAmount;
     }
@@ -91,6 +102,14 @@ public class RefundTradeDTO {
 
     public String getFailReason() {
         return failReason;
+    }
+
+    public String getEnvironmentMode() {
+        return environmentMode;
+    }
+
+    public void setEnvironmentMode(final String environmentMode) {
+        this.environmentMode = environmentMode;
     }
 
     public void setFailReason(final String failReason) {

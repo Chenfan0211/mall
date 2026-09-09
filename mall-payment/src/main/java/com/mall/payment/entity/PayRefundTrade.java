@@ -12,6 +12,8 @@ public class PayRefundTrade extends BaseEntity {
     private String payNo;
     private Long orderId;
     private Long afterSaleId;
+    private Long orderItemId;
+    private Long refundQty;
     private BigDecimal refundAmount;
     private Long refundStatus;
     private String channelRefundNo;
@@ -50,6 +52,18 @@ public class PayRefundTrade extends BaseEntity {
     public void setAfterSaleId(final Long afterSaleId) {
         this.afterSaleId = afterSaleId;
     }
+
+    public Long getOrderItemId() {
+        return orderItemId;
+    }
+
+    public void setOrderItemId(final Long orderItemId) {
+        this.orderItemId = orderItemId;
+    }
+
+    public Long getRefundQty() { return refundQty; }
+
+    public void setRefundQty(final Long refundQty) { this.refundQty = refundQty; }
 
     public BigDecimal getRefundAmount() {
         return refundAmount;

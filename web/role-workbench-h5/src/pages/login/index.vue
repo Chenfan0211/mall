@@ -47,15 +47,12 @@
       <button class="role-login-btn" :disabled="loading" @click="submit">
         {{ loading ? '登录中' : '登录进入工作台' }}
       </button>
-      <view class="role-login-meta">
-        <button @click="goForgot">忘记密码</button>
-      </view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { passwordLogin } from '@/api/auth';
 import {
     applyLoginResult,
@@ -71,27 +68,15 @@ import { friendlyErrorMessage, setToken } from '@/utils/request';
 const roleType = computed(() => currentRole.value);
 const profile = computed(() => currentProfile.value);
 const loading = ref(false);
-const defaultCredentials: Record<RoleType, { username: string; password: string }> = {
-    station: { username: 'test_station', password: 'Test@123456' },
-    supplier: { username: 'test_supplier_h5', password: 'Test@123456' }
-};
 const form = reactive({
-    username: defaultCredentials[currentRole.value].username,
-    password: defaultCredentials[currentRole.value].password
-});
-
-watch(roleType, () => {
-    applyDefaultCredential(roleType.value);
+    username: '',
+    password: ''
 });
 
 function chooseRole(nextRole: RoleType) {
     setRoleType(nextRole);
-    applyDefaultCredential(nextRole);
-}
-
-function applyDefaultCredential(nextRole: RoleType) {
-    form.username = defaultCredentials[nextRole].username;
-    form.password = defaultCredentials[nextRole].password;
+    form.username = '';
+    form.password = '';
 }
 
 async function submit() {
@@ -121,10 +106,6 @@ async function submit() {
     } finally {
         loading.value = false;
     }
-}
-
-function goForgot() {
-    uni.navigateTo({ url: '/pages/login/forgot' });
 }
 </script>
 
@@ -277,22 +258,4 @@ function goForgot() {
   opacity: 0.72;
 }
 
-.role-login-meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  margin-top: 16rpx;
-  color: #9a6a4d;
-  font-size: 24rpx;
-}
-
-.role-login-meta button,
-.role-login-meta uni-button {
-  margin: 0;
-  min-height: auto;
-  color: #c2412d;
-  background: transparent;
-  font-size: 24rpx;
-  font-weight: 900;
-}
 </style>

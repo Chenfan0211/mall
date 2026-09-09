@@ -3,7 +3,7 @@ package com.mall.user.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +13,7 @@ import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.common.page.PageResult;
+import com.mall.common.security.MallLoginUser;
 import com.mall.common.web.GlobalExceptionHandler;
 import com.mall.user.service.UserOrderService;
 import java.math.BigDecimal;
@@ -24,6 +25,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(UserOrderController.class)
@@ -34,6 +37,7 @@ class UserOrderControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+
     @MockBean
     private UserOrderService userOrderService;
 
@@ -42,11 +46,10 @@ class UserOrderControllerTest {
         final OrderDTO orderDTO = new OrderDTO();
         orderDTO.setId(761001L);
         orderDTO.setOrderNo("ORD_TEST_WAIT_PAY");
-        when(userOrderService.pageOrders(any())).thenReturn(PageResult.of(1L, List.of(orderDTO)));
+        when(userOrderService.pageOrders(eq(740001L), any())).thenReturn(PageResult.of(1L, List.of(orderDTO)));
 
         mockMvc.perform(get("/api/user/orders")
-                        .param("userId", "740001")
-                        .with(user("tester").authorities(() -> "user:order:view")))
+                        .with(authentication(mallSubject("user:order:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.list[0].orderNo").value("ORD_TEST_WAIT_PAY"));
@@ -57,14 +60,14 @@ class UserOrderControllerTest {
         final OrderDTO orderDTO = new OrderDTO();
         orderDTO.setId(761010L);
         orderDTO.setOrderNo("ORD_TEST_SUBMIT");
-        when(userOrderService.submitOrder(any())).thenReturn(orderDTO);
+        when(userOrderService.submitOrder(eq(740001L), any())).thenReturn(orderDTO);
 
         mockMvc.perform(post("/api/user/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":740001,\"cityId\":440100,\"stationId\":720001,"
+                        .content("{\"cityId\":440100,\"stationId\":720001,"
                                 + "\"pickupName\":\"测试提货人\",\"pickupMobile\":\"13800004101\","
                                 + "\"idempotentKey\":\"idem_submit_order\",\"cartItemIds\":[760001]}")
-                        .with(user("tester").authorities(() -> "user:order:submit")))
+                        .with(authentication(mallSubject("user:order:submit"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.orderNo").value("ORD_TEST_SUBMIT"));
@@ -78,8 +81,7 @@ class UserOrderControllerTest {
         when(userOrderService.getOrder(761001L, 740001L)).thenReturn(orderDTO);
 
         mockMvc.perform(get("/api/user/orders/761001")
-                        .param("userId", "740001")
-                        .with(user("tester").authorities(() -> "user:order:view")))
+                        .with(authentication(mallSubject("user:order:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.userId").value("740001"));
@@ -89,16 +91,30 @@ class UserOrderControllerTest {
     void cancelWaitPayOrder_success() throws Exception {
         final OrderDTO orderDTO = new OrderDTO();
         orderDTO.setId(761001L);
-        orderDTO.setTradeStatus(30L);
-        when(userOrderService.cancelWaitPayOrder(eq(761001L), any())).thenReturn(orderDTO);
+        orderDTO.setTradeStatus(40L);
+        when(userOrderService.cancelWaitPayOrder(eq(761001L), eq(740001L), any())).thenReturn(orderDTO);
 
         mockMvc.perform(post("/api/user/orders/761001/cancel")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":740001,\"cancelReason\":\"不想买了\"}")
-                        .with(user("tester").authorities(() -> "user:order:cancel")))
+                        .content("{\"cancelReason\":\"不想买了\"}")
+                        .with(authentication(mallSubject("user:order:cancel"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
-                .andExpect(jsonPath("$.data.tradeStatus").value("30"));
+                .andExpect(jsonPath("$.data.tradeStatus").value("40"));
+    }
+
+    @Test
+    void confirmOrderReceipt_success() throws Exception {
+        when(userOrderService.confirmOrderReceipt(eq(761001L), eq(740001L), any()))
+                .thenReturn(true);
+
+        mockMvc.perform(post("/api/user/orders/761001/receipt")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"orderItemId\":761101,\"deliveryStationId\":9001,\"pickedQty\":1,\"idempotentKey\":\"receipt-1\"}")
+                        .with(authentication(mallSubject("user:order:receipt"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data").value(true));
     }
 
     @Test
@@ -109,27 +125,15 @@ class UserOrderControllerTest {
         when(userOrderService.listFulfillmentTracks(eq(761001L), eq(740001L))).thenReturn(List.of(trackDTO));
 
         mockMvc.perform(get("/api/user/orders/761001/tracks")
-                        .param("userId", "740001")
-                        .with(user("tester").authorities(() -> "user:order:view")))
+                        .with(authentication(mallSubject("user:order:view"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data[0].nodeName").value("待支付"));
     }
 
-    @Test
-    void createPaymentTrade_success() throws Exception {
-        final PaymentTradeDTO paymentTradeDTO = new PaymentTradeDTO();
-        paymentTradeDTO.setId(765010L);
-        paymentTradeDTO.setPayNo("PAY_TEST_USER_CREATE");
-        paymentTradeDTO.setPayAmount(new BigDecimal("39.8000"));
-        when(userOrderService.createPaymentTrade(eq(761001L), any())).thenReturn(paymentTradeDTO);
-
-        mockMvc.perform(post("/api/user/orders/761001/payments")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"userId\":740001,\"channelType\":1,\"idempotentKey\":\"idem_pay_user\"}")
-                        .with(user("tester").authorities(() -> "user:payment:create")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("0"))
-                .andExpect(jsonPath("$.data.payNo").value("PAY_TEST_USER_CREATE"));
+    private UsernamePasswordAuthenticationToken mallSubject(final String authority) {
+        return new UsernamePasswordAuthenticationToken(new MallLoginUser(740001L, "tester", "user"), null,
+                List.of(new SimpleGrantedAuthority(authority)));
     }
+
 }

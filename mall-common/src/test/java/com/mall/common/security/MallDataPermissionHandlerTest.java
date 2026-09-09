@@ -73,6 +73,38 @@ class MallDataPermissionHandlerTest {
     }
 
     @Test
+    void getSqlSegment_userWithCityAndStation_returnDefaultScopeExpression() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setCityIds(Set.of(440100L));
+        dataScope.setStationIds(Set.of(720001L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("usr_user.default_city_id IN (440100) OR usr_user.default_station_id IN (720001)",
+                handler.getSqlSegment(new Table("usr_user"), null, "test").toString());
+    }
+
+    @Test
+    void getSqlSegment_stationApplyWithCity_returnCityScopeExpression() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setCityIds(Set.of(440100L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("usr_station_apply.city_id IN (440100)",
+                handler.getSqlSegment(new Table("usr_station_apply"), null, "test").toString());
+    }
+
+    @Test
+    void getSqlSegment_reportSnapshotWithSupplierAndWarehouse_returnScopedExpression() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setSupplierIds(Set.of(710001L));
+        dataScope.setWarehouseIds(Set.of(50001L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("rpt_snapshot.supplier_id IN (710001) OR rpt_snapshot.warehouse_id IN (50001)",
+                handler.getSqlSegment(new Table("rpt_snapshot"), null, "test").toString());
+    }
+
+    @Test
     void getSqlSegment_leaderWithStationScope_returnStationLeaderExistsExpression() {
         final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
         dataScope.setStationIds(Set.of(720001L));
@@ -90,6 +122,16 @@ class MallDataPermissionHandlerTest {
         DataScopeContext.set(dataScope);
 
         assertEquals("(msg_record.receiver_type = 4 AND msg_record.receiver_id IN (720001))",
+                handler.getSqlSegment(new Table("msg_record"), null, "test").toString());
+    }
+
+    @Test
+    void getSqlSegment_messageWithSupplierScope_excludesInternalAuditReceiver() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setSupplierIds(Set.of(710001L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("(msg_record.receiver_type = 2 AND msg_record.receiver_id IN (710001))",
                 handler.getSqlSegment(new Table("msg_record"), null, "test").toString());
     }
 
@@ -176,6 +218,17 @@ class MallDataPermissionHandlerTest {
         DataScopeContext.set(dataScope);
 
         assertEquals("sup_supplier.city_id IN (440100) OR sup_supplier.id IN (710001)",
+                handler.getSqlSegment(new Table("sup_supplier"), null, "test").toString());
+    }
+
+    @Test
+    void getSqlSegment_supplierWithWarehouse_returnPurchaseSupplierExpression() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setWarehouseIds(Set.of(50001L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("EXISTS (SELECT 1 FROM pur_purchase_order dspw_po WHERE dspw_po.supplier_id = "
+                        + "sup_supplier.id AND dspw_po.warehouse_id IN (50001) AND dspw_po.is_deleted = 0)",
                 handler.getSqlSegment(new Table("sup_supplier"), null, "test").toString());
     }
 
@@ -322,6 +375,16 @@ class MallDataPermissionHandlerTest {
 
         assertEquals("wms_inventory.warehouse_id IN (50001)",
                 handler.getSqlSegment(new Table("wms_inventory"), null, "test").toString());
+    }
+
+    @Test
+    void getSqlSegment_wmsOutboundRecheckWithWarehouse_returnWarehouseScopeExpression() {
+        final DataScopeContext.DataScope dataScope = new DataScopeContext.DataScope();
+        dataScope.setWarehouseIds(Set.of(50001L));
+        DataScopeContext.set(dataScope);
+
+        assertEquals("wms_outbound_recheck.warehouse_id IN (50001)",
+                handler.getSqlSegment(new Table("wms_outbound_recheck"), null, "test").toString());
     }
 
     @Test

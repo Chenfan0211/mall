@@ -1,13 +1,11 @@
 package com.mall.system.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 import com.mall.api.system.dto.DictItemDTO;
 import com.mall.api.system.vo.DictItemQueryVO;
-import com.mall.common.exception.BusinessException;
 import com.mall.system.convert.SystemConvert;
 import com.mall.system.entity.SysDictItem;
 import com.mall.system.mapper.SysDictItemMapper;
@@ -50,9 +48,18 @@ class DictServiceImplTest {
     }
 
     @Test
-    void listItems_missingDictCode_throwParamError() {
+    void listItems_missingDictCode_returnAllItems() {
         final DictItemQueryVO query = new DictItemQueryVO();
+        final SysDictItem item = new SysDictItem();
+        item.setId(801001L);
+        final DictItemDTO dictItemDTO = new DictItemDTO();
+        dictItemDTO.setId(801001L);
+        when(dictItemMapper.selectList(any())).thenReturn(List.of(item));
+        when(systemConvert.toDictItemDTOList(List.of(item))).thenReturn(List.of(dictItemDTO));
 
-        assertThrows(BusinessException.class, () -> dictService.listItems(query));
+        final List<DictItemDTO> result = dictService.listItems(query);
+
+        assertEquals(1, result.size());
+        assertEquals(801001L, result.get(0).getId());
     }
 }

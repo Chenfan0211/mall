@@ -2,29 +2,29 @@
   <view class="service-page shop-page station-apply-page" data-m-page="stationApply">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>团长申请</b>
-        <span>审核状态</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">团长申请</b>
+        <span class="uni-inline-text">审核状态</span>
       </view>
     </view>
 
     <view class="service-list">
       <view class="mine-card">
-        <h3>申请类型</h3>
+        <h3 class="uni-heading-3">申请类型</h3>
         <view class="apply-type-grid">
           <view class="apply-type-card" :class="{ active: applyType === 1 }" @click="applyType = 1">
-            <b>团长身份</b>
-            <span>{{ applyType === 1 ? '已选择' : '可选择' }}</span>
+            <b class="uni-inline-bold">团长身份</b>
+            <span class="uni-inline-text">{{ applyType === 1 ? '已选择' : '可选择' }}</span>
           </view>
           <view class="apply-type-card" :class="{ active: applyType === 2 }" @click="applyType = 2">
-            <b>自提点服务</b>
-            <span>{{ applyType === 2 ? '已选择' : '可选择' }}</span>
+            <b class="uni-inline-bold">自提点服务</b>
+            <span class="uni-inline-text">{{ applyType === 2 ? '已选择' : '可选择' }}</span>
           </view>
         </view>
       </view>
 
       <view class="mine-card">
-        <h3>申请信息</h3>
+        <h3 class="uni-heading-3">申请信息</h3>
         <view class="apply-station-form">
           <label>
             姓名
@@ -51,18 +51,18 @@
       </view>
 
       <view v-if="latestApply" class="mine-card">
-        <h3>审核状态</h3>
+        <h3 class="uni-heading-3">审核状态</h3>
         <view class="apply-status-list">
           <view class="apply-status-card" :class="statusClass(latestApply.status)">
-            <b>{{ statusText(latestApply.status) }}</b>
-            <span>{{ latestApply.applyNo }}</span>
-            <span>{{ applyTypeText(latestApply.applyType) }} · {{ latestApply.rejectReason || latestApply.applyReason || '资料已提交，等待平台审核。' }}</span>
+            <b class="uni-inline-bold">{{ statusText(latestApply.status) }}</b>
+            <span class="uni-inline-text">{{ latestApply.applyNo }}</span>
+            <span class="uni-inline-text">{{ applyTypeText(latestApply.applyType) }} · {{ latestApply.rejectReason || latestApply.applyReason || '资料已提交，等待平台审核。' }}</span>
           </view>
         </view>
       </view>
 
       <view v-if="historyList.length > 0" class="mine-card">
-        <h3>申请历史</h3>
+        <h3 class="uni-heading-3">申请历史</h3>
         <view class="apply-history-list">
           <view
             v-for="item in historyList"
@@ -70,16 +70,16 @@
             class="apply-status-card"
             :class="statusClass(item.status)"
           >
-            <b>{{ statusText(item.status) }} · {{ applyTypeText(item.applyType) }}</b>
-            <span>{{ item.applyNo }} · {{ formatTime(item.createTime) }}</span>
-            <span>{{ item.rejectReason || item.applyReason || '资料已提交。' }}</span>
+            <b class="uni-inline-bold">{{ statusText(item.status) }} · {{ applyTypeText(item.applyType) }}</b>
+            <span class="uni-inline-text">{{ item.applyNo }} · {{ formatTime(item.createTime) }}</span>
+            <span class="uni-inline-text">{{ item.rejectReason || item.applyReason || '资料已提交。' }}</span>
           </view>
         </view>
       </view>
 
       <view class="detail-action-row">
-        <button class="plain" @click="goMine">返回</button>
-        <button class="primary" @click="submitApply">提交团长申请</button>
+        <button class="uni-inline-bold plain" @click="goMine">返回</button>
+        <button class="uni-inline-bold primary" @click="submitApply">提交团长申请</button>
       </view>
     </view>
     <UserToast />
@@ -107,8 +107,8 @@ const historyList = ref<UserStationApplyDTO[]>([]);
 
 async function loadData() {
     try {
-        latestApply.value = await getLatestStationApply({ userId: state.user.id, cityId: state.city.id }, { silent: true });
-        const page = await pageStationApplies({ pageNum: 1, pageSize: 20, userId: state.user.id, cityId: state.city.id }, { silent: true });
+        latestApply.value = await getLatestStationApply({ cityId: state.city.id }, { silent: true });
+        const page = await pageStationApplies({ pageNum: 1, pageSize: 20, cityId: state.city.id }, { silent: true });
         historyList.value = page?.list || [];
     } catch (error) {
         latestApply.value = null;
@@ -124,7 +124,6 @@ async function submitApply() {
     }
     try {
         await submitStationApply({
-            userId: state.user.id,
             cityId: state.city.id,
             stationId: state.station.id,
             applyType: applyType.value,

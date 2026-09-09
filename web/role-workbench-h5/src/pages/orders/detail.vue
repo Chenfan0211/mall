@@ -239,7 +239,7 @@ function callPickupUser() {
 
 function detailActionLabel(action: DetailAction) {
     const map: Record<DetailAction, string> = {
-        notify: '发送到货通知',
+        notify: '到货通知预览',
         call: '拨打电话',
         back: roleType.value === 'supplier' ? '返回到仓' : '返回提货订单'
     };

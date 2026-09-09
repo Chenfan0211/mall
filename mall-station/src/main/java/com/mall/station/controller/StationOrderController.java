@@ -2,7 +2,6 @@ package com.mall.station.controller;
 
 import com.mall.api.operation.dto.ExceptionRecordDTO;
 import com.mall.api.station.dto.StationWorkbenchDTO;
-import com.mall.api.station.vo.StationArrivalConfirmVO;
 import com.mall.api.station.vo.StationDeliveryQueryVO;
 import com.mall.api.station.vo.StationExceptionSubmitVO;
 import com.mall.api.station.vo.StationOrderQueryVO;
@@ -24,10 +23,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @Validated
 @RestController
-@RequestMapping("/api/station/workbench")
+@RequestMapping("/api/station")
 public class StationOrderController {
 
     private final StationOrderService stationOrderService;
@@ -36,89 +36,89 @@ public class StationOrderController {
         this.stationOrderService = stationOrderService;
     }
 
-    @GetMapping("/summary")
+    @GetMapping("/workbench/summary")
+    @PreAuthorize("@stationAuthorization.can('station:workbench:view')")
     public Result<StationWorkbenchDTO> getWorkbench(@Valid final StationWorkbenchQueryVO query) {
         return Result.success(stationOrderService.getWorkbench(query));
     }
 
-    @GetMapping("/orders")
+    @GetMapping("/workbench/orders")
+    @PreAuthorize("@stationAuthorization.can('station:order:view')")
     public Result<PageResult<OrderDTO>> pageOrders(@Valid final StationOrderQueryVO query) {
         return Result.success(stationOrderService.pageOrders(query));
     }
 
-    @GetMapping("/orders/{id}")
+    @GetMapping("/workbench/orders/{id}")
+    @PreAuthorize("@stationAuthorization.can('station:order:view')")
     public Result<OrderDTO> getOrder(@PathVariable final Long id) {
         return Result.success(stationOrderService.getOrder(id));
     }
 
-    @GetMapping("/order-items")
+    @GetMapping("/workbench/order-items")
+    @PreAuthorize("@stationAuthorization.can('station:order:view')")
     public Result<PageResult<OrderItemDTO>> pageOrderItems(@Valid final StationOrderQueryVO query) {
         return Result.success(stationOrderService.pageOrderItems(query));
     }
 
-    @GetMapping("/order-items/{id}")
+    @GetMapping("/workbench/order-items/{id}")
+    @PreAuthorize("@stationAuthorization.can('station:order:view')")
     public Result<OrderItemDTO> getOrderItem(@PathVariable final Long id) {
         return Result.success(stationOrderService.getOrderItem(id));
     }
 
-    @PostMapping("/order-items/{id}/pickup-confirm")
-    public Result<OrderItemDTO> confirmPickup(
-            @PathVariable final Long id,
-            @Valid @RequestBody(required = false) final StationPickupConfirmVO request) {
-        return Result.success(stationOrderService.confirmPickup(id, request));
-    }
-
     @PostMapping("/orders/{orderId}/items/{itemId}/pickup")
+    @PreAuthorize("@stationAuthorization.can('station:order:pickup')")
     public Result<OrderItemDTO> confirmPickupByOrder(
             @PathVariable final Long orderId,
             @PathVariable final Long itemId,
-            @Valid @RequestBody(required = false) final StationPickupConfirmVO request) {
+            @Valid @RequestBody final StationPickupConfirmVO request) {
         return Result.success(stationOrderService.confirmPickup(orderId, itemId, request));
     }
 
-    @GetMapping("/deliveries")
+    @GetMapping("/workbench/deliveries")
+    @PreAuthorize("@stationAuthorization.can('station:arrival:view')")
     public Result<PageResult<DeliveryOrderDTO>> pageDeliveryOrders(@Valid final StationDeliveryQueryVO query) {
         return Result.success(stationOrderService.pageDeliveryOrders(query));
     }
 
-    @GetMapping("/deliveries/{id}")
+    @GetMapping("/workbench/deliveries/{id}")
+    @PreAuthorize("@stationAuthorization.can('station:arrival:view')")
     public Result<DeliveryOrderDTO> getDeliveryOrder(@PathVariable final Long id) {
         return Result.success(stationOrderService.getDeliveryOrder(id));
     }
 
-    @GetMapping("/delivery-stations")
+    @GetMapping("/workbench/delivery-stations")
+    @PreAuthorize("@stationAuthorization.can('station:arrival:view')")
     public Result<PageResult<DeliveryStationDTO>> pageDeliveryStations(@Valid final StationDeliveryQueryVO query) {
         return Result.success(stationOrderService.pageDeliveryStations(query));
     }
 
-    @GetMapping("/delivery-stations/{id}")
+    @GetMapping("/workbench/delivery-stations/{id}")
+    @PreAuthorize("@stationAuthorization.can('station:arrival:view')")
     public Result<DeliveryStationDTO> getDeliveryStation(@PathVariable final Long id) {
         return Result.success(stationOrderService.getDeliveryStation(id));
     }
 
-    @PostMapping("/delivery-stations/{id}/arrival-confirm")
-    public Result<DeliveryStationDTO> confirmArrival(
-            @PathVariable final Long id,
-            @Valid @RequestBody(required = false) final StationArrivalConfirmVO request) {
-        return Result.success(stationOrderService.confirmArrival(id, request));
-    }
-
-    @GetMapping("/returns")
+    @GetMapping("/workbench/returns")
+    @PreAuthorize("@stationAuthorization.can('station:return:view')")
     public Result<PageResult<ReturnHandoverDTO>> pageReturnHandovers(@Valid final StationDeliveryQueryVO query) {
         return Result.success(stationOrderService.pageReturnHandovers(query));
     }
 
-    @GetMapping("/returns/{id}")
+    @GetMapping("/workbench/returns/{id}")
+    @PreAuthorize("@stationAuthorization.can('station:return:view')")
     public Result<ReturnHandoverDTO> getReturnHandover(@PathVariable final Long id) {
         return Result.success(stationOrderService.getReturnHandover(id));
     }
 
-    @GetMapping("/exceptions")
+    @GetMapping("/workbench/exceptions")
+    @PreAuthorize("@stationAuthorization.can('station:exception:view')")
     public Result<PageResult<ExceptionRecordDTO>> pageExceptions(@Valid final StationDeliveryQueryVO query) {
         return Result.success(stationOrderService.pageExceptions(query));
     }
 
-    @PostMapping("/exceptions")
+    @PostMapping("/workbench/exceptions")
+    @PreAuthorize("@stationAuthorization.can('station:exception:report')")
     public Result<ExceptionRecordDTO> submitException(
             @Valid @RequestBody final StationExceptionSubmitVO request) {
         return Result.success(stationOrderService.submitException(request));

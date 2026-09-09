@@ -18,6 +18,8 @@ public class WithdrawApplyDTO {
     private Long auditAccountId;
     private LocalDateTime auditTime;
     private String auditRemark;
+    private String channelPayNo;
+    private String payFailReason;
     private LocalDateTime createTime;
 
     public Long getId() {
@@ -123,6 +125,11 @@ public class WithdrawApplyDTO {
     public void setAuditRemark(final String auditRemark) {
         this.auditRemark = auditRemark;
     }
+
+    public String getChannelPayNo() { return channelPayNo; }
+    public void setChannelPayNo(final String channelPayNo) { this.channelPayNo = channelPayNo; }
+    public String getPayFailReason() { return payFailReason; }
+    public void setPayFailReason(final String payFailReason) { this.payFailReason = payFailReason; }
 
     public LocalDateTime getCreateTime() {
         return createTime;

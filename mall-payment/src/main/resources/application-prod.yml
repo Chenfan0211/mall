@@ -1,0 +1,9 @@
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+payment:
+  callback:
+    require-signature: true
+    test-profile: false

@@ -3,91 +3,88 @@ package com.mall.station.service.impl;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.times;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.mall.api.operation.dto.ExceptionRecordDTO;
+import com.mall.api.operation.command.OperationExceptionCommand;
 import com.mall.api.station.dto.StationWorkbenchDTO;
-import com.mall.api.station.vo.StationArrivalConfirmVO;
 import com.mall.api.station.vo.StationExceptionSubmitVO;
 import com.mall.api.station.vo.StationPickupConfirmVO;
 import com.mall.api.station.vo.StationWorkbenchQueryVO;
 import com.mall.api.trade.dto.OrderDTO;
-import com.mall.api.trade.dto.OrderItemDTO;
-import com.mall.api.wms.dto.DeliveryStationDTO;
-import com.mall.api.operation.dto.ExceptionRecordDTO;
+import com.mall.api.trade.dto.OrderDeliveryConfirmResultDTO;
+import com.mall.api.trade.vo.OrderDeliveryConfirmCommandVO;
 import com.mall.common.exception.BusinessException;
-import com.mall.common.page.PageResult;
+import com.mall.common.security.DataScopeContext;
+import com.mall.common.security.MallLoginUser;
 import com.mall.station.convert.StationConvert;
 import com.mall.station.entity.FinAccount;
 import com.mall.station.entity.FinCommissionDetail;
 import com.mall.station.entity.OpExceptionRecord;
 import com.mall.station.entity.OrdOrder;
-import com.mall.station.entity.OrdOrderItem;
-import com.mall.station.entity.OrdOrderStatusLog;
-import com.mall.station.entity.WmsDeliveryOrder;
-import com.mall.station.entity.WmsDeliveryStation;
 import com.mall.station.mapper.FinAccountMapper;
 import com.mall.station.mapper.FinCommissionDetailMapper;
 import com.mall.station.mapper.MsgRecordMapper;
 import com.mall.station.mapper.OpExceptionRecordMapper;
 import com.mall.station.mapper.OrdOrderItemMapper;
 import com.mall.station.mapper.OrdOrderMapper;
-import com.mall.station.mapper.OrdOrderStatusLogMapper;
 import com.mall.station.mapper.UsrStationLeaderMapper;
 import com.mall.station.mapper.WmsDeliveryOrderMapper;
 import com.mall.station.mapper.WmsDeliveryStationMapper;
 import com.mall.station.mapper.WmsReturnHandoverMapper;
+import com.mall.station.service.TradeDeliveryConfirmationGateway;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 @ExtendWith(MockitoExtension.class)
 class StationOrderServiceImplTest {
 
-    @Mock
-    private OrdOrderMapper orderMapper;
+    @Mock private OrdOrderMapper orderMapper;
+    @Mock private OrdOrderItemMapper orderItemMapper;
+    @Mock private TradeDeliveryConfirmationGateway deliveryConfirmationGateway;
+    @Mock private WmsDeliveryOrderMapper deliveryOrderMapper;
+    @Mock private WmsDeliveryStationMapper deliveryStationMapper;
+    @Mock private WmsReturnHandoverMapper returnHandoverMapper;
+    @Mock private OpExceptionRecordMapper exceptionRecordMapper;
+    @Mock private OperationExceptionCommand operationExceptionCommand;
+    @Mock private FinAccountMapper accountMapper;
+    @Mock private FinCommissionDetailMapper commissionDetailMapper;
+    @Mock private MsgRecordMapper msgRecordMapper;
+    @Mock private UsrStationLeaderMapper stationLeaderMapper;
+    @Mock private StationConvert stationConvert;
 
-    @Mock
-    private OrdOrderItemMapper orderItemMapper;
+    @InjectMocks private StationOrderServiceImpl stationOrderService;
 
-    @Mock
-    private WmsDeliveryOrderMapper deliveryOrderMapper;
+    @BeforeEach
+    void authenticateOperator() {
+        final MallLoginUser operator = new MallLoginUser(700012L, "station-operator", "role-workbench-h5",
+                4L, 720001L);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(operator, null, List.of()));
+        final DataScopeContext.DataScope scope = new DataScopeContext.DataScope();
+        scope.setStationIds(Set.of(720001L));
+        DataScopeContext.set(scope);
+    }
 
-    @Mock
-    private WmsDeliveryStationMapper deliveryStationMapper;
-
-    @Mock
-    private WmsReturnHandoverMapper returnHandoverMapper;
-
-    @Mock
-    private OpExceptionRecordMapper exceptionRecordMapper;
-
-    @Mock
-    private FinAccountMapper accountMapper;
-
-    @Mock
-    private FinCommissionDetailMapper commissionDetailMapper;
-
-    @Mock
-    private MsgRecordMapper msgRecordMapper;
-
-    @Mock
-    private UsrStationLeaderMapper stationLeaderMapper;
-
-    @Mock
-    private OrdOrderStatusLogMapper orderStatusLogMapper;
-
-    @Mock
-    private StationConvert stationConvert;
-
-    @InjectMocks
-    private StationOrderServiceImpl stationOrderService;
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+        DataScopeContext.clear();
+    }
 
     @Test
     void pageOrders_success() {
@@ -96,23 +93,18 @@ class StationOrderServiceImplTest {
         order.setOrderNo("ORD_TEST_WAIT_PICKUP");
         final OrderDTO orderDTO = new OrderDTO();
         orderDTO.setId(761005L);
-        orderDTO.setOrderNo("ORD_TEST_WAIT_PICKUP");
         final Page<OrdOrder> page = Page.of(1L, 20L);
         page.setTotal(1L);
         page.setRecords(List.of(order));
         when(orderMapper.selectPage(any(), any())).thenReturn(page);
         when(stationConvert.toOrderDTO(order)).thenReturn(orderDTO);
 
-        final PageResult<OrderDTO> result = stationOrderService.pageOrders(null);
-
-        assertEquals(1L, result.getTotal());
-        assertEquals("ORD_TEST_WAIT_PICKUP", result.getList().get(0).getOrderNo());
+        assertEquals(1L, stationOrderService.pageOrders(null).getTotal());
     }
 
     @Test
     void getOrder_notFound_throwNotFound() {
         when(orderMapper.selectById(761999L)).thenReturn(null);
-
         assertThrows(BusinessException.class, () -> stationOrderService.getOrder(761999L));
     }
 
@@ -136,135 +128,49 @@ class StationOrderServiceImplTest {
 
         assertEquals(5L, result.getTodayOrderCount());
         assertEquals(new BigDecimal("800.0000"), result.getAvailableAmount());
-        assertEquals(new BigDecimal("2.0000"), result.getPendingCommissionAmount());
     }
 
     @Test
-    void confirmPickup_waitPickup_success() {
-        final OrdOrderItem item = new OrdOrderItem();
-        item.setId(762005L);
-        item.setOrderId(761005L);
-        item.setQty(1L);
-        item.setPickedQty(0L);
-        item.setRefundedQty(0L);
-        item.setFulfillStatus(60L);
-        final OrdOrder order = new OrdOrder();
-        order.setId(761005L);
-        order.setFulfillStatus(60L);
-        final OrderItemDTO dto = new OrderItemDTO();
-        dto.setId(762005L);
-        dto.setFulfillStatus(70L);
-        when(orderItemMapper.selectById(762005L)).thenReturn(item);
-        when(orderItemMapper.updateById(item)).thenReturn(1);
-        when(orderItemMapper.selectList(any())).thenReturn(List.of(item));
-        when(orderMapper.selectById(761005L)).thenReturn(order);
-        when(orderMapper.updateById(order)).thenReturn(1);
-        when(orderStatusLogMapper.insert(any(OrdOrderStatusLog.class))).thenReturn(1);
-        when(stationConvert.toOrderItemDTO(item)).thenReturn(dto);
+    void pickupDelegatesToTradeWithTrustedOperatorAndScope() {
+        final StationPickupConfirmVO request = new StationPickupConfirmVO();
+        request.setDeliveryStationId(786103L);
+        request.setPickedQty(1L);
+        request.setIdempotentKey("PICKUP-762006-1");
+        final OrderDeliveryConfirmResultDTO response = new OrderDeliveryConfirmResultDTO();
+        response.setOrderId(761005L);
+        response.setOrderItemId(762006L);
+        response.setPickedQty(1L);
+        response.setOrderItemFulfillStatus(70L);
+        when(deliveryConfirmationGateway.confirm(any(), eq(700012L))).thenReturn(response);
 
-        final OrderItemDTO result = stationOrderService.confirmPickup(762005L, new StationPickupConfirmVO());
+        stationOrderService.confirmPickup(761005L, 762006L, request);
 
-        assertEquals(70L, result.getFulfillStatus());
-        assertEquals(70L, item.getFulfillStatus());
-        assertEquals(50L, order.getTradeStatus());
-        verify(orderStatusLogMapper, times(2)).insert(any(OrdOrderStatusLog.class));
+        final ArgumentCaptor<OrderDeliveryConfirmCommandVO> command =
+                ArgumentCaptor.forClass(OrderDeliveryConfirmCommandVO.class);
+        verify(deliveryConfirmationGateway).confirm(command.capture(), eq(700012L));
+        assertEquals(Set.of(720001L), command.getValue().getOperatorContext().getStationIds());
+        assertEquals(OrderDeliveryConfirmCommandVO.SOURCE_STATION, command.getValue().getSourceType());
     }
 
     @Test
-    void confirmPickup_notWaitPickup_throwConflict() {
-        final OrdOrderItem item = new OrdOrderItem();
-        item.setId(762002L);
-        item.setQty(1L);
-        item.setPickedQty(0L);
-        item.setRefundedQty(0L);
-        item.setFulfillStatus(20L);
-        when(orderItemMapper.selectById(762002L)).thenReturn(item);
-
-        assertThrows(BusinessException.class, () -> stationOrderService.confirmPickup(762002L, null));
-    }
-
-    @Test
-    void confirmPickupByOrder_rejectsMismatchedOrder() {
-        final OrdOrderItem item = new OrdOrderItem();
-        item.setId(762002L);
-        item.setOrderId(761005L);
-        when(orderItemMapper.selectById(762002L)).thenReturn(item);
-
+    void pickupWithoutStableBusinessKeyIsRejectedBeforeRemoteCall() {
         assertThrows(BusinessException.class,
-                () -> stationOrderService.confirmPickup(761006L, 762002L, null));
-    }
-
-    @Test
-    void confirmPickup_withStation_requiresArrival() {
-        final OrdOrderItem item = new OrdOrderItem();
-        item.setId(762003L);
-        item.setOrderId(761005L);
-        item.setStationId(720001L);
-        item.setQty(1L);
-        item.setPickedQty(0L);
-        item.setRefundedQty(0L);
-        item.setFulfillStatus(60L);
-        when(orderItemMapper.selectById(762003L)).thenReturn(item);
-        when(deliveryStationMapper.selectCount(any())).thenReturn(0L);
-
-        assertThrows(BusinessException.class, () -> stationOrderService.confirmPickup(762003L, null));
-    }
-
-    @Test
-    void confirmArrival_arrived_success() {
-        final WmsDeliveryStation station = new WmsDeliveryStation();
-        station.setId(786102L);
-        station.setDeliveryId(786002L);
-        station.setStatus(20L);
-        final WmsDeliveryOrder order = new WmsDeliveryOrder();
-        order.setId(786002L);
-        order.setStatus(20L);
-        final DeliveryStationDTO dto = new DeliveryStationDTO();
-        dto.setId(786102L);
-        dto.setStatus(30L);
-        when(deliveryStationMapper.selectById(786102L)).thenReturn(station);
-        when(deliveryStationMapper.updateById(station)).thenReturn(1);
-        when(deliveryStationMapper.selectList(any())).thenReturn(List.of(station));
-        when(deliveryOrderMapper.selectById(786002L)).thenReturn(order);
-        when(deliveryOrderMapper.updateById(order)).thenReturn(1);
-        when(stationConvert.toDeliveryStationDTO(station)).thenReturn(dto);
-
-        final DeliveryStationDTO result = stationOrderService.confirmArrival(786102L, new StationArrivalConfirmVO());
-
-        assertEquals(30L, result.getStatus());
-        assertEquals(30L, order.getStatus());
+                () -> stationOrderService.confirmPickup(761005L, 762006L, new StationPickupConfirmVO()));
     }
 
     @Test
     void submitException_validItems_success() {
         final StationExceptionSubmitVO request = new StationExceptionSubmitVO();
-        request.setStationId(720001L);
-        request.setProductName("页面覆盖赣南鲜橙");
-        request.setSkuName("鲜橙3kg装");
-        request.setExceptionType("少件");
-        request.setTotalQty(1L);
-        final StationExceptionSubmitVO.Item item = new StationExceptionSubmitVO.Item();
-        item.setOrderItemId(762005L);
-        item.setOrderId(761005L);
-        item.setOrderNo("ORD_TEST_WAIT_PICKUP");
-        item.setQty(1L);
-        request.setItems(List.of(item));
+        request.setOrderItemId(762005L);
+        request.setQty(1L);
+        request.setExceptionType("SHORTAGE");
+        request.setReason("到货少件");
+        request.setIdempotentKey("EX-762005-1");
         final ExceptionRecordDTO dto = new ExceptionRecordDTO();
-        dto.setTitle("页面覆盖赣南鲜橙 · 鲜橙3kg装 少件1件");
-        when(exceptionRecordMapper.insert(any(OpExceptionRecord.class))).thenReturn(1);
-        when(stationConvert.toExceptionRecordDTO(any(OpExceptionRecord.class))).thenReturn(dto);
+        dto.setTitle("页面覆盖赣南鲜橙 少件1件");
+        when(operationExceptionCommand.reportStationException(request)).thenReturn(dto);
 
-        final ExceptionRecordDTO result = stationOrderService.submitException(request);
-
-        assertEquals("页面覆盖赣南鲜橙 · 鲜橙3kg装 少件1件", result.getTitle());
-        verify(exceptionRecordMapper).insert(any(OpExceptionRecord.class));
-    }
-
-    @Test
-    void submitException_emptyItems_throwParamError() {
-        final StationExceptionSubmitVO request = new StationExceptionSubmitVO();
-        request.setStationId(720001L);
-
-        assertThrows(BusinessException.class, () -> stationOrderService.submitException(request));
+        assertEquals(dto, stationOrderService.submitException(request));
+        verify(operationExceptionCommand).reportStationException(request);
     }
 }

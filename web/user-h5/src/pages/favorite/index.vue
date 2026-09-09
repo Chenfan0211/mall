@@ -2,9 +2,9 @@
   <view class="service-page shop-page" data-m-page="favorites">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>我的收藏</b>
-        <span>{{ products.length }}个</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">我的收藏</b>
+        <span class="uni-inline-text">{{ products.length }}个</span>
       </view>
     </view>
 
@@ -23,11 +23,11 @@
       >
         <view class="service-product-thumb" :style="serviceProductThumbStyle(item.mainImageUrl)" />
         <view class="service-product-main">
-          <b>{{ item.productName }}</b>
-          <span>{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }}{{ isSoldout(item) ? ' · 已售罄' : '' }}</span>
-          <em>{{ isSoldout(item) ? '商品已售罄或下架' : `收藏时间 ${formatTime(item.favoriteTime)}` }}</em>
+          <b class="uni-inline-bold">{{ item.productName }}</b>
+          <span class="uni-inline-text">{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }}{{ isSoldout(item) ? ' · 已售罄' : '' }}</span>
+          <em class="uni-inline-emphasis">{{ isSoldout(item) ? '商品已售罄或下架' : `收藏时间 ${formatTime(item.favoriteTime)}` }}</em>
         </view>
-        <button class="service-action" :class="{ used: isSoldout(item) }" @click.stop="isSoldout(item) ? removeFavorite(item.productId) : openDetail(item.productId)">
+        <button class="uni-inline-bold service-action" :class="{ used: isSoldout(item) }" @click.stop="isSoldout(item) ? removeFavorite(item.productId) : openDetail(item.productId)">
           {{ isSoldout(item) ? '移除' : '去看看' }}
         </button>
       </view>
@@ -65,7 +65,7 @@ async function loadData() {
     loading.value = true;
     try {
         const page = await pageFavorites(
-            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
+            { pageNum: 1, pageSize: 50, cityId: state.city.id, stationId: state.station.id },
             { silent: true }
         );
         products.value = withProductImages(page?.list || []);
@@ -97,7 +97,7 @@ function displayPrice(item: UserProductCardDTO) {
 
 async function removeFavorite(productId: number) {
     try {
-        await deleteFavorite(productId, { userId: state.user.id, stationId: state.station.id });
+        await deleteFavorite(productId, { stationId: state.station.id });
         products.value = products.value.filter((item) => item.productId !== productId);
         state.favorites.delete(productId);
         showUserToast('已移除收藏');

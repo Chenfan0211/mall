@@ -8,6 +8,7 @@ import com.mall.api.user.vo.UserAfterSaleApplyVO;
 import com.mall.api.user.vo.UserAfterSaleQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
+import com.mall.common.security.CurrentUser;
 import com.mall.user.service.UserAfterSaleService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -17,7 +18,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Validated
@@ -33,37 +33,33 @@ public class UserAfterSaleController {
 
     @GetMapping
     public Result<PageResult<AfterSaleDTO>> pageAfterSales(@Valid final UserAfterSaleQueryVO query) {
-        return Result.success(userAfterSaleService.pageAfterSales(query));
+        return Result.success(userAfterSaleService.pageAfterSales(CurrentUser.requireId(), query));
     }
 
     @PostMapping
     public Result<AfterSaleDTO> applyAfterSale(@Valid @RequestBody final UserAfterSaleApplyVO request) {
-        return Result.success(userAfterSaleService.applyAfterSale(request));
+        return Result.success(userAfterSaleService.applyAfterSale(CurrentUser.requireId(), request));
     }
 
     @GetMapping("/{id}")
-    public Result<AfterSaleDTO> getAfterSale(@PathVariable final Long id, @RequestParam final Long userId) {
-        return Result.success(userAfterSaleService.getAfterSale(id, userId));
+    public Result<AfterSaleDTO> getAfterSale(@PathVariable final Long id) {
+        return Result.success(userAfterSaleService.getAfterSale(id, CurrentUser.requireId()));
     }
 
     @GetMapping("/{id}/items")
-    public Result<List<AfterSaleItemDTO>> listAfterSaleItems(
-            @PathVariable final Long id,
-            @RequestParam final Long userId) {
-        return Result.success(userAfterSaleService.listAfterSaleItems(id, userId));
+    public Result<List<AfterSaleItemDTO>> listAfterSaleItems(@PathVariable final Long id) {
+        return Result.success(userAfterSaleService.listAfterSaleItems(id, CurrentUser.requireId()));
     }
 
     @GetMapping("/{id}/returns")
-    public Result<List<UserReturnRecordDTO>> listReturnRecords(
-            @PathVariable final Long id,
-            @RequestParam final Long userId) {
-        return Result.success(userAfterSaleService.listReturnRecords(id, userId));
+    public Result<List<UserReturnRecordDTO>> listReturnRecords(@PathVariable final Long id) {
+        return Result.success(userAfterSaleService.listReturnRecords(id, CurrentUser.requireId()));
     }
 
     @PostMapping("/{id}/cancel")
     public Result<Boolean> cancelAfterSale(
             @PathVariable final Long id,
             @Valid @RequestBody final UserActionVO request) {
-        return Result.success(userAfterSaleService.cancelAfterSale(id, request));
+        return Result.success(userAfterSaleService.cancelAfterSale(id, CurrentUser.requireId(), request));
     }
 }

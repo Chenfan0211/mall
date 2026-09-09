@@ -3,51 +3,59 @@
     <div class="head">
       <h1 class="page-title">城市排行</h1>
       <div class="act">
-        <el-select v-model="metric" style="width: 150px">
-          <el-option label="按 GMV" value="gmv" />
-          <el-option label="按订单数" value="orders" />
-          <el-option label="按履约率" value="fulfill" />
-        </el-select>
         <el-date-picker v-model="range" type="daterange" range-separator="至" start-placeholder="开始" end-placeholder="结束" style="width: 260px" />
       </div>
     </div>
     <div class="panel">
-      <div class="phead"><b><BIcon name="Trophy" :size="18" /> 城市表现排名</b><span class="cnt">近 7 日 · 数据示例</span></div>
-      <el-table :data="cityRank" style="width: 100%">
-        <el-table-column label="排名" width="90">
+      <div class="phead"><b><BIcon name="Trophy" :size="18" /> 城市表现排名</b><span class="cnt">来自报表快照</span></div>
+      <el-table v-loading="loading" :data="cityRank" style="width: 100%">
+        <el-table-column label="快照编号" width="190">
           <template #default="{ row }">
-            <span class="rank" :class="{ 'rank--top': row.rank <= 3 }">{{ row.rank }}</span>
+            <span class="code">{{ row.snapshotNo }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="city" label="城市" width="120" />
-        <el-table-column prop="gmv" label="GMV" width="130" />
-        <el-table-column prop="orders" label="订单数" width="110" />
-        <el-table-column prop="refundRate" label="退款率" width="100" />
-        <el-table-column prop="shortageRate" label="缺货率" width="100" />
+        <el-table-column prop="cityId" label="城市ID" width="120"><template #default="{ row }">{{ row.cityId || '-' }}</template></el-table-column>
+        <el-table-column label="GMV" width="130"><template #default="{ row }">{{ metricValue(row.metricJson, 'pay_amount') }}</template></el-table-column>
+        <el-table-column label="订单数" width="110"><template #default="{ row }">{{ metricValue(row.metricJson, 'order_count') }}</template></el-table-column>
+        <el-table-column label="退款率" width="100"><template #default="{ row }">{{ metricValue(row.metricJson, 'refund_rate') }}</template></el-table-column>
+        <el-table-column label="缺货率" width="100"><template #default="{ row }">{{ metricValue(row.metricJson, 'shortage_rate') }}</template></el-table-column>
         <el-table-column label="履约率" min-width="200">
           <template #default="{ row }">
-            <BProgress :pct="row.fulfillRate" :color="row.fulfillRate >= 96 ? 'ok' : row.fulfillRate >= 93 ? 'warn' : 'danger'" />
+            <span>{{ metricValue(row.metricJson, 'fulfill_rate') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="排名变化" width="110">
-          <template #default="{ row }">
-            <span v-if="row.move > 0" class="move up"><BIcon name="ArrowUp" :size="13" />{{ row.move }}</span>
-            <span v-else-if="row.move < 0" class="move down"><BIcon name="ArrowDown" :size="13" />{{ -row.move }}</span>
-            <span v-else class="move flat">—</span>
-          </template>
-        </el-table-column>
+        <el-table-column prop="statDate" label="统计日期" width="120" />
       </el-table>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
-import { BIcon, BProgress } from '@/components/common';
-import { cityRank } from '@/mock/operation';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, ref, watch } from 'vue';
+import { BIcon } from '@/components/common';
+import { pageReportSnapshots, type ReportSnapshotDTO } from '@/api/management';
 
-const metric = ref('gmv');
 const range = ref();
+const cityRank = ref<ReportSnapshotDTO[]>([]); const loading = ref(false);
+function metricValue(json: string, key: string) {
+    try { return JSON.parse(json || '{}')[key] ?? '-'; } catch { return '-'; }
+}
+async function load() {
+    loading.value = true;
+    try {
+        const value = range.value as Date[] | undefined;
+        cityRank.value = (await pageReportSnapshots({
+            pageNum: 1, pageSize: 200, reportType: 1, status: 1,
+            startDate: value?.[0]?.toISOString().slice(0, 10), endDate: value?.[1]?.toISOString().slice(0, 10)
+        }, '/report/city-rankings')).list;
+    } catch {
+        cityRank.value = [];
+        ElMessage.error('城市排行加载失败');
+    } finally { loading.value = false; }
+}
+watch(range, load);
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

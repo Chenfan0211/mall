@@ -87,11 +87,6 @@
           </view>
         </view>
 
-        <view class="role-floating-submit">
-          <button class="role-action-btn danger" :disabled="submitting" @click="submitStationException">
-            {{ submitting ? '提交中...' : '提交异常' }}
-          </button>
-        </view>
       </template>
     </view>
 
@@ -160,7 +155,6 @@
         </view>
 
         <view class="role-order-actions">
-          <button class="role-action-btn danger" @click="submit">提交缺货</button>
           <button class="role-action-btn soft" @click="back">返回</button>
         </view>
       </template>
@@ -177,10 +171,12 @@ import {
     pageStationOrders,
     pageSupplierPurchaseItems,
     pageSupplierPurchases,
+    getStationCapabilities,
+    submitSupplierShortage,
     submitStationException as submitStationExceptionApi,
+    type StationCapabilitiesDTO,
     type StationOrderDTO,
     type StationOrderItemDTO,
-    type StationExceptionSubmitPayload,
     type SupplierPurchaseDTO,
     type SupplierPurchaseItemDTO
 } from '@/api/station';
@@ -226,6 +222,14 @@ const stationShortageMap = reactive<Record<number, number>>({});
 const stationOrders = ref<StationOrderDTO[]>([]);
 const stationItems = ref<StationOrderItemDTO[]>([]);
 const roleType = computed(() => currentRole.value);
+const capabilities = ref<StationCapabilitiesDTO>({
+    leaveEnabled: false,
+    withdrawEnabled: false,
+    exceptionEnabled: false,
+    pickupEnabled: false,
+    arrivalConfirmEnabled: false
+});
+const stationRequestPrefix = `exception-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const activePurchase = computed(() => {
     if (purchaseId.value) {
@@ -276,6 +280,13 @@ async function load() {
         loading.value = true;
         error.value = '';
         try {
+            capabilities.value = await getStationCapabilities();
+            if (!capabilities.value.exceptionEnabled) {
+                error.value = '异常上报能力暂未开放，请返回门店作业查看只读到货数据';
+                stationOrders.value = [];
+                stationItems.value = [];
+                return;
+            }
             const query = { ...getRequiredRoleQuery(), pageNum: 1, pageSize: 200 };
             const [orderPage, itemPage] = await Promise.all([
                 pageStationOrders({ ...query, pageSize: 100 }),
@@ -310,23 +321,8 @@ async function load() {
     }
 }
 
-async function submitStationException() {
-    if (submitting.value) return;
-    const payload = buildStationExceptionPayload();
-    if (!payload) return;
-    submitting.value = true;
-    try {
-        await submitStationExceptionApi(payload);
-        showRoleToast('异常提交成功');
-        goPage('/pages/store/index');
-    } catch (err) {
-        showRoleToast(friendlyErrorMessage(err, '异常提交失败，请稍后重试'));
-    } finally {
-        submitting.value = false;
-    }
-}
-
-function markStation(item: StationShortageRow) {
+async function markStation(item: StationShortageRow) {
+    if (!capabilities.value.exceptionEnabled || submitting.value) return;
     const value = Math.floor(Number(stationShortageInputs[item.id] || 0));
     const limit = Number(item.qty || 0);
     if (!Number.isFinite(value) || value < 0) {
@@ -337,46 +333,31 @@ function markStation(item: StationShortageRow) {
         showRoleToast('异常数量不能大于购买数量');
         return;
     }
-    stationShortageMap[item.id] = value;
-    showRoleToast(value > 0 ? `已标记异常 ${value} 件` : '已清空异常数量');
-}
-
-function buildStationExceptionPayload(): StationExceptionSubmitPayload | null {
-    const details = stationRows.value
-        .map((item) => ({
-            item,
-            qty: Math.floor(Number(stationShortageMap[item.id] || stationShortageInputs[item.id] || 0))
-        }))
-        .filter((row) => row.qty > 0);
-    if (details.length === 0) {
-        showRoleToast('请先标记异常数量');
-        return null;
+    if (value === 0) {
+        stationShortageMap[item.id] = 0;
+        showRoleToast('已清空异常数量');
+        return;
     }
-    const overLimit = details.find(({ item, qty }) => qty > Number(item.qty || 0));
-    if (overLimit) {
-        showRoleToast('异常数量不能大于购买数量');
-        return null;
-    }
-    const summary = stationSummary.value;
-    const totalQty = details.reduce((sum, row) => sum + row.qty, 0);
-    return {
-        ...getRequiredRoleQuery(),
-        productId: details[0].item.productId,
-        skuId: details[0].item.skuId,
-        productName: summary?.title || details[0].item.productName,
-        skuName: summary?.spec || details[0].item.skuName,
-        exceptionType: '少件',
-        totalQty,
-        items: details.map(({ item, qty }) => ({
+    submitting.value = true;
+    try {
+        await submitStationExceptionApi({
             orderItemId: item.id,
-            orderId: item.orderId,
-            orderNo: item.orderNoText,
-            qty
-        }))
-    };
+            qty: value,
+            exceptionType: 'SHORTAGE',
+            reason: '自提点上报配送到站少件',
+            idempotentKey: `${stationRequestPrefix}-${item.id}-${value}`
+        });
+        stationShortageMap[item.id] = value;
+        showRoleToast(`异常已提交 ${value} 件`);
+    } catch (err) {
+        showRoleToast(friendlyErrorMessage(err, '异常提交失败，请稍后重试'));
+    } finally {
+        submitting.value = false;
+    }
 }
 
-function mark(item: ShortageRow) {
+async function mark(item: ShortageRow) {
+    if (submitting.value) return;
     const value = Math.floor(Number(shortageInputs[item.id] || 0));
     if (!Number.isFinite(value) || value < 0) {
         showRoleToast('请输入有效缺货数量');
@@ -386,13 +367,20 @@ function mark(item: ShortageRow) {
         showRoleToast('缺货数量不能大于送货数量');
         return;
     }
-    shortageMap[item.id] = value;
-    showRoleToast(value > 0 ? `已标记缺货 ${value} 件` : '已清空缺货数量');
+    if (value === 0) { shortageMap[item.id] = 0; showRoleToast('已清空缺货数量'); return; }
+    const purchase = activePurchase.value;
+    if (!purchase) { showRoleToast('未找到采购单'); return; }
+    submitting.value = true;
+    try {
+        await submitSupplierShortage({ ...getRequiredRoleQuery(), purchaseItemId: item.id, shortageQty: value, reason: '供应商反馈缺货', idempotentKey: `h5-shortage-${purchase.id}-${item.id}-${value}` });
+        shortageMap[item.id] = value;
+        showRoleToast(`缺货已提交 ${value} 件`);
+        await load();
+    } catch (err) {
+        showRoleToast(friendlyErrorMessage(err, '缺货提交失败，请稍后重试'));
+    } finally { submitting.value = false; }
 }
 
-function submit() {
-    showRoleToast('缺货提交通道暂未开放，未提交数据');
-}
 
 function back() {
     if (roleType.value === 'supplier') {

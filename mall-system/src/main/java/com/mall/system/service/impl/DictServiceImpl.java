@@ -3,8 +3,6 @@ package com.mall.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.mall.api.system.dto.DictItemDTO;
 import com.mall.api.system.vo.DictItemQueryVO;
-import com.mall.common.exception.BusinessException;
-import com.mall.common.result.CommonErrorCode;
 import com.mall.system.convert.SystemConvert;
 import com.mall.system.entity.SysDictItem;
 import com.mall.system.mapper.SysDictItemMapper;
@@ -28,13 +26,12 @@ public class DictServiceImpl implements DictService {
 
     @Override
     public List<DictItemDTO> listItems(final DictItemQueryVO query) {
-        if (query == null || !StringUtils.hasText(query.getDictCode())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "字典编码不能为空");
-        }
+        final String dictCode = query == null ? null : query.getDictCode();
+        final Long status = query == null ? null : query.getStatus();
         final LambdaQueryWrapper<SysDictItem> wrapper = new LambdaQueryWrapper<SysDictItem>()
-                .eq(SysDictItem::getDictCode, query.getDictCode())
-                .eq(query.getStatus() != null, SysDictItem::getStatus, query.getStatus())
-                .orderByAsc(SysDictItem::getSortNo, SysDictItem::getId);
+                .eq(StringUtils.hasText(dictCode), SysDictItem::getDictCode, dictCode)
+                .eq(status != null, SysDictItem::getStatus, status)
+                .orderByAsc(SysDictItem::getDictCode, SysDictItem::getSortNo, SysDictItem::getId);
         return systemConvert.toDictItemDTOList(dictItemMapper.selectList(wrapper));
     }
 }

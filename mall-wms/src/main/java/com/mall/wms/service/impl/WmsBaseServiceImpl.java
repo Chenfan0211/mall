@@ -38,6 +38,7 @@ public class WmsBaseServiceImpl extends WmsReadSupport implements WmsBaseService
     private final WmsLineStationMapper lineStationMapper;
     private final WmsDriverMapper driverMapper;
     private final WmsConvert wmsConvert;
+    private final WmsSnapshotReadService snapshotReadService;
 
     public WmsBaseServiceImpl(
             final WmsWarehouseMapper warehouseMapper,
@@ -46,7 +47,8 @@ public class WmsBaseServiceImpl extends WmsReadSupport implements WmsBaseService
             final WmsLineMapper lineMapper,
             final WmsLineStationMapper lineStationMapper,
             final WmsDriverMapper driverMapper,
-            final WmsConvert wmsConvert) {
+            final WmsConvert wmsConvert,
+            final WmsSnapshotReadService snapshotReadService) {
         this.warehouseMapper = warehouseMapper;
         this.zoneMapper = zoneMapper;
         this.locationMapper = locationMapper;
@@ -54,6 +56,7 @@ public class WmsBaseServiceImpl extends WmsReadSupport implements WmsBaseService
         this.lineStationMapper = lineStationMapper;
         this.driverMapper = driverMapper;
         this.wmsConvert = wmsConvert;
+        this.snapshotReadService = snapshotReadService;
     }
 
     @Override
@@ -68,12 +71,14 @@ public class WmsBaseServiceImpl extends WmsReadSupport implements WmsBaseService
                 .eq(safeQuery.getCityId() != null, WmsWarehouse::getCityId, safeQuery.getCityId())
                 .eq(safeQuery.getStatus() != null, WmsWarehouse::getStatus, safeQuery.getStatus())
                 .orderByDesc(WmsWarehouse::getId);
-        return toPage(safeQuery, warehouseMapper, wrapper, wmsConvert::toWarehouseDTO);
+        return snapshotReadService.attach(WmsSnapshotReadService.WAREHOUSE,
+                toPage(safeQuery, warehouseMapper, wrapper, wmsConvert::toWarehouseDTO));
     }
 
     @Override
     public WarehouseDTO getWarehouse(final Long id) {
-        return getById(id, warehouseMapper, wmsConvert::toWarehouseDTO, "Warehouse");
+        return snapshotReadService.attach(WmsSnapshotReadService.WAREHOUSE,
+                getById(id, warehouseMapper, wmsConvert::toWarehouseDTO, "Warehouse"));
     }
 
     @Override

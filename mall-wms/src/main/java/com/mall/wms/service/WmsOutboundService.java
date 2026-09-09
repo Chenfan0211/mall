@@ -6,6 +6,7 @@ import com.mall.api.wms.dto.DriverSignRecordDTO;
 import com.mall.api.wms.dto.LoadingItemDTO;
 import com.mall.api.wms.dto.LoadingOrderDTO;
 import com.mall.api.wms.dto.OutboundOrderDTO;
+import com.mall.api.wms.dto.OutboundRecheckDTO;
 import com.mall.api.wms.dto.PickItemDTO;
 import com.mall.api.wms.dto.PickTaskDTO;
 import com.mall.api.wms.dto.ReturnHandoverDTO;
@@ -41,6 +42,10 @@ public interface WmsOutboundService {
 
     OutboundOrderDTO getOutboundOrder(Long id);
 
+    PageResult<OutboundRecheckDTO> pageOutboundRechecks(WmsOutboundQueryVO query);
+
+    OutboundRecheckDTO getOutboundRecheck(Long id);
+
     PageResult<DeliveryOrderDTO> pageDeliveryOrders(WmsOutboundQueryVO query);
 
     DeliveryOrderDTO getDeliveryOrder(Long id);
@@ -62,6 +67,8 @@ public interface WmsOutboundService {
     WmsOperationLogDTO getOperationLog(Long id);
 
     PickTaskDTO completePick(Long id, WmsCommandVO command);
+
+    OutboundRecheckDTO completeRecheck(Long id, WmsCommandVO command);
 
     LoadingOrderDTO completeLoading(Long id, WmsCommandVO command);
 

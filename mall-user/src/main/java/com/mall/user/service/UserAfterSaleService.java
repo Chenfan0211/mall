@@ -11,9 +11,9 @@ import java.util.List;
 
 public interface UserAfterSaleService {
 
-    PageResult<AfterSaleDTO> pageAfterSales(UserAfterSaleQueryVO query);
+    PageResult<AfterSaleDTO> pageAfterSales(Long userId, UserAfterSaleQueryVO query);
 
-    AfterSaleDTO applyAfterSale(UserAfterSaleApplyVO request);
+    AfterSaleDTO applyAfterSale(Long userId, UserAfterSaleApplyVO request);
 
     AfterSaleDTO getAfterSale(Long id, Long userId);
 
@@ -21,5 +21,5 @@ public interface UserAfterSaleService {
 
     List<UserReturnRecordDTO> listReturnRecords(Long afterSaleId, Long userId);
 
-    Boolean cancelAfterSale(Long id, UserActionVO request);
+    Boolean cancelAfterSale(Long id, Long userId, UserActionVO request);
 }

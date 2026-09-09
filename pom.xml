@@ -34,7 +34,15 @@
         <module>mall-wms</module>
         <module>mall-station</module>
         <module>mall-user</module>
+        <module>mall-content</module>
+        <module>mall-notify</module>
+        <module>mall-report</module>
         <module>mall-job</module>
+        <module>mall-auth-system</module>
+        <module>mall-operation-support</module>
+        <module>mall-catalog</module>
+        <module>mall-settlement</module>
+        <module>mall-user-app</module>
         <module>mall-gateway</module>
     </modules>
 
@@ -46,6 +54,7 @@
         <mapstruct.version>1.6.3</mapstruct.version>
         <mysql.version>8.4.0</mysql.version>
         <xxl-job.version>2.4.1</xxl-job.version>
+        <minio.version>8.5.17</minio.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>18</maven.compiler.release>
     </properties>

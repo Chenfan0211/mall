@@ -3,6 +3,7 @@ package com.mall.user.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.mall.common.domain.BaseEntity;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 @TableName("afs_after_sale")
 public class AfsAfterSale extends BaseEntity {
@@ -11,6 +12,7 @@ public class AfsAfterSale extends BaseEntity {
     private Long orderId;
     private String orderNo;
     private Long userId;
+    private String idempotentKey;
     private Long cityId;
     private Long stationId;
     private Long afterSaleType;
@@ -18,6 +20,10 @@ public class AfsAfterSale extends BaseEntity {
     private String applyReason;
     private BigDecimal refundAmount;
     private Long responsibilityType;
+    private String currentRefundNo;
+    private Long reservationConfirmStatus;
+    private String reservationConfirmFailReason;
+    private LocalDateTime reservationConfirmTime;
 
     public String getAfterSaleNo() {
         return afterSaleNo;
@@ -105,5 +111,41 @@ public class AfsAfterSale extends BaseEntity {
 
     public void setResponsibilityType(final Long responsibilityType) {
         this.responsibilityType = responsibilityType;
+    }
+
+    public String getIdempotentKey() { return idempotentKey; }
+
+    public void setIdempotentKey(final String idempotentKey) { this.idempotentKey = idempotentKey; }
+
+    public String getCurrentRefundNo() {
+        return currentRefundNo;
+    }
+
+    public void setCurrentRefundNo(final String currentRefundNo) {
+        this.currentRefundNo = currentRefundNo;
+    }
+
+    public Long getReservationConfirmStatus() {
+        return reservationConfirmStatus;
+    }
+
+    public void setReservationConfirmStatus(final Long reservationConfirmStatus) {
+        this.reservationConfirmStatus = reservationConfirmStatus;
+    }
+
+    public String getReservationConfirmFailReason() {
+        return reservationConfirmFailReason;
+    }
+
+    public void setReservationConfirmFailReason(final String reservationConfirmFailReason) {
+        this.reservationConfirmFailReason = reservationConfirmFailReason;
+    }
+
+    public LocalDateTime getReservationConfirmTime() {
+        return reservationConfirmTime;
+    }
+
+    public void setReservationConfirmTime(final LocalDateTime reservationConfirmTime) {
+        this.reservationConfirmTime = reservationConfirmTime;
     }
 }

@@ -3,13 +3,13 @@
     <view class="sheet-panel station-sheet station-panel" @click.stop>
       <view class="sheet-head station-panel-head">
         <view>
-          <h3>选择自提点</h3>
-          <span>{{ activeCityName }} · {{ availableCount }} 个可选</span>
+          <h3 class="uni-heading-3">选择自提点</h3>
+          <span class="uni-inline-text">{{ activeCityName }} · {{ availableCount }} 个可选</span>
         </view>
-        <button class="sheet-close" @click="$emit('close')">×</button>
+        <button class="uni-inline-bold sheet-close" @click="$emit('close')">×</button>
       </view>
       <label class="station-search">
-        <input v-model="keyword" class="station-search-input" placeholder="搜索自提点名称或地址" />
+        <input v-model="keyword" class="uni-inline-icon station-search-input" placeholder="搜索自提点名称或地址" />
       </label>
       <view class="entry-city-row station-city-row">
         <view class="station-city-chip-row">
@@ -30,19 +30,19 @@
         <button
           v-for="item in filteredStations"
           :key="item.id"
-          class="station-option"
+          class="uni-inline-bold station-option"
           :class="{ active: item.id === state.station.id, disabled: item.status !== 1, abnormal: item.status !== 1 }"
           :aria-disabled="item.status !== 1"
           @click="select(item)"
         >
           <view>
-            <b>{{ item.name }}</b>
-            <span>{{ item.address }}</span>
-            <span class="station-option-meta">{{ item.mobile || '电话待完善' }} · {{ item.distance || '附近' }} · 提货 {{ item.deliveryTime || '待定' }}</span>
-            <span class="station-option-hours">营业 {{ item.businessHours || '营业时间待定' }}</span>
-            <span v-if="item.status !== 1" class="station-option-reason">{{ item.abnormalReason || '当前自提点不可选' }}</span>
+            <b class="uni-inline-bold">{{ item.name }}</b>
+            <span class="uni-inline-text">{{ item.address }}</span>
+            <span class="uni-inline-text station-option-meta">{{ item.mobile || '电话待完善' }} · {{ item.distance || '附近' }} · 提货 {{ item.deliveryTime || '待定' }}</span>
+            <span class="uni-inline-text station-option-hours">营业 {{ item.businessHours || '营业时间待定' }}</span>
+            <span v-if="item.status !== 1" class="uni-inline-text station-option-reason">{{ item.abnormalReason || '当前自提点不可选' }}</span>
           </view>
-          <em>{{ item.id === state.station.id ? '当前' : item.status === 1 ? '选择' : '休假' }}</em>
+          <em class="uni-inline-emphasis">{{ item.id === state.station.id ? '当前' : item.status === 1 ? '选择' : '休假' }}</em>
         </button>
       </view>
       <ConfirmDialog
@@ -172,7 +172,7 @@ watch(
   margin-bottom: 20rpx;
 }
 
-.station-panel-head h3 {
+.station-panel-head .uni-heading-3 {
   margin: 0;
   color: #172033;
   font-size: 40rpx;
@@ -180,7 +180,7 @@ watch(
   line-height: 1.18;
 }
 
-.station-panel-head span {
+.station-panel-head .uni-inline-text {
   display: block;
   margin-top: 8rpx;
   color: #8c6a58;
@@ -310,22 +310,22 @@ watch(
   min-width: 0;
 }
 
-.station-option b,
-.station-option span {
+.station-option .uni-inline-bold,
+.station-option .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.station-option b {
+.station-option .uni-inline-bold {
   color: #172033;
   font-size: 28rpx;
   font-weight: 900;
   line-height: 1.22;
 }
 
-.station-option span {
+.station-option .uni-inline-text {
   margin-top: 7rpx;
   color: #7b5f51;
   font-size: 26rpx;
@@ -348,7 +348,7 @@ watch(
   border-radius: 999rpx;
 }
 
-.station-option em {
+.station-option .uni-inline-emphasis {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -364,7 +364,7 @@ watch(
   font-weight: 900;
 }
 
-.station-option.abnormal em {
+.station-option.abnormal .uni-inline-emphasis {
   color: #7b7069;
   background: #e9e4df;
   border-color: #ddd5cf;
@@ -380,11 +380,11 @@ watch(
   margin-bottom: 20rpx;
 }
 
-.station-panel-head h3 {
+.station-panel-head .uni-heading-3 {
   font-size: 40rpx;
 }
 
-.station-panel-head span {
+.station-panel-head .uni-inline-text {
   font-size: 26rpx;
 }
 
@@ -473,12 +473,12 @@ watch(
   opacity: 0.86;
 }
 
-.station-option b {
+.station-option .uni-inline-bold {
   margin-bottom: 8rpx;
   font-size: 30rpx;
 }
 
-.station-option span {
+.station-option .uni-inline-text {
   margin-top: 0;
   font-size: 26rpx;
   line-height: 1.45;
@@ -489,7 +489,7 @@ watch(
   font-size: 25rpx;
 }
 
-.station-option em {
+.station-option .uni-inline-emphasis {
   align-self: start;
   min-width: 72rpx;
   min-height: 42rpx;

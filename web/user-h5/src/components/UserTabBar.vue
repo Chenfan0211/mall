@@ -3,7 +3,7 @@
     <button
       v-for="item in tabs"
       :key="item.key"
-      class="tab-button"
+      class="uni-inline-bold tab-button"
       :class="{ active: item.key === active }"
       @click="go(item.key)"
     >

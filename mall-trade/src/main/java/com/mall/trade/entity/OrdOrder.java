@@ -26,6 +26,10 @@ public class OrdOrder extends BaseEntity {
     private LocalDateTime completeTime;
     private String cancelReason;
     private String idempotentKey;
+    private Long inventoryLockStatus;
+    private Long inventoryLockRetryCount;
+    private LocalDateTime inventoryLockNextRetryTime;
+    private String inventoryLockLastError;
 
     public String getOrderNo() {
         return orderNo;
@@ -169,5 +173,37 @@ public class OrdOrder extends BaseEntity {
 
     public void setIdempotentKey(final String idempotentKey) {
         this.idempotentKey = idempotentKey;
+    }
+
+    public Long getInventoryLockStatus() {
+        return inventoryLockStatus;
+    }
+
+    public void setInventoryLockStatus(final Long inventoryLockStatus) {
+        this.inventoryLockStatus = inventoryLockStatus;
+    }
+
+    public Long getInventoryLockRetryCount() {
+        return inventoryLockRetryCount;
+    }
+
+    public void setInventoryLockRetryCount(final Long inventoryLockRetryCount) {
+        this.inventoryLockRetryCount = inventoryLockRetryCount;
+    }
+
+    public LocalDateTime getInventoryLockNextRetryTime() {
+        return inventoryLockNextRetryTime;
+    }
+
+    public void setInventoryLockNextRetryTime(final LocalDateTime inventoryLockNextRetryTime) {
+        this.inventoryLockNextRetryTime = inventoryLockNextRetryTime;
+    }
+
+    public String getInventoryLockLastError() {
+        return inventoryLockLastError;
+    }
+
+    public void setInventoryLockLastError(final String inventoryLockLastError) {
+        this.inventoryLockLastError = inventoryLockLastError;
     }
 }

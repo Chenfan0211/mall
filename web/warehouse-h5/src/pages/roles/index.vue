@@ -3,12 +3,12 @@
     <view class="warehouse-work-head roles-hero">
       <view class="status-row">
         <button class="back-btn" @click="goBack">‹</button>
-        <text>切换岗位</text>
+        <text>岗位信息</text>
       </view>
       <view class="warehouse-work-title">
         <view>
           <text class="eyebrow">WMS MOBILE</text>
-          <text class="title">选择岗位</text>
+          <text class="title">当前岗位</text>
         </view>
         <text class="role-badge">{{ activeRole.name }}</text>
       </view>
@@ -71,7 +71,7 @@
     <view class="section">
       <view class="section-head">
         <view>
-          <text class="section-title">选择岗位</text>
+          <text class="section-title">已授权岗位</text>
         </view>
       </view>
       <view class="role-matrix-list">
@@ -80,7 +80,7 @@
           :key="role.key"
           class="role-matrix-card"
           :class="{ active: currentRole === role.key }"
-          @click="chooseRole(role.key)"
+          disabled
         >
           <view class="role-matrix-head">
             <view class="role-icon-sm">
@@ -130,7 +130,7 @@
               <text class="role-title">{{ role.name }}</text>
               <text class="role-tip">{{ role.entity }}</text>
             </view>
-            <text class="status-pill" :class="currentRole === role.key ? 'green' : 'gray'">{{ currentRole === role.key ? '当前' : '切换' }}</text>
+            <text class="status-pill green">当前</text>
           </view>
         </button>
       </view>
@@ -144,18 +144,11 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import WarehouseBottomNav from '@/components/WarehouseBottomNav.vue';
-import { getCurrentRole, getRoleProfile, roleProfiles, setCurrentRole, type WarehouseRole } from '@/stores/warehouse';
+import { getCurrentRole, getRoleProfile, type WarehouseRole } from '@/stores/warehouse';
 
-const roles = roleProfiles;
 const currentRole = ref<WarehouseRole>(getCurrentRole());
 const activeRole = computed(() => getRoleProfile(currentRole.value));
-
-function chooseRole(role: WarehouseRole) {
-    setCurrentRole(role);
-    currentRole.value = role;
-    uni.showToast({ title: `已切换为${getRoleProfile(role).name}`, icon: 'none' });
-    uni.switchTab({ url: '/pages/workbench/index' });
-}
+const roles = computed(() => [activeRole.value]);
 
 function goBack() {
     const pages = getCurrentPages();

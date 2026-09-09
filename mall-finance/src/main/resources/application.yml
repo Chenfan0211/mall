@@ -1,13 +1,28 @@
 server:
   port: 18089
 
+mall:
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  finance:
+    payout-enabled: ${MALL_FINANCE_PAYOUT_ENABLED:false}
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:false}
+      name-server: ${ROCKETMQ_NAMESRV_ADDR:localhost:9876}
+      topic-prefix: ${MALL_EVENT_TOPIC_PREFIX:MALL_}
+      finance-consumer-group: ${MALL_EVENT_FINANCE_CONSUMER_GROUP:mall_finance_group}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV_ADDR:localhost:9876}
+
 spring:
   application:
     name: mall-finance
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-finance.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-finance.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}

@@ -44,7 +44,7 @@
         </view>
 
         <view class="role-detail-section">
-          <text class="section-title">通知确认</text>
+          <text class="section-title">预览说明</text>
           <view class="role-order-info">
             <view>
               <text>当前主体</text>
@@ -56,19 +56,18 @@
             </view>
             <view>
               <text>到站记录</text>
-              <text>{{ summary.readyCount }} 条可通知 / {{ deliveryStations.length }} 条总记录</text>
+              <text>{{ summary.readyCount }} 条已到站 / {{ deliveryStations.length }} 条总记录</text>
             </view>
             <view>
-              <text>通知渠道</text>
-              <text>公众号模板消息 + 站内消息</text>
+              <text>预览内容</text>
+              <text>公众号模板消息与站内消息内容</text>
             </view>
             <view>
-              <text>重复发送限制</text>
-              <text>同一提货日再次发送前必须展示本预览</text>
+              <text>一期范围</text>
+              <text>一期仅展示预览信息，不产生通知记录</text>
             </view>
           </view>
           <view class="role-wallet-actions">
-            <button class="role-wallet-action primary" @click="confirmSend">确认发送</button>
             <button class="role-wallet-action soft" @click="back">返回门店作业</button>
           </view>
         </view>
@@ -110,7 +109,7 @@ import {
     type StationOrderDTO,
     type StationOrderItemDTO
 } from '@/api/station';
-import { currentProfile, getRequiredRoleQuery, showRoleToast } from '@/stores/role';
+import { currentProfile, getRequiredRoleQuery } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
 import RoleProductThumb from '@/components/RoleProductThumb.vue';
@@ -180,12 +179,12 @@ const firstArrivalDate = computed(() => {
 
 const notifyTip = computed(() => {
     if (summary.value.readyCount <= 0) {
-        return '当前暂无已到站记录，暂不能发送到货通知。';
+        return '当前暂无已到站记录，暂时没有可展示的到货通知内容。';
     }
     if (summary.value.userCount <= 0 || summary.value.productCount <= 0) {
         return '已有到站记录，但暂无可聚合的用户或商品范围，请返回门店作业确认。';
     }
-    return '到货后先预览影响用户和商品，再确认通知范围。';
+    return '当前仅支持预览影响用户和商品范围。';
 });
 
 onShow(load);
@@ -216,17 +215,6 @@ function formatDateOption(value?: string) {
     return match ? `${match[2]}月${match[3]}日` : String(value).split(' ')[0] || '-';
 }
 
-function confirmSend() {
-    if (summary.value.readyCount <= 0) {
-        showRoleToast('暂无可通知范围');
-        return;
-    }
-    if (summary.value.userCount <= 0 || summary.value.productCount <= 0) {
-        showRoleToast('暂无可通知用户或商品');
-        return;
-    }
-    showRoleToast('通知提交通道暂未开放，未提交数据');
-}
 
 function back() {
     uni.redirectTo({ url: '/pages/store/index' });

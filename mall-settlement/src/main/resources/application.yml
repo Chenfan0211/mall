@@ -1,0 +1,64 @@
+server:
+  port: 18086
+
+spring:
+  application:
+    name: mall-settlement
+  config:
+    import:
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-settlement.yaml?group=${NACOS_GROUP:MALL_GROUP}
+  cloud:
+    nacos:
+      server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+      username: ${NACOS_USERNAME:nacos}
+      password: ${NACOS_PASSWORD:nacos}
+      config:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+        file-extension: yaml
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+        group: ${NACOS_GROUP:MALL_GROUP}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      database: ${SPRING_DATA_REDIS_DATABASE:0}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:3s}
+
+mall:
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  finance:
+    payout-enabled: ${MALL_FINANCE_PAYOUT_ENABLED:false}
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:false}
+      name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}
+      topic-prefix: ${MALL_EVENT_TOPIC_PREFIX:MALL_}
+      finance-consumer-group: ${MALL_EVENT_FINANCE_CONSUMER_GROUP:mall_finance_group}
+  trade:
+    base-url: ${MALL_TRADE_BASE_URL:http://mall-trade:18085}
+  internal-auth:
+    caller-secrets:
+      mall-operation-support: ${MALL_INTERNAL_AUTH_OPERATION_SUPPORT_SECRET:}
+
+payment:
+  wechat:
+    enabled: ${WECHAT_PAY_ENABLED:false}
+    app-id: ${WECHAT_PAY_APP_ID:}
+    mch-id: ${WECHAT_PAY_MCH_ID:}
+    merchant-serial-number: ${WECHAT_PAY_MERCHANT_SERIAL_NUMBER:}
+    private-key-path: ${WECHAT_PAY_PRIVATE_KEY_PATH:}
+    api-v3-key: ${WECHAT_PAY_API_V3_KEY:}
+    notify-url: ${WECHAT_PAY_NOTIFY_URL:}
+  callback:
+    require-signature: ${PAYMENT_CALLBACK_REQUIRE_SIGNATURE:true}
+    test-profile: ${PAYMENT_CALLBACK_TEST_PROFILE:false}
+    secret: ${PAYMENT_CALLBACK_SECRET:}
+    timestamp-tolerance-seconds: ${PAYMENT_CALLBACK_TIMESTAMP_TOLERANCE_SECONDS:300}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}

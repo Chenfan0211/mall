@@ -1,28 +1,28 @@
-﻿<template>
+<template>
   <view class="order-detail-page shop-page" data-m-page="afterSaleApply">
     <view class="order-detail-hero">
       <view class="order-hero-img" :style="backgroundImageStyle(heroImage)" />
       <view class="order-hero-mask"></view>
       <view class="order-detail-nav">
-        <button class="order-detail-back" @click="goOrder">‹</button>
-        <b>申请售后</b>
-        <span>退款/退货</span>
+        <button class="uni-inline-bold order-detail-back" @click="goOrder">‹</button>
+        <b class="uni-inline-bold">申请售后</b>
+        <span class="uni-inline-text">退款/退货</span>
       </view>
       <view class="order-detail-status">
-        <span class="order-status">售后</span>
-        <h2>提交售后申请</h2>
-        <p>确认商品后填写售后资料。</p>
+        <span class="uni-inline-text order-status">售后</span>
+        <h2 class="uni-heading-2">提交售后申请</h2>
+        <p class="uni-paragraph">确认商品后填写售后资料。</p>
       </view>
     </view>
 
     <view class="order-detail-body">
       <view class="after-sale-expire-card">
-        <b>售后期校验</b>
+        <b class="uni-inline-bold">售后期校验</b>
         自提后 24 小时内可申请售后，提交后等待运营审核处理。
       </view>
 
       <view v-if="order" class="order-info-card">
-        <h3>选择售后商品</h3>
+        <h3 class="uni-heading-3">选择售后商品</h3>
         <view class="after-sale-rule-tip after-sale-process-tip">按订单商品明细申请售后，选择商品后填写数量、原因、图片凭证和备注。</view>
         <view class="after-sale-select-list">
           <view
@@ -34,8 +34,8 @@
           >
             <view class="thumb" :style="backgroundImageStyle(item.image)" />
             <view>
-              <b>{{ item.productName }}</b>
-              <span>{{ item.skuName }}<br />可售后 {{ item.refundableQty }} 件</span>
+              <b class="uni-inline-bold">{{ item.productName }}</b>
+              <span class="uni-inline-text">{{ item.skuName }}<br />可售后 {{ item.refundableQty }} 件</span>
             </view>
             <button>{{ selectedItemIds.includes(item.id) ? '已选' : '选择' }}</button>
           </view>
@@ -43,39 +43,39 @@
       </view>
 
       <view v-else class="order-info-card">
-        <h3>暂无可申请售后的订单</h3>
-        <p>请从订单列表选择可售后的商品。</p>
+        <h3 class="uni-heading-3">暂无可申请售后的订单</h3>
+        <p class="uni-paragraph">请从订单列表选择可售后的商品。</p>
       </view>
 
       <view v-if="selectedItems.length" class="order-info-card">
-        <h3>商品信息</h3>
+        <h3 class="uni-heading-3">商品信息</h3>
         <view v-for="item in selectedItems" :key="item.id" class="detail-product">
           <view class="order-thumb" :style="backgroundImageStyle(item.image)" />
           <view class="order-product-main">
-            <view class="order-product-date-row">预计提货日：<span>{{ item.expectedPickupDate || '待定' }}</span></view>
-            <h4>{{ item.productName }}</h4>
-            <p>{{ item.skuName }}</p>
+            <view class="order-product-date-row">预计提货日：<span class="uni-inline-text">{{ item.expectedPickupDate || '待定' }}</span></view>
+            <h4 class="uni-heading-4">{{ item.productName }}</h4>
+            <p class="uni-paragraph">{{ item.skuName }}</p>
             <view class="detail-price-line">
-              <span class="order-product-price-qty"><b>¥{{ lineAmount(item) }}</b><em>x{{ item.qty }}</em></span>
+              <span class="uni-inline-text order-product-price-qty"><b class="uni-inline-bold">¥{{ lineAmount(item) }}</b><em class="uni-inline-emphasis">x{{ item.qty }}</em></span>
             </view>
           </view>
         </view>
       </view>
 
       <view class="order-info-card after-sale-card after-sale-apply-focus">
-        <h3>申请售后 <span>必填信息</span></h3>
+        <h3 class="uni-heading-3">申请售后 <span class="uni-inline-text">必填信息</span></h3>
         <view class="after-sale-summary-grid">
           <view>
-            <b>{{ selectedQty }}</b>
-            <span>申请数量</span>
+            <b class="uni-inline-bold">{{ selectedQty }}</b>
+            <span class="uni-inline-text">申请数量</span>
           </view>
           <view>
-            <b>¥{{ expectedRefundAmount }}</b>
-            <span>预计退款</span>
+            <b class="uni-inline-bold">¥{{ expectedRefundAmount }}</b>
+            <span class="uni-inline-text">预计退款</span>
           </view>
           <view>
-            <b>最多6张</b>
-            <span>图片凭证</span>
+            <b class="uni-inline-bold">最多6张</b>
+            <span class="uni-inline-text">图片凭证</span>
           </view>
         </view>
 
@@ -87,12 +87,12 @@
                 v-for="item in typeTabs"
                 :key="item.value"
                 type="button"
-                class="after-sale-type-card"
+                class="uni-inline-bold after-sale-type-card"
                 :class="{ active: afterSaleType === item.value }"
                 @click="afterSaleType = item.value"
               >
-                <b>{{ item.label }}</b>
-                <span>{{ item.desc }}</span>
+                <b class="uni-inline-bold">{{ item.label }}</b>
+                <span class="uni-inline-text">{{ item.desc }}</span>
               </button>
             </view>
           </label>
@@ -103,14 +103,14 @@
               <button type="button" @click="decreaseQty">-</button>
               <input v-model="applyQty" type="number" />
               <button type="button" @click="increaseQty">+</button>
-              <span>最多{{ maxRefundableQty }}件，累计不超购买数量</span>
+              <span class="uni-inline-text">最多{{ maxRefundableQty }}件，累计不超购买数量</span>
             </view>
           </label>
 
           <view class="after-sale-amount-card">
-            <b>退款金额</b>
-            <strong>¥{{ refundAmount || expectedRefundAmount }}</strong>
-            <span>{{ normalizedApplyQty }} 件商品预计退款</span>
+            <b class="uni-inline-bold">退款金额</b>
+            <strong class="uni-strong-text">¥{{ refundAmount || expectedRefundAmount }}</strong>
+            <span class="uni-inline-text">{{ normalizedApplyQty }} 件商品预计退款</span>
           </view>
 
           <label>
@@ -140,22 +140,22 @@
                 v-for="(item, index) in uploadedProofs"
                 :key="item.fileUrl"
                 type="button"
-                class="proof-thumb"
+                class="uni-inline-bold proof-thumb"
                 :style="backgroundImageStyle(item.fileUrl)"
                 @click="removeProof(index)"
               >
-                <span>删除</span>
+                <span class="uni-inline-text">删除</span>
               </button>
               <button
                 v-if="uploadedProofs.length < 6"
                 type="button"
-                class="upload-btn"
-                :disabled="uploadingProof"
+                class="uni-inline-bold upload-btn"
+                :disabled="uploadingProof || !selectedItems.length"
                 @click="addProof"
               >
                 {{ uploadingProof ? '上传中...' : '上传' }}
               </button>
-              <span class="review-upload-tip">请上传清晰图片凭证，已上传 {{ uploadedProofs.length }}/6 张。</span>
+              <span class="uni-inline-text review-upload-tip">请上传清晰图片凭证，已上传 {{ uploadedProofs.length }}/6 张。</span>
             </view>
           </label>
 
@@ -167,35 +167,35 @@
       </view>
 
       <view class="after-sale-progress-card">
-        <b>售后进度</b>
+        <b class="uni-inline-bold">售后进度</b>
         <view class="after-sale-progress-list">
-          <span v-for="node in progressNodes" :key="node" :class="{ active: node === '审核中' }">{{ node }}</span>
+          <span class="uni-inline-text" v-for="node in progressNodes" :key="node" :class="{ active: node === '审核中' }">{{ node }}</span>
         </view>
       </view>
 
       <view class="refund-breakdown-card">
-        <b>退款金额明细</b>
+        <b class="uni-inline-bold">退款金额明细</b>
         <view class="refund-breakdown-grid">
-          <span>
+          <span class="uni-inline-text">
             商品金额
-            <em>¥{{ expectedRefundAmount }}</em>
+            <em class="uni-inline-emphasis">¥{{ expectedRefundAmount }}</em>
           </span>
-          <span>
+          <span class="uni-inline-text">
             实退金额
-            <em>¥{{ refundAmount || expectedRefundAmount }}</em>
+            <em class="uni-inline-emphasis">¥{{ refundAmount || expectedRefundAmount }}</em>
           </span>
         </view>
       </view>
 
       <view class="order-info-card return-address-card">
-        <h3>退货地址</h3>
+        <h3 class="uni-heading-3">退货地址</h3>
         <view class="detail-field">
-          <span>退货自提点</span>
-          <b>{{ order?.stationName || state.station.name }}</b>
+          <span class="uni-inline-text">退货自提点</span>
+          <b class="uni-inline-bold">{{ order?.stationName || state.station.name }}</b>
         </view>
         <view class="detail-field">
-          <span>退货地址</span>
-          <b>{{ stationAddress }}</b>
+          <span class="uni-inline-text">退货地址</span>
+          <b class="uni-inline-bold">{{ stationAddress }}</b>
         </view>
       </view>
 
@@ -203,7 +203,7 @@
 
     <view class="detail-action-row">
       <button @click="goOrder">返回订单列表</button>
-      <button class="primary" :disabled="!canSubmit" @click="submitApply">提交申请</button>
+      <button class="uni-inline-bold primary" :disabled="!canSubmit" @click="submitApply">提交申请</button>
     </view>
     <UserToast />
   </view>
@@ -276,8 +276,8 @@ async function loadOrder() {
     }
     try {
         const [ordersPage, itemsPage] = await Promise.all([
-            pageOrders({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true }),
-            pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id })
+            pageOrders({ pageNum: 1, pageSize: 50 }, { silent: true }),
+            pageOrderItems({ pageNum: 1, pageSize: 200 })
         ]);
         const currentOrder = (ordersPage?.list || []).find((item) => Number(item.id) === id);
         if (!currentOrder) {
@@ -341,7 +341,7 @@ function increaseQty() {
 }
 
 async function addProof() {
-    if (uploadedProofs.value.length >= 6 || uploadingProof.value) {
+    if (!selectedItems.value.length || uploadedProofs.value.length >= 6 || uploadingProof.value) {
         return;
     }
     try {
@@ -350,7 +350,6 @@ async function addProof() {
         for (const filePath of filePaths) {
             const file = await uploadUserImage({
                 filePath,
-                userId: state.user.id,
                 bizType: 'USER_AFTERSALE_PROOF',
                 bizNo: selectedItems.value[0]?.id
             });
@@ -396,7 +395,6 @@ async function submitApply() {
     }
     try {
         await applyAfterSale({
-            userId: state.user.id,
             orderItemId: first.id,
             afterSaleType: afterSaleType.value,
             applyQty: normalizedApplyQty.value,
@@ -493,14 +491,14 @@ onMounted(() => {
   line-height: 50rpx;
 }
 
-.order-detail-nav b {
+.order-detail-nav .uni-inline-bold {
   min-width: 0;
   text-align: center;
   font-size: 34rpx;
   font-weight: 900;
 }
 
-.order-detail-nav span {
+.order-detail-nav .uni-inline-text {
   justify-self: end;
   max-width: 208rpx;
   padding: 8rpx 16rpx;
@@ -537,14 +535,14 @@ onMounted(() => {
   line-height: 42rpx;
 }
 
-.order-detail-status h2 {
+.order-detail-status .uni-heading-2 {
   margin: 18rpx 0 0;
   font-size: 48rpx;
   font-weight: 900;
   line-height: 1.12;
 }
 
-.order-detail-status p {
+.order-detail-status .uni-paragraph {
   margin: 10rpx 0 0;
   font-size: 26rpx;
   line-height: 1.45;
@@ -564,7 +562,7 @@ onMounted(() => {
   box-shadow: 0 32rpx 60rpx rgba(126, 76, 49, 0.09);
 }
 
-.order-info-card h3 {
+.order-info-card .uni-heading-3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -574,7 +572,7 @@ onMounted(() => {
   font-weight: 900;
 }
 
-.order-info-card h3 span {
+.order-info-card .uni-heading-3 .uni-inline-text {
   min-height: 38rpx;
   padding: 0 14rpx;
   color: $c-primary;
@@ -585,7 +583,7 @@ onMounted(() => {
   line-height: 38rpx;
 }
 
-.order-info-card p {
+.order-info-card .uni-paragraph {
   margin: 0;
   color: $c-muted;
   font-size: 26rpx;
@@ -609,7 +607,7 @@ onMounted(() => {
   line-height: 1.45;
 }
 
-.after-sale-expire-card b {
+.after-sale-expire-card .uni-inline-bold {
   display: block;
   margin-bottom: 6rpx;
   color: $c-text;
@@ -670,21 +668,21 @@ onMounted(() => {
   flex: 1;
 }
 
-.after-sale-select-row b,
-.after-sale-select-row span {
+.after-sale-select-row .uni-inline-bold,
+.after-sale-select-row .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.after-sale-select-row b {
+.after-sale-select-row .uni-inline-bold {
   color: $c-text;
   font-size: 26rpx;
   font-weight: 900;
   white-space: nowrap;
 }
 
-.after-sale-select-row span {
+.after-sale-select-row .uni-inline-text {
   margin-top: 6rpx;
   color: $c-muted;
   font-size: 25rpx;
@@ -738,26 +736,26 @@ onMounted(() => {
   font-size: 26rpx;
 }
 
-.order-product-date-row span {
+.order-product-date-row .uni-inline-text {
   color: $c-primary;
   font-weight: 900;
 }
 
-.order-product-main h4,
-.order-product-main p {
+.order-product-main .uni-heading-4,
+.order-product-main .uni-paragraph {
   overflow: hidden;
   margin: 8rpx 0 0;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.order-product-main h4 {
+.order-product-main .uni-heading-4 {
   color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
-.order-product-main p {
+.order-product-main .uni-paragraph {
   color: $c-muted;
   font-size: 26rpx;
 }
@@ -768,12 +766,12 @@ onMounted(() => {
   margin-top: 12rpx;
 }
 
-.order-product-price-qty b {
+.order-product-price-qty .uni-inline-bold {
   color: $c-price;
   font-size: 28rpx;
 }
 
-.order-product-price-qty em {
+.order-product-price-qty .uni-inline-emphasis {
   margin-left: 8rpx;
   color: $c-muted;
   font-size: 25rpx;
@@ -798,7 +796,7 @@ onMounted(() => {
   border-radius: 22rpx;
 }
 
-.after-sale-summary-grid b {
+.after-sale-summary-grid .uni-inline-bold {
   overflow: hidden;
   color: $c-primary;
   font-size: 30rpx;
@@ -807,7 +805,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.after-sale-summary-grid span {
+.after-sale-summary-grid .uni-inline-text {
   color: $c-muted;
   font-size: 26rpx;
   font-weight: 800;
@@ -856,16 +854,16 @@ onMounted(() => {
   border-color: $c-primary;
 }
 
-.after-sale-type-card b,
-.after-sale-type-card span {
+.after-sale-type-card .uni-inline-bold,
+.after-sale-type-card .uni-inline-text {
   display: block;
 }
 
-.after-sale-type-card b {
+.after-sale-type-card .uni-inline-bold {
   font-size: 26rpx;
 }
 
-.after-sale-type-card span {
+.after-sale-type-card .uni-inline-text {
   margin-top: 8rpx;
   color: $c-muted;
   font-size: 25rpx;
@@ -894,7 +892,7 @@ onMounted(() => {
   text-align: center;
 }
 
-.after-sale-qty-control span {
+.after-sale-qty-control .uni-inline-text {
   min-width: 0;
   color: $c-muted;
   font-size: 25rpx;
@@ -911,13 +909,13 @@ onMounted(() => {
   border-radius: 24rpx;
 }
 
-.after-sale-amount-card b,
-.after-sale-amount-card span {
+.after-sale-amount-card .uni-inline-bold,
+.after-sale-amount-card .uni-inline-text {
   color: $c-muted;
   font-size: 26rpx;
 }
 
-.after-sale-amount-card strong {
+.after-sale-amount-card .uni-strong-text {
   color: $c-price;
   font-size: 42rpx;
   font-weight: 900;
@@ -963,7 +961,7 @@ onMounted(() => {
   font-size: 25rpx;
 }
 
-.after-sale-proof-grid button span {
+.after-sale-proof-grid button .uni-inline-text {
   padding: 4rpx 10rpx;
   color: #ffffff;
   background: rgba(23, 32, 51, 0.56);
@@ -986,7 +984,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.after-sale-proof-grid .proof-thumb span {
+.after-sale-proof-grid .proof-thumb .uni-inline-text {
   position: absolute;
   right: 8rpx;
   bottom: 8rpx;
@@ -1005,7 +1003,7 @@ onMounted(() => {
   margin-bottom: 16rpx;
 }
 
-.detail-field span {
+.detail-field .uni-inline-text {
   flex: 0 0 auto;
   color: $c-text;
   font-size: 26rpx;
@@ -1016,7 +1014,7 @@ onMounted(() => {
   text-align: right;
 }
 
-.detail-field b {
+.detail-field .uni-inline-bold {
   min-width: 0;
   color: $c-text;
   font-size: 25rpx;
@@ -1031,8 +1029,8 @@ onMounted(() => {
   padding: 30rpx;
 }
 
-.after-sale-progress-card > b,
-.refund-breakdown-card > b {
+.after-sale-progress-card > .uni-inline-bold,
+.refund-breakdown-card > .uni-inline-bold {
   color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
@@ -1044,7 +1042,7 @@ onMounted(() => {
   gap: 12rpx;
 }
 
-.after-sale-progress-list span {
+.after-sale-progress-list .uni-inline-text {
   min-height: 48rpx;
   padding: 0 18rpx;
   color: $c-muted;
@@ -1056,7 +1054,7 @@ onMounted(() => {
   line-height: 48rpx;
 }
 
-.after-sale-progress-list span.active {
+.after-sale-progress-list .uni-inline-text.active {
   color: #ffffff;
   background: $c-primary;
   border-color: $c-primary;
@@ -1068,7 +1066,7 @@ onMounted(() => {
   gap: 14rpx;
 }
 
-.refund-breakdown-grid span {
+.refund-breakdown-grid .uni-inline-text {
   display: grid;
   gap: 8rpx;
   min-width: 0;
@@ -1081,7 +1079,7 @@ onMounted(() => {
   font-weight: 800;
 }
 
-.refund-breakdown-grid em {
+.refund-breakdown-grid .uni-inline-emphasis {
   overflow: hidden;
   color: $c-price;
   font-size: 30rpx;

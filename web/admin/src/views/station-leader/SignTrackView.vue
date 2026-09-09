@@ -3,61 +3,63 @@
     <h1 class="page-title">签收到店追踪</h1>
     <div class="panel">
       <BFilterBar>
-        <el-input v-model="kw" placeholder="自提点/司机" clearable style="width: 200px" />
-        <el-select v-model="onlyException" placeholder="全部" clearable style="width: 140px">
-          <el-option label="仅看异常" :value="true" />
-          <el-option label="仅看正常" :value="false" />
-        </el-select>
+        <el-input v-model="filter.keyword" placeholder="签到单号" clearable style="width: 210px" @keyup.enter="query.pageNum = 1; load()" />
         <template #actions>
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary">查询</el-button>
+          <el-button type="primary" :loading="loading" @click="query.pageNum = 1; load()">查询</el-button>
         </template>
       </BFilterBar>
-      <div class="phead"><b>签到记录</b><span class="cnt">共 {{ rows.length }} 条</span></div>
-      <el-table :data="rows" style="width: 100%">
-        <el-table-column prop="signNo" label="签到单号" width="160" />
-        <el-table-column prop="station" label="自提点" width="140" />
-        <el-table-column prop="driver" label="司机" width="130" />
-        <el-table-column prop="signTime" label="签到时间" width="130" />
-        <el-table-column label="订单件数" width="100"><template #default="{ row }"><span class="mono">{{ row.orderCount }}</span></template></el-table-column>
-        <el-table-column label="异常" min-width="160">
-          <template #default="{ row }">
-            <span v-if="row.hasException" class="ex"><BIcon name="TriangleAlert" :size="14" /> {{ row.exceptionNote }}</span>
-            <span v-else class="ok"><BIcon name="CircleCheck" :size="14" /> 正常签收</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="170" fixed="right">
-          <template #default="{ row }">
-            <span class="lnk" @click="msg('订单明细', row)">订单明细</span>
-            <span v-if="row.hasException" class="lnk lnk--danger" @click="msg('异常处理', row)">异常处理</span>
-          </template>
-        </el-table-column>
+      <div class="phead"><b>签到记录</b><span class="cnt">共 {{ total }} 条</span></div>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
+        <el-table-column prop="signNo" label="签到单号" width="180" />
+        <el-table-column label="自提点" min-width="150"><template #default="{ row }">{{ stationNames[row.stationId] || '-' }}</template></el-table-column>
+        <el-table-column label="司机账号 ID" width="120"><template #default="{ row }">{{ row.driverAccountId ?? '-' }}</template></el-table-column>
+        <el-table-column label="签到类型" width="100"><template #default="{ row }">{{ row.signType ?? '-' }}</template></el-table-column>
+        <el-table-column label="签到时间" width="160"><template #default="{ row }">{{ fmt(row.createTime) }}</template></el-table-column>
+        <el-table-column label="订单件数" width="100"><template #default>-</template></el-table-column>
+        <el-table-column label="备注" min-width="160"><template #default="{ row }">{{ row.remark || '-' }}</template></el-table-column>
       </el-table>
+      <div class="pager"><el-pagination layout="prev, pager, next, total" :total="total" :page-size="query.pageSize" :current-page="query.pageNum" @current-change="onPage" /></div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage } from 'element-plus';
-import { BFilterBar, BIcon } from '@/components/common';
-import { signs, type SignRow } from '@/mock/station';
+import { onMounted, reactive, ref } from 'vue';
+import { BFilterBar } from '@/components/common';
+import { pageDriverSignRecords, pageStations, type DriverSignRecordDTO } from '@/api/dashboard';
 
-const kw = ref(''); const onlyException = ref<boolean | ''>('');
-const rows = computed(() => signs.filter((s) =>
-    (!kw.value || s.station.includes(kw.value) || s.driver.includes(kw.value)) &&
-    (onlyException.value === '' || s.hasException === onlyException.value)));
-
-function reset() { kw.value = ''; onlyException.value = ''; }
-function msg(label: string, row: SignRow) { ElMessage.success(`${label}：${row.signNo}（示例）`); }
+const loading = ref(false);
+const rows = ref<DriverSignRecordDTO[]>([]);
+const total = ref(0);
+const stationNames = reactive<Record<number, string>>({});
+const filter = reactive<{ keyword?: string }>({});
+const query = reactive({ pageNum: 1, pageSize: 10 });
+function fmt(value?: string) { return value ? value.replace('T', ' ').slice(0, 16) : '-'; }
+async function loadStations() {
+    const result = await pageStations({ pageNum: 1, pageSize: 200 });
+    result.list.forEach((item) => { stationNames[item.id] = item.stationName; });
+}
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageDriverSignRecords({ ...query, keyword: filter.keyword });
+        rows.value = result.list;
+        total.value = result.total;
+    } catch {
+        rows.value = [];
+        total.value = 0;
+    } finally {
+        loading.value = false;
+    }
+}
+function onPage(page: number) { query.pageNum = page; load(); }
+function reset() { filter.keyword = undefined; query.pageNum = 1; load(); }
+onMounted(() => { loadStations().catch(() => {}); load(); });
 </script>
 
 <style scoped lang="scss">
 .panel { overflow: hidden; background: var(--b1-panel); border: 1px solid var(--b1-bd); border-radius: var(--b1-rad-lg); box-shadow: var(--b1-sh2); }
 .phead { display: flex; align-items: center; gap: 10px; padding: 16px 20px; b { font-size: 15px; font-weight: 650; } .cnt { padding: 2px 9px; font-size: 12px; color: var(--b1-muted); background: var(--b1-panel2); border: 1px solid var(--b1-bd); border-radius: 7px; } }
-.lnk { margin-right: 12px; font-size: 13px; font-weight: 500; color: var(--b1-pri); cursor: pointer; }
-.lnk--danger { color: var(--b1-danger); }
-.lnk:hover { text-decoration: underline; }
-.ex { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--b1-danger); }
-.ok { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--b1-ok); }
+.pager { display: flex; justify-content: flex-end; padding: 14px 20px; }
 </style>

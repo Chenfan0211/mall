@@ -6,7 +6,6 @@
         <p class="sub">核心经营指标与待办异常概览</p>
       </div>
       <div class="act">
-        <el-button><BIcon name="Download" :size="16" /> 导出</el-button>
         <el-button type="primary" :loading="loading" @click="load"><BIcon name="RefreshCw" :size="16" /> 刷新</el-button>
       </div>
     </div>
@@ -56,9 +55,9 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
 import { BIcon, BKpiCard, BChart, BSkeleton } from '@/components/common';
 import {
     getOperationDashboardSummary,
@@ -95,7 +94,7 @@ function fmtDue(s?: string) { return s ? s.slice(5, 16) : ''; }
 
 const topTodos = computed<OperationTodoCard[]>(() => summary.value?.urgentTodos.slice(0, 5) ?? []);
 
-// KPI：GMV/订单来自报表趋势（后端缺口，暂 mock）；待办/异常来自 operation summary（真实接口形态）
+// KPI：GMV/订单来自报表趋势；待办/异常来自 operation summary。
 const kpis = computed<KpiCard[]>(() => {
     const s = summary.value; const t = trend.value;
     return [

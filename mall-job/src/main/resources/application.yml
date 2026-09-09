@@ -6,8 +6,8 @@ spring:
     name: mall-job
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-job.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-job.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -20,6 +20,22 @@ spring:
       discovery:
         namespace: ${NACOS_NAMESPACE:}
         group: ${NACOS_GROUP:MALL_GROUP}
+
+mall:
+  security:
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}
+  trade:
+    base-url: ${MALL_TRADE_BASE_URL:http://mall-trade:18085}
+  sale:
+    base-url: ${MALL_SALE_BASE_URL:http://mall-sale:18084}
+  supplier:
+    base-url: ${MALL_SUPPLIER_BASE_URL:http://mall-supplier:18088}
+  wms:
+    base-url: ${MALL_WMS_BASE_URL:http://mall-wms:18090}
+  finance:
+    base-url: ${MALL_FINANCE_BASE_URL:http://mall-finance:18089}
+  payment:
+    base-url: ${MALL_PAYMENT_BASE_URL:http://mall-payment:18086}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/mall?useUnicode=true&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}

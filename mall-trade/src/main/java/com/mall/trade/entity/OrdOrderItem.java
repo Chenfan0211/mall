@@ -18,12 +18,14 @@ public class OrdOrderItem extends BaseEntity {
     private Long warehouseId;
     private Long cityId;
     private Long stationId;
+    private Long deliveryStationId;
     private String productName;
     private String skuName;
     private BigDecimal salePrice;
     private Long qty;
     private Long pickedQty;
     private Long refundedQty;
+    private Long afterSaleReservedQty;
     private BigDecimal itemAmount;
     private Long fulfillStatus;
     private Long afterSaleStatus;
@@ -109,6 +111,14 @@ public class OrdOrderItem extends BaseEntity {
         this.stationId = stationId;
     }
 
+    public Long getDeliveryStationId() {
+        return deliveryStationId;
+    }
+
+    public void setDeliveryStationId(final Long deliveryStationId) {
+        this.deliveryStationId = deliveryStationId;
+    }
+
     public String getProductName() {
         return productName;
     }
@@ -155,6 +165,12 @@ public class OrdOrderItem extends BaseEntity {
 
     public void setRefundedQty(final Long refundedQty) {
         this.refundedQty = refundedQty;
+    }
+
+    public Long getAfterSaleReservedQty() { return afterSaleReservedQty; }
+
+    public void setAfterSaleReservedQty(final Long afterSaleReservedQty) {
+        this.afterSaleReservedQty = afterSaleReservedQty;
     }
 
     public BigDecimal getItemAmount() {

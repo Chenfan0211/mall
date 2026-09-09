@@ -8,8 +8,8 @@ import java.math.BigDecimal;
 
 public class UserAfterSaleApplyVO {
 
-    @NotNull(message = "用户ID不能为空")
-    private Long userId;
+    @NotBlank(message = "幂等键不能为空")
+    private String idempotentKey;
 
     @NotNull(message = "订单商品ID不能为空")
     private Long orderItemId;
@@ -29,13 +29,9 @@ public class UserAfterSaleApplyVO {
     private String applyReason;
     private String proofFileJson;
 
-    public Long getUserId() {
-        return userId;
-    }
+    public String getIdempotentKey() { return idempotentKey; }
 
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
+    public void setIdempotentKey(final String idempotentKey) { this.idempotentKey = idempotentKey; }
 
     public Long getOrderItemId() {
         return orderItemId;

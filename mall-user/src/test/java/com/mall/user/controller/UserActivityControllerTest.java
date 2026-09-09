@@ -37,7 +37,7 @@ class UserActivityControllerTest {
         final UserProductCardDTO cardDTO = new UserProductCardDTO();
         cardDTO.setProductId(751001L);
         cardDTO.setProductName("活动商品");
-        when(userProductService.pageActivityProducts(eq("HOME_MAIN"), any()))
+        when(userProductService.pageActivityProducts(eq("HOME_MAIN"), any(), any()))
                 .thenReturn(PageResult.of(1L, List.of(cardDTO)));
 
         mockMvc.perform(get("/api/user/activities/{activityCode}/products", "HOME_MAIN")

@@ -9,12 +9,13 @@ import java.time.LocalDateTime;
 @TableName("evt_outbox")
 public class OutboxEvent {
 
-    public enum Status { PENDING, PUBLISHED }
+    public enum Status { PENDING, PROCESSING, PUBLISHED, DEAD_LETTER }
 
     @TableId(value = "id", type = IdType.AUTO)
     private Long id;
     private String msgId;
     private String traceId;
+    private String producerService;
     private String bizKey;
     private String eventType;
     private Integer eventVersion;
@@ -24,6 +25,8 @@ public class OutboxEvent {
     private Integer retryCount;
     private LocalDateTime nextRetryAt;
     private String lastError;
+    private String leaseOwner;
+    private LocalDateTime leaseUntil;
     private LocalDateTime publishedAt;
     @TableField("create_time")
     private LocalDateTime createTime;
@@ -36,6 +39,8 @@ public class OutboxEvent {
     public void setMsgId(final String msgId) { this.msgId = msgId; }
     public String getTraceId() { return traceId; }
     public void setTraceId(final String traceId) { this.traceId = traceId; }
+    public String getProducerService() { return producerService; }
+    public void setProducerService(final String producerService) { this.producerService = producerService; }
     public String getBizKey() { return bizKey; }
     public void setBizKey(final String bizKey) { this.bizKey = bizKey; }
     public String getEventType() { return eventType; }
@@ -54,6 +59,10 @@ public class OutboxEvent {
     public void setNextRetryAt(final LocalDateTime nextRetryAt) { this.nextRetryAt = nextRetryAt; }
     public String getLastError() { return lastError; }
     public void setLastError(final String lastError) { this.lastError = lastError; }
+    public String getLeaseOwner() { return leaseOwner; }
+    public void setLeaseOwner(final String leaseOwner) { this.leaseOwner = leaseOwner; }
+    public LocalDateTime getLeaseUntil() { return leaseUntil; }
+    public void setLeaseUntil(final LocalDateTime leaseUntil) { this.leaseUntil = leaseUntil; }
     public LocalDateTime getPublishedAt() { return publishedAt; }
     public void setPublishedAt(final LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
     public LocalDateTime getCreateTime() { return createTime; }

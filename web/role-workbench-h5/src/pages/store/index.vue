@@ -110,7 +110,6 @@
                 <text class="role-product-submit-title">已选 {{ supplierDraftSummary.count }} 种 / {{ supplierDraftSummary.qty }} 件</text>
                 <text>预估供货金额 ¥{{ supplierDraftSummary.amount }}，请确认商品和数量后提交供货申请。</text>
               </view>
-              <button class="role-action-btn primary" :disabled="supplierDraftSummary.qty <= 0" @click="submitSupplierDraft">提交供货申请</button>
             </view>
           </view>
         </template>
@@ -148,14 +147,14 @@
 
         <view class="role-delivery-stats role-delivery-stats-compact">
           <view v-for="item in stats" :key="item.label" class="role-delivery-stat">
-            <b>{{ item.value }}</b>
+            <text class="role-stat-value">{{ item.value }}</text>
             <text>{{ item.label }}</text>
           </view>
         </view>
 
           <view v-if="activeTab === 'arrival'" class="role-arrival-actions">
             <button class="role-shortage-filter" :class="{ active: onlyShortageDelivery }" @click="onlyShortageDelivery = !onlyShortageDelivery">只看缺货</button>
-            <button class="role-shortage-entry" @click="open('/pages/store/notify-preview')">发送到货通知</button>
+            <button class="role-shortage-entry" @click="open('/pages/store/notify-preview')">到货通知预览</button>
           </view>
 
           <view class="role-section">
@@ -200,7 +199,7 @@
                 </view>
                 <view v-if="item.lack > 0" class="role-short-tip product-short-tip">
                   <text>缺货 {{ item.lack }} 件，实到 {{ item.actual }} / 应到 {{ item.expected }}</text>
-                  <button class="role-shortage-entry" @click.stop="openStationShortage(item)">去标记</button>
+                  <button v-if="capabilities.exceptionEnabled" class="role-shortage-entry" @click.stop="openStationShortage(item)">上报异常</button>
                 </view>
                 <view class="role-order-actions">
                   <button class="role-action-btn soft" @click.stop="openDeliveryProduct(item)">查看用户</button>
@@ -267,6 +266,7 @@
 import { computed, ref, watch } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import {
+    getStationCapabilities,
     pageDeliveryStations,
     pageExceptions,
     pageReturnHandovers,
@@ -277,6 +277,7 @@ import {
     pageSupplierPurchases,
     type DeliveryStationDTO,
     type ReturnHandoverDTO,
+    type StationCapabilitiesDTO,
     type StationExceptionDTO,
     type StationOrderDTO,
     type StationOrderItemDTO,
@@ -349,6 +350,13 @@ const purchases = ref<SupplierPurchaseDTO[]>([]);
 const supplierItems = ref<SupplierPurchaseItemDTO[]>([]);
 const supplierDeliveries = ref<SupplierDeliveryDTO[]>([]);
 const initialStoreQuery = ref<Record<string, string>>({});
+const capabilities = ref<StationCapabilitiesDTO>({
+    leaveEnabled: false,
+    withdrawEnabled: false,
+    exceptionEnabled: false,
+    pickupEnabled: false,
+    arrivalConfirmEnabled: false
+});
 
 const tabs = computed(() => roleType.value === 'supplier'
     ? [
@@ -758,6 +766,7 @@ async function load() {
             supplierItems.value = itemPage.list || [];
             supplierDeliveries.value = deliveryPage.list || [];
         } else {
+            capabilities.value = await getStationCapabilities();
             const [stationPage, returnPage, exceptionPage, orderPage, itemPage] = await Promise.all([
                 pageDeliveryStations(query),
                 pageReturnHandovers(query),
@@ -809,16 +818,6 @@ function setSupplierDraftQty(key: string, qty: number) {
         ...supplierDraft.value,
         [key]: nextQty
     };
-}
-
-async function submitSupplierDraft() {
-    if (supplierDraftSummary.value.qty <= 0) {
-        showRoleToast('请先选择商品和数量');
-        return;
-    }
-    const ok = await confirmAction(`确认提交 ${supplierDraftSummary.value.qty} 件供货申请？`, '供货申请');
-    if (!ok) return;
-    showRoleToast('供货申请提交通道暂未开放，暂不提交数据');
 }
 
 function clearKeyword() {
@@ -1390,7 +1389,7 @@ uni-button.role-filter-clear,
   text-align: center;
 }
 
-.role-delivery-stat b,
+.role-delivery-stat .role-stat-value,
 .role-delivery-stat text:first-child {
   display: block;
   margin-bottom: 6rpx;

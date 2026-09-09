@@ -31,6 +31,7 @@ import com.mall.station.entity.WmsDeliveryOrder;
 import com.mall.station.entity.WmsDeliveryStation;
 import com.mall.station.entity.WmsReturnHandover;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 @Mapper(componentModel = "spring")
 public interface StationConvert {
@@ -49,10 +50,13 @@ public interface StationConvert {
 
     OrderItemDTO toOrderItemDTO(OrdOrderItem entity);
 
+    @Mapping(target = "snapshot", ignore = true)
     DeliveryOrderDTO toDeliveryOrderDTO(WmsDeliveryOrder entity);
 
+    @Mapping(target = "snapshot", ignore = true)
     DeliveryStationDTO toDeliveryStationDTO(WmsDeliveryStation entity);
 
+    @Mapping(target = "snapshot", ignore = true)
     ReturnHandoverDTO toReturnHandoverDTO(WmsReturnHandover entity);
 
     FinanceAccountDTO toFinanceAccountDTO(FinAccount entity);

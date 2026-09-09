@@ -8,11 +8,11 @@ import com.mall.common.page.PageResult;
 
 public interface UserCartService {
 
-    PageResult<UserCartItemDTO> pageCartItems(UserCartQueryVO query);
+    PageResult<UserCartItemDTO> pageCartItems(Long userId, UserCartQueryVO query);
 
-    UserCartItemDTO addCartItem(UserCartAddVO request);
+    UserCartItemDTO addCartItem(Long userId, UserCartAddVO request);
 
-    UserCartItemDTO updateCartItem(Long id, UserCartUpdateVO request);
+    UserCartItemDTO updateCartItem(Long id, Long userId, UserCartUpdateVO request);
 
-    UserCartItemDTO removeCartItem(Long id, UserCartUpdateVO request);
+    UserCartItemDTO removeCartItem(Long id, Long userId, UserCartUpdateVO request);
 }

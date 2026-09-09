@@ -82,8 +82,9 @@ class StationBaseControllerTest {
 
         mockMvc.perform(post("/api/station/base/leaves")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"stationId\":720001,\"startTime\":\"2026-06-26T09:00:00\","
-                                + "\"endTime\":\"2026-06-27T18:00:00\",\"reason\":\"门店装修\"}")
+                        .content("{\"periodId\":730001,\"startTime\":\"2026-06-26T09:00:00\","
+                                + "\"endTime\":\"2026-06-27T18:00:00\",\"reason\":\"门店装修\","
+                                + "\"idempotentKey\":\"LEAVE-720001-730001\"}")
                         .with(user("tester").authorities(() -> "station:leave:apply")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
@@ -108,8 +109,9 @@ class StationBaseControllerTest {
     void applyLeave_missingReason_returnParamError() throws Exception {
         mockMvc.perform(post("/api/station/base/leaves")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"stationId\":720001,\"startTime\":\"2026-06-26T09:00:00\","
-                                + "\"endTime\":\"2026-06-27T18:00:00\"}")
+                        .content("{\"periodId\":730001,\"startTime\":\"2026-06-26T09:00:00\","
+                                + "\"endTime\":\"2026-06-27T18:00:00\","
+                                + "\"idempotentKey\":\"LEAVE-720001-730001\"}")
                         .with(user("tester").authorities(() -> "station:leave:apply")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"));

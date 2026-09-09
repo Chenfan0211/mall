@@ -56,7 +56,7 @@ button {
 }
 
 button > text,
-button > span,
+button > .uni-inline-text,
 button > view {
   min-width: 0;
   max-width: 100%;
@@ -85,16 +85,16 @@ button.align-between,
 }
 
 button.align-left > text,
-button.align-left > span,
+button.align-left > .uni-inline-text,
 button.align-left > view,
 .btn-left > text,
-.btn-left > span,
+.btn-left > .uni-inline-text,
 .btn-left > view,
 button.align-between > text,
-button.align-between > span,
+button.align-between > .uni-inline-text,
 button.align-between > view,
 .btn-between > text,
-.btn-between > span,
+.btn-between > .uni-inline-text,
 .btn-between > view {
   text-align: left;
 }
@@ -552,7 +552,7 @@ button.small {
   line-height: 50rpx;
 }
 
-.service-head b {
+.service-head .uni-inline-bold {
   min-width: 0;
   overflow: hidden;
   color: #ffffff;
@@ -562,7 +562,7 @@ button.small {
   white-space: nowrap;
 }
 
-.service-head span {
+.service-head .uni-inline-text {
   color: rgba(255, 255, 255, 0.9);
   font-size: 26rpx;
   font-weight: 800;
@@ -572,19 +572,19 @@ button.small {
   display: none;
 }
 
-.service-title-block h2,
-.service-title-block p {
+.service-title-block .uni-heading-2,
+.service-title-block .uni-paragraph {
   margin: 0;
   color: #ffffff;
 }
 
-.service-title-block h2 {
+.service-title-block .uni-heading-2 {
   font-size: 46rpx;
   font-weight: 900;
   line-height: 1.12;
 }
 
-.service-title-block p {
+.service-title-block .uni-paragraph {
   max-width: 560rpx;
   margin-top: 12rpx;
   font-size: 26rpx;
@@ -680,10 +680,10 @@ button.small {
   opacity: 0.58;
 }
 
-.service-product-row.invalid .service-product-main b,
-.service-product-row.invalid .service-product-main span,
-.service-product-row.disabled .service-product-main b,
-.service-product-row.disabled .service-product-main span {
+.service-product-row.invalid .service-product-main .uni-inline-bold,
+.service-product-row.invalid .service-product-main .uni-inline-text,
+.service-product-row.disabled .service-product-main .uni-inline-bold,
+.service-product-row.disabled .service-product-main .uni-inline-text {
   color: #66746a;
 }
 
@@ -707,14 +707,14 @@ button.small {
   min-width: 0;
 }
 
-.service-product-main b,
-.service-product-main span,
-.service-product-main em,
-.service-product-main p {
+.service-product-main .uni-inline-bold,
+.service-product-main .uni-inline-text,
+.service-product-main .uni-inline-emphasis,
+.service-product-main .uni-paragraph {
   display: block;
 }
 
-.service-product-main b {
+.service-product-main .uni-inline-bold {
   display: block;
   overflow: hidden;
   color: $c-text;
@@ -725,8 +725,8 @@ button.small {
   white-space: nowrap;
 }
 
-.service-product-main span,
-.service-product-main p {
+.service-product-main .uni-inline-text,
+.service-product-main .uni-paragraph {
   margin-top: 8rpx;
   overflow: hidden;
   color: $c-muted;
@@ -735,7 +735,7 @@ button.small {
   text-overflow: ellipsis;
 }
 
-.service-product-main em {
+.service-product-main .uni-inline-emphasis {
   display: inline-flex;
   align-items: center;
   width: auto;
@@ -852,7 +852,7 @@ button.small {
   gap: 16rpx;
 }
 
-.message-row-top em {
+.message-row-top .uni-inline-emphasis {
   min-height: 42rpx;
   padding: 4rpx 14rpx;
   color: $c-primary;
@@ -864,20 +864,20 @@ button.small {
   line-height: 1.2;
 }
 
-.message-row-top span,
-.message-item > span {
+.message-row-top .uni-inline-text,
+.message-item > .uni-inline-text {
   color: $c-muted;
   font-size: 25rpx;
   line-height: 1.45;
 }
 
-.message-item b {
+.message-item .uni-inline-bold {
   color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
-.message-actions-row span {
+.message-actions-row .uni-inline-text {
   color: $c-primary;
   font-size: 25rpx;
   font-weight: 900;
@@ -909,18 +909,18 @@ button.small {
   background: #fff8f3;
 }
 
-.receiver-row b,
-.receiver-add-card b,
-.settings-card b {
+.receiver-row .uni-inline-bold,
+.receiver-add-card .uni-inline-bold,
+.settings-card .uni-inline-bold {
   display: block;
   color: $c-text;
   font-size: 28rpx;
   font-weight: 900;
 }
 
-.receiver-row span,
-.receiver-add-card span,
-.settings-card span {
+.receiver-row .uni-inline-text,
+.receiver-add-card .uni-inline-text,
+.settings-card .uni-inline-text {
   display: block;
   margin-top: 8rpx;
   color: $c-muted;
@@ -934,7 +934,7 @@ button.small {
   margin-top: 8rpx;
 }
 
-.receiver-tags em,
+.receiver-tags .uni-inline-emphasis,
 .identity-badge,
 .apply-locked-note {
   display: inline-flex;
@@ -964,7 +964,7 @@ button.small {
   padding: 22rpx;
 }
 
-.service-form-card h3 {
+.service-form-card .uni-heading-3 {
   margin: 0;
   color: $c-text;
   font-size: 30rpx;
@@ -1177,7 +1177,7 @@ button.small {
   min-width: 0;
 }
 
-.station-panel-head h3 {
+.station-panel-head .uni-heading-3 {
   margin: 0;
   color: $c-text;
   font-size: 40rpx;
@@ -1185,7 +1185,7 @@ button.small {
   line-height: 1.2;
 }
 
-.station-panel-head span {
+.station-panel-head .uni-inline-text {
   display: block;
   margin-top: 6rpx;
   color: $c-muted;
@@ -1199,7 +1199,7 @@ button.small {
   height: 88rpx;
   place-items: center;
   color: #7c1d12;
-  background: #fff4eb url("/static/user-home/shop-detail.jpg") center / cover no-repeat;
+  background: #fff4eb url("../static/user-home/shop-detail.jpg") center / cover no-repeat;
   border-radius: 22rpx;
   font-weight: 900;
 }
@@ -1397,15 +1397,15 @@ button.small {
   opacity: 0.86;
 }
 
-.station-option b,
-.station-option span {
+.station-option .uni-inline-bold,
+.station-option .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.station-option b {
+.station-option .uni-inline-bold {
   margin-bottom: 8rpx;
   color: $c-text;
   font-size: 30rpx;
@@ -1413,14 +1413,14 @@ button.small {
   line-height: 1.25;
 }
 
-.station-option span {
+.station-option .uni-inline-text {
   margin-top: 4rpx;
   color: $c-muted;
   font-size: 26rpx;
   line-height: 1.45;
 }
 
-.station-option em {
+.station-option .uni-inline-emphasis {
   align-self: center;
   min-width: 76rpx;
   min-height: 48rpx;
@@ -1436,8 +1436,8 @@ button.small {
   white-space: nowrap;
 }
 
-.station-option.abnormal em,
-.station-option.disabled em {
+.station-option.abnormal .uni-inline-emphasis,
+.station-option.disabled .uni-inline-emphasis {
   color: #7b6f67;
   background: #eee3dc;
 }
@@ -1571,25 +1571,25 @@ button:not(.align-left):not(.align-right):not(.align-between):not(.station-optio
 }
 
 button:not(.align-left):not(.align-right):not(.align-between) > text,
-button:not(.align-left):not(.align-right):not(.align-between) > span,
+button:not(.align-left):not(.align-right):not(.align-between) > .uni-inline-text,
 button:not(.align-left):not(.align-right):not(.align-between) > view,
 uni-button:not(.align-left):not(.align-right):not(.align-between) > text,
-uni-button:not(.align-left):not(.align-right):not(.align-between) > span,
+uni-button:not(.align-left):not(.align-right):not(.align-between) > .uni-inline-text,
 uni-button:not(.align-left):not(.align-right):not(.align-between) > view,
 .service-action > text,
-.service-action > span,
+.service-action > .uni-inline-text,
 .service-action > view,
 .tab-button > text,
-.tab-button > span,
+.tab-button > .uni-inline-text,
 .tab-button > view,
 .sheet-submit > text,
-.sheet-submit > span,
+.sheet-submit > .uni-inline-text,
 .sheet-submit > view,
 .add-btn > text,
-.add-btn > span,
+.add-btn > .uni-inline-text,
 .add-btn > view,
 .product-fav-btn > text,
-.product-fav-btn > span,
+.product-fav-btn > .uni-inline-text,
 .product-fav-btn > view {
   min-width: 0;
   max-width: 100%;

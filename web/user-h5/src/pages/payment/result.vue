@@ -2,64 +2,64 @@
   <view class="pay-result-page shop-page" data-m-page="payResult">
     <view class="pay-result-hero">
       <view class="order-nav">
-        <button class="order-back" @click="goHome">‹</button>
-        <b>支付结果</b>
-        <span>完成</span>
+        <button class="uni-inline-bold order-back" @click="goHome">‹</button>
+        <b class="uni-inline-bold">支付结果</b>
+        <span class="uni-inline-text">完成</span>
       </view>
       <view class="pay-result-status">
         <view class="pay-result-icon" :class="statusClass">{{ resultIcon }}</view>
-        <h2>{{ resultTitle }}</h2>
-        <p>{{ resultSub }}</p>
+        <h2 class="uni-heading-2">{{ resultTitle }}</h2>
+        <p class="uni-paragraph">{{ resultSub }}</p>
       </view>
     </view>
 
     <view class="pay-result-card">
-      <h3>订单信息</h3>
+      <h3 class="uni-heading-3">订单信息</h3>
       <view class="detail-field">
-        <span>订单号</span>
-        <b>{{ displayOrderNo }}</b>
+        <span class="uni-inline-text">订单号</span>
+        <b class="uni-inline-bold">{{ displayOrderNo }}</b>
       </view>
       <view class="detail-field">
-        <span>实付金额</span>
-        <b>¥{{ displayAmount }}</b>
+        <span class="uni-inline-text">实付金额</span>
+        <b class="uni-inline-bold">¥{{ displayAmount }}</b>
       </view>
       <view class="detail-field">
-        <span>自提点</span>
-        <b>{{ order?.stationName || state.station.name }}</b>
+        <span class="uni-inline-text">自提点</span>
+        <b class="uni-inline-bold">{{ order?.stationName || state.station.name }}</b>
       </view>
       <view class="detail-field">
-        <span>提货日</span>
-        <b>预计提货日 {{ pickupDate }}</b>
+        <span class="uni-inline-text">提货日</span>
+        <b class="uni-inline-bold">预计提货日 {{ pickupDate }}</b>
       </view>
       <view class="detail-field">
-        <span>提货人</span>
-        <b>{{ order?.pickupName || defaultReceiverName }}</b>
+        <span class="uni-inline-text">提货人</span>
+        <b class="uni-inline-bold">{{ order?.pickupName || defaultReceiverName }}</b>
       </view>
       <view class="pay-result-actions">
         <button @click="goOrder">查看订单</button>
-        <button v-if="status !== 'success'" class="primary" @click="retryPay">重新支付</button>
-        <button v-else class="primary" @click="goHome">继续逛逛</button>
+        <button v-if="status !== 'success'" class="uni-inline-bold primary" @click="retryPay">重新支付</button>
+        <button v-else class="uni-inline-bold primary" @click="goHome">继续逛逛</button>
       </view>
     </view>
 
     <view class="recommend-section">
-      <h3>支付后推荐 <span>这些也适合一起买</span></h3>
+      <h3 class="uni-heading-3">支付后推荐 <span class="uni-inline-text">这些也适合一起买</span></h3>
       <view class="recommend-grid">
         <view v-for="item in recommendProducts" :key="item.publishSkuId" class="recommend-card" @click="openProduct(item.productId)">
           <view class="recommend-img" :style="backgroundImageStyle(item.mainImageUrl)" />
-          <b>{{ item.productName }}</b>
-          <p>{{ productSpecText(item) }}</p>
+          <b class="uni-inline-bold">{{ item.productName }}</b>
+          <p class="uni-paragraph">{{ productSpecText(item) }}</p>
           <view class="recommend-sale-meta">
-            <span v-if="Number(item.soldQty || 0) > 0">已售{{ item.soldQty }}</span>
-            <span><b>{{ item.availableQty <= 0 ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+            <span class="uni-inline-text" v-if="Number(item.soldQty || 0) > 0">已售{{ item.soldQty }}</span>
+            <span class="uni-inline-text"><b class="uni-inline-bold">{{ item.availableQty <= 0 ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
           </view>
           <view class="recommend-tag-row">
-            <span class="recommend-date">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
+            <span class="uni-inline-text recommend-date">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
           </view>
           <view class="recommend-bottom">
             <view class="recommend-price-stack">
-              <span>¥{{ item.salePrice }}</span>
-              <em>¥{{ productOldPrice(item.salePrice) }}</em>
+              <span class="uni-inline-text">¥{{ item.salePrice }}</span>
+              <em class="uni-inline-emphasis">¥{{ productOldPrice(item.salePrice) }}</em>
             </view>
             <button @click.stop="openProduct(item.productId)" aria-label="加入购物车">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -81,16 +81,28 @@
 import { computed, onMounted, ref } from 'vue';
 
 import UserTabBar from '@/components/UserTabBar.vue';
-import { pageOrders, pageProducts, pageReceivers, type UserOrderDTO, type UserPickupPersonDTO, type UserProductCardDTO } from '@/api/user';
+import {
+    getOrder,
+    pageProducts,
+    pageReceivers,
+    queryWechatPaymentTrade,
+    type UserOrderDTO,
+    type UserPickupPersonDTO,
+    type UserProductCardDTO,
+    type UserPaymentTradeDTO
+} from '@/api/user';
 import { navigateUser, useUserState } from '@/stores/userState';
+import { resolveAuthoritativePaymentStatus } from '@/utils/channel-payment.mjs';
 import { fallbackProductImages, productPickupText, productSpecText, withProductImages } from '@/utils/userFallbackData';
 import { currentRouteQuery } from '@/utils/routeQuery';
 
 const state = useUserState();
-const status = ref('success');
+const status = ref('processing');
 const amount = ref('');
 const orderId = ref(0);
+const payNo = ref('');
 const order = ref<UserOrderDTO>();
+const payment = ref<UserPaymentTradeDTO>();
 const recommendProducts = ref<UserProductCardDTO[]>([]);
 const receivers = ref<UserPickupPersonDTO[]>([]);
 
@@ -160,24 +172,33 @@ function backgroundImageStyle(url?: string) {
 
 onMounted(() => {
     const query = currentRouteQuery();
-    status.value = query.status || 'success';
     amount.value = query.amount || '';
     orderId.value = Number(query.orderId || query.id || 0);
-    void loadOrder();
+    payNo.value = query.payNo || '';
+    void loadAuthoritativePaymentResult();
     void loadReceivers();
     void loadRecommendedProducts();
 });
 
-async function loadOrder() {
-    if (!orderId.value) {
+async function loadAuthoritativePaymentResult() {
+    status.value = 'processing';
+    if (!orderId.value || !payNo.value) {
         order.value = undefined;
+        payment.value = undefined;
         return;
     }
     try {
-        const page = await pageOrders({ pageNum: 1, pageSize: 20, userId: state.user.id }, { silent: true });
-        order.value = (page?.list || []).find((item) => Number(item.id) === Number(orderId.value));
+        const [latestPayment, latestOrder] = await Promise.all([
+            queryWechatPaymentTrade(orderId.value, payNo.value, { silent: true }),
+            getOrder(orderId.value, { silent: true })
+        ]);
+        payment.value = latestPayment;
+        order.value = latestOrder;
+        status.value = resolveAuthoritativePaymentStatus(payNo.value, latestPayment, latestOrder);
     } catch {
         order.value = undefined;
+        payment.value = undefined;
+        status.value = 'processing';
     }
 }
 
@@ -187,7 +208,6 @@ async function loadRecommendedProducts() {
             {
                 pageNum: 1,
                 pageSize: 4,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
                 mergeSku: true
@@ -202,7 +222,7 @@ async function loadRecommendedProducts() {
 
 async function loadReceivers() {
     try {
-        const page = await pageReceivers({ pageNum: 1, pageSize: 20, userId: state.user.id, status: 1 }, { silent: true });
+        const page = await pageReceivers({ pageNum: 1, pageSize: 20, status: 1 }, { silent: true });
         receivers.value = page?.list || [];
         state.receivers = receivers.value.map((item) => ({
             id: item.id,
@@ -261,12 +281,12 @@ async function loadReceivers() {
   line-height: 50rpx;
 }
 
-.order-nav b {
+.order-nav .uni-inline-bold {
   font-size: 34rpx;
   font-weight: 900;
 }
 
-.order-nav span {
+.order-nav .uni-inline-text {
   font-size: 26rpx;
   opacity: 0.88;
 }
@@ -300,14 +320,14 @@ async function loadReceivers() {
   color: #ffffff;
 }
 
-.pay-result-status h2 {
+.pay-result-status .uni-heading-2 {
   margin: 20rpx 0 0;
   font-size: 48rpx;
   font-weight: 900;
   line-height: 1.12;
 }
 
-.pay-result-status p {
+.pay-result-status .uni-paragraph {
   max-width: 580rpx;
   margin: 12rpx 0 0;
   font-size: 26rpx;
@@ -325,8 +345,8 @@ async function loadReceivers() {
   box-shadow: 0 16rpx 36rpx rgba(126, 76, 49, 0.08);
 }
 
-.pay-result-card h3,
-.recommend-section h3 {
+.pay-result-card .uni-heading-3,
+.recommend-section .uni-heading-3 {
   margin: 0 0 10rpx;
   color: #172033;
   font-size: 30rpx;
@@ -340,12 +360,12 @@ async function loadReceivers() {
   border-bottom: 1rpx solid #f2dfd4;
 }
 
-.detail-field span {
+.detail-field .uni-inline-text {
   color: #8c6a58;
   font-size: 26rpx;
 }
 
-.detail-field b {
+.detail-field .uni-inline-bold {
   min-width: 0;
   color: #172033;
   font-size: 25rpx;
@@ -378,12 +398,12 @@ async function loadReceivers() {
   background: #e85d3f !important;
 }
 
-.recommend-section h3 {
+.recommend-section .uni-heading-3 {
   display: flex;
   justify-content: space-between;
 }
 
-.recommend-section h3 span {
+.recommend-section .uni-heading-3 .uni-inline-text {
   color: #8c6a58;
   font-size: 25rpx;
   font-weight: 600;
@@ -414,21 +434,21 @@ async function loadReceivers() {
   background-size: cover;
 }
 
-.recommend-card b,
-.recommend-card p {
+.recommend-card .uni-inline-bold,
+.recommend-card .uni-paragraph {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.recommend-card b {
+.recommend-card .uni-inline-bold {
   margin-top: 12rpx;
   color: #172033;
   font-size: 25rpx;
 }
 
-.recommend-card p {
+.recommend-card .uni-paragraph {
   margin: 6rpx 0 0;
   color: #8c6a58;
   font-size: 26rpx;
@@ -441,7 +461,7 @@ async function loadReceivers() {
   margin-top: 10rpx;
 }
 
-.recommend-sale-meta span,
+.recommend-sale-meta .uni-inline-text,
 .recommend-date {
   display: inline-flex;
   align-items: center;
@@ -456,7 +476,7 @@ async function loadReceivers() {
   white-space: nowrap;
 }
 
-.recommend-sale-meta b {
+.recommend-sale-meta .uni-inline-bold {
   margin: 0;
   color: #1f8a70;
   font-size: inherit;
@@ -481,14 +501,14 @@ async function loadReceivers() {
   min-width: 0;
 }
 
-.recommend-price-stack span {
+.recommend-price-stack .uni-inline-text {
   display: block;
   color: #f20d0d;
   font-size: 30rpx;
   font-weight: 900;
 }
 
-.recommend-price-stack em {
+.recommend-price-stack .uni-inline-emphasis {
   display: block;
   margin-top: 2rpx;
   color: #b9a89e;

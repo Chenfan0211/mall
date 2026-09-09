@@ -84,7 +84,7 @@ class StationFinanceControllerTest {
 
         mockMvc.perform(post("/api/station/finance/withdraws")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"accountId\":790002,\"withdrawAmount\":100.00,"
+                        .content("{\"withdrawAmount\":100.00,\"idempotentKey\":\"station-withdraw-001\","
                                 + "\"receiveAccountName\":\"自提点负责人A\",\"receiveAccountNo\":\"622200000001\"}")
                         .with(user("tester").authorities(() -> "station:withdraw:apply")))
                 .andExpect(status().isOk())
@@ -121,7 +121,7 @@ class StationFinanceControllerTest {
     }
 
     @Test
-    void applyWithdraw_missingAccount_returnParamError() throws Exception {
+    void applyWithdraw_missingIdempotentKey_returnParamError() throws Exception {
         mockMvc.perform(post("/api/station/finance/withdraws")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"withdrawAmount\":100.00,\"receiveAccountName\":\"自提点负责人A\","

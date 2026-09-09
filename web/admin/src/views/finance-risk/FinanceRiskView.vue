@@ -1,56 +1,64 @@
 <template>
   <section>
-    <h1 class="page-title">分账中心</h1>
-    <el-alert type="warning" :closable="false" show-icon style="margin-bottom: 12px"
-      title="示例数据：分账流水接口（mall-finance / fin_split_flow）暂未开放，页面为演示态，接口就绪后接入。" />
+    <h1 class="page-title">资金流水</h1>
     <el-alert type="info" :closable="false" class="tip">
       <template #title><BIcon name="Lock" :size="14" /> 资金流水仅供查询与溯源，不提供直接修改金额入口</template>
     </el-alert>
     <div class="panel">
       <BFilterBar>
-        <el-input v-model="kw" placeholder="流水号/业务单号" clearable style="width: 200px" />
-        <el-input v-model="party" placeholder="相关方" clearable style="width: 130px" />
-        <el-select v-model="status" placeholder="全部状态" clearable style="width: 120px">
-          <el-option v-for="(v, k) in flowStatusMap" :key="k" :label="v.text" :value="k" />
-        </el-select>
+        <el-input v-model="filter.keyword" placeholder="流水号/业务单号" clearable style="width: 220px" @keyup.enter="query.pageNum = 1; load()" />
         <template #actions>
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary">查询</el-button>
+          <el-button type="primary" :loading="loading" @click="query.pageNum = 1; load()">查询</el-button>
         </template>
       </BFilterBar>
-      <div class="phead"><b>资金流水</b><span class="cnt">共 {{ rows.length }} 条</span></div>
-      <el-table :data="rows" style="width: 100%">
-        <el-table-column prop="flowNo" label="流水号" width="160" />
-        <el-table-column prop="bizType" label="业务类型" width="100" />
-        <el-table-column prop="bizNo" label="业务单号" width="170" />
-        <el-table-column prop="party" label="相关方" width="130" />
-        <el-table-column label="金额" width="130">
-          <template #default="{ row }"><span class="mono amt" :class="row.direction">{{ row.direction === 'in' ? '+' : '-' }}¥{{ row.amount }}</span></template>
-        </el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="flowStatusMap[row.status].text" :type="flowStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column prop="time" label="记录时间" width="130" />
-        <el-table-column label="操作" width="120" fixed="right">
-          <template #default="{ row }"><span class="lnk" @click="trace(row)">溯源</span></template>
-        </el-table-column>
+      <div class="phead"><b>资金流水</b><span class="cnt">共 {{ total }} 条</span></div>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
+        <el-table-column prop="flowNo" label="流水号" width="180" />
+        <el-table-column prop="bizType" label="业务类型" width="120" />
+        <el-table-column prop="bizNo" label="业务单号" min-width="180" />
+        <el-table-column label="相关方" width="120"><template #default>-</template></el-table-column>
+        <el-table-column label="金额" width="130"><template #default="{ row }"><span class="mono amt">¥{{ money(row.amount) }}</span></template></el-table-column>
+        <el-table-column label="流水类型" width="100"><template #default="{ row }">{{ row.flowType ?? '-' }}</template></el-table-column>
+        <el-table-column label="记录时间" width="160"><template #default="{ row }">{{ fmt(row.createTime) }}</template></el-table-column>
+        <el-table-column label="操作" width="100" fixed="right"><template #default="{ row }"><span class="lnk" @click="trace(row)">溯源</span></template></el-table-column>
       </el-table>
+      <div class="pager"><el-pagination layout="prev, pager, next, total" :total="total" :page-size="query.pageSize" :current-page="query.pageNum" @current-change="onPage" /></div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage } from 'element-plus';
-import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { flows, flowStatusMap, type FlowRow } from '@/mock/finance';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, reactive, ref } from 'vue';
+import { BFilterBar, BIcon } from '@/components/common';
+import { pageFinanceFlows, type FinanceAccountFlowDTO } from '@/api/dashboard';
 
-const kw = ref(''); const party = ref(''); const status = ref('');
-const rows = computed(() => flows.filter((f) =>
-    (!kw.value || f.flowNo.includes(kw.value) || f.bizNo.includes(kw.value)) &&
-    (!party.value || f.party.includes(party.value)) &&
-    (!status.value || f.status === status.value)));
+const loading = ref(false);
+const rows = ref<FinanceAccountFlowDTO[]>([]);
+const total = ref(0);
+const filter = reactive<{ keyword?: string }>({});
+const query = reactive({ pageNum: 1, pageSize: 10 });
 
-function reset() { kw.value = party.value = status.value = ''; }
-function trace(row: FlowRow) { ElMessage.info(`溯源流水 ${row.flowNo} → 关联单据 ${row.bizNo}（示例）`); }
+function money(value?: string) { return value == null ? '-' : Number(value).toFixed(2); }
+function fmt(value?: string) { return value ? value.replace('T', ' ').slice(0, 16) : '-'; }
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageFinanceFlows({ ...query, keyword: filter.keyword });
+        rows.value = result.list;
+        total.value = result.total;
+    } catch {
+        rows.value = [];
+        total.value = 0;
+    } finally {
+        loading.value = false;
+    }
+}
+function onPage(page: number) { query.pageNum = page; load(); }
+function reset() { filter.keyword = undefined; query.pageNum = 1; load(); }
+function trace(row: FinanceAccountFlowDTO) { ElMessage.info(`关联业务单据：${row.bizNo || '-'}`); }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">
@@ -61,6 +69,5 @@ function trace(row: FlowRow) { ElMessage.info(`溯源流水 ${row.flowNo} → �
 .lnk { font-size: 13px; font-weight: 500; color: var(--b1-pri); cursor: pointer; }
 .lnk:hover { text-decoration: underline; }
 .amt { font-weight: 600; }
-.amt.in { color: var(--b1-ok); }
-.amt.out { color: var(--b1-danger); }
+.pager { display: flex; justify-content: flex-end; padding: 14px 20px; }
 </style>

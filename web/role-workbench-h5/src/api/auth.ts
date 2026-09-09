@@ -35,23 +35,8 @@ export interface LoginResult {
     }>;
 }
 
-export interface ResetPasswordPayload {
-    username: string;
-    mobile: string;
-    code: string;
-    password: string;
-    roleType: RoleType;
-}
-
 export function passwordLogin(payload: LoginPayload) {
     return request<LoginResult>('/auth/password-login', {
-        method: 'POST',
-        data: payload
-    });
-}
-
-export function resetPassword(payload: ResetPasswordPayload) {
-    return request<void>('/auth/reset-password', {
         method: 'POST',
         data: payload
     });

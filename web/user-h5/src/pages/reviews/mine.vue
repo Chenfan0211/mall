@@ -2,9 +2,9 @@
   <view class="service-page shop-page my-reviews-page" data-m-page="myReviews">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>我的评论</b>
-        <span>{{ reviews.length }}条</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">我的评论</b>
+        <span class="uni-inline-text">{{ reviews.length }}条</span>
       </view>
     </view>
 
@@ -17,15 +17,15 @@
 
       <view v-for="item in filteredReviews" :key="item.id" class="service-product-row review-service-row" @click="openProduct(item.productId)">
         <view class="service-product-thumb review-score-thumb" :style="reviewThumbStyle()">
-          <span>{{ item.score }}分</span>
+          <span class="uni-inline-text">{{ item.score }}分</span>
         </view>
         <view class="service-product-main">
-          <b>{{ item.commentNo || `评论 ${item.id}` }}</b>
-          <span>商品ID {{ item.productId }}<br />{{ formatTime(item.createTime) }}</span>
-          <p>{{ item.content }}</p>
-          <em>{{ Number(item.score) >= 4 ? '好评' : '待跟进' }}</em>
+          <b class="uni-inline-bold">{{ item.commentNo || `评论 ${item.id}` }}</b>
+          <span class="uni-inline-text">商品ID {{ item.productId }}<br />{{ formatTime(item.createTime) }}</span>
+          <p class="uni-paragraph">{{ item.content }}</p>
+          <em class="uni-inline-emphasis">{{ Number(item.score) >= 4 ? '好评' : '待跟进' }}</em>
         </view>
-        <button class="service-action" @click.stop="openProduct(item.productId)">查看商品</button>
+        <button class="uni-inline-bold service-action" @click.stop="openProduct(item.productId)">查看商品</button>
       </view>
 
       <EmptyActionCard
@@ -74,7 +74,7 @@ const filteredReviews = computed(() => {
 async function loadReviews() {
     loading.value = true;
     try {
-        const page = await pageComments({ pageNum: 1, pageSize: 50, userId: state.user.id, sortField: 'latest', sortOrder: 'desc' }, { silent: true });
+        const page = await pageComments({ pageNum: 1, pageSize: 50, sortField: 'latest', sortOrder: 'desc' }, { silent: true });
         reviews.value = page?.list || [];
     } catch (error) {
         reviews.value = [];
@@ -122,7 +122,7 @@ onMounted(() => {
   font-size: 28rpx;
 }
 
-.review-score-thumb span {
+.review-score-thumb .uni-inline-text {
   position: absolute;
   right: 8rpx;
   bottom: 8rpx;

@@ -143,7 +143,6 @@ import { useRoute, useRouter } from 'vue-router';
 import { useSessionStore } from '@/store/session';
 import { useTabsStore, HOME_TAB } from '@/store/tabs';
 import { menuGroups } from './menu';
-import { roles } from '@/mock/system';
 import BIcon from '@/components/common/BIcon.vue';
 
 const route = useRoute();
@@ -193,9 +192,7 @@ function ctxCloseAll() {
 
 const username = computed(() => sessionStore.username || '运营');
 const userInitial = computed(() => username.value.charAt(0));
-const roleName = computed(
-    () => roles.find((r) => r.roleCode === sessionStore.roleCode)?.roleName ?? '平台管理员'
-);
+const roleName = computed(() => sessionStore.roleName || sessionStore.roleCode || '-');
 
 // 按当前角色权限动态过滤菜单：仅保留有权访问的二级项，丢弃空分组
 const visibleGroups = computed(() =>

@@ -3,6 +3,8 @@ package com.mall.user.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.mall.api.station.StationPeriodAvailability;
+import com.mall.api.station.StationPeriodAvailabilityReader;
 import com.mall.api.user.dto.UserCartItemDTO;
 import com.mall.api.user.vo.UserCartAddVO;
 import com.mall.api.user.vo.UserCartQueryVO;
@@ -21,6 +23,7 @@ import com.mall.user.mapper.PrdProductMapper;
 import com.mall.user.mapper.PrdSkuMapper;
 import com.mall.user.mapper.SalePublishPeriodMapper;
 import com.mall.user.mapper.SalePublishSkuMapper;
+import com.mall.user.mapper.UsrUserMapper;
 import com.mall.user.service.UserCartService;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -48,6 +51,8 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
     private final PrdProductMapper productMapper;
     private final PrdSkuMapper skuMapper;
     private final UserConvert userConvert;
+    private final StationPeriodAvailabilityReader stationPeriodAvailabilityReader;
+    private final UsrUserMapper userMapper;
 
     public UserCartServiceImpl(
             final OrdCartMapper cartMapper,
@@ -55,23 +60,27 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
             final SalePublishSkuMapper publishSkuMapper,
             final PrdProductMapper productMapper,
             final PrdSkuMapper skuMapper,
-            final UserConvert userConvert) {
+            final UserConvert userConvert,
+            final StationPeriodAvailabilityReader stationPeriodAvailabilityReader,
+            final UsrUserMapper userMapper) {
         this.cartMapper = cartMapper;
         this.periodMapper = periodMapper;
         this.publishSkuMapper = publishSkuMapper;
         this.productMapper = productMapper;
         this.skuMapper = skuMapper;
         this.userConvert = userConvert;
+        this.stationPeriodAvailabilityReader = stationPeriodAvailabilityReader;
+        this.userMapper = userMapper;
     }
 
     @Override
-    public PageResult<UserCartItemDTO> pageCartItems(final UserCartQueryVO query) {
+    public PageResult<UserCartItemDTO> pageCartItems(final Long userId, final UserCartQueryVO query) {
         final UserCartQueryVO safeQuery = query == null ? new UserCartQueryVO() : query;
-        if (safeQuery.getUserId() == null) {
+        if (userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         final LambdaQueryWrapper<OrdCart> wrapper = new LambdaQueryWrapper<OrdCart>()
-                .eq(OrdCart::getUserId, safeQuery.getUserId())
+                .eq(OrdCart::getUserId, userId)
                 .eq(safeQuery.getCityId() != null, OrdCart::getCityId, safeQuery.getCityId())
                 .eq(safeQuery.getStationId() != null, OrdCart::getStationId, safeQuery.getStationId())
                 .eq(safeQuery.getSelectedFlag() != null, OrdCart::getSelectedFlag, safeQuery.getSelectedFlag())
@@ -87,46 +96,60 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
 
     @Override
     @Transactional
-    public UserCartItemDTO addCartItem(final UserCartAddVO request) {
-        if (request == null) {
+    public UserCartItemDTO addCartItem(final Long userId, final UserCartAddVO request) {
+        if (request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "购物车商品不能为空");
         }
-        validatePublishSku(request);
+        if (userMapper.lockById(userId) == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "用户不存在或已失效");
+        }
+        final StationPeriodAvailability availability = stationPeriodAvailabilityReader
+                .requireAvailable(request.getStationId(), request.getPeriodId());
+        final SalePublishSku publishSku = validatePublishSku(request);
         final LocalDateTime now = LocalDateTime.now();
         final OrdCart existing = cartMapper.selectOne(new LambdaQueryWrapper<OrdCart>()
-                .eq(OrdCart::getUserId, request.getUserId())
+                .eq(OrdCart::getUserId, userId)
                 .eq(OrdCart::getStationId, request.getStationId())
                 .eq(OrdCart::getPeriodId, request.getPeriodId())
                 .eq(OrdCart::getSkuId, request.getSkuId()));
-        if (existing != null) {
-            existing.setQty(zeroIfNull(existing.getQty()) + request.getQty());
-            existing.setSelectedFlag(CART_SELECTED);
-            existing.setValidStatus(CART_VALID);
-            prepareUpdate(existing, now);
-            cartMapper.updateById(existing);
-            return enrichCartItem(existing);
-        }
+        final long activeCartQty = activeCartQty(userId, request.getPeriodId(), request.getSkuId(), null);
+        validateQuantity(publishSku, activeCartQty + request.getQty());
         final OrdCart cart = new OrdCart();
         prepareCreate(cart, IdWorker.getId(), now);
-        cart.setUserId(request.getUserId());
-        cart.setCityId(request.getCityId());
-        cart.setStationId(request.getStationId());
+        cart.setUserId(userId);
+        cart.setCityId(availability.cityId());
+        cart.setStationId(availability.stationId());
         cart.setPeriodId(request.getPeriodId());
-        cart.setProductId(request.getProductId());
+        cart.setProductId(publishSku.getProductId());
         cart.setSkuId(request.getSkuId());
         cart.setQty(request.getQty());
         cart.setSelectedFlag(CART_SELECTED);
         cart.setValidStatus(CART_VALID);
-        cartMapper.insert(cart);
+        cartMapper.upsertIncrement(cart);
+        if (existing != null) {
+            existing.setQty(zeroIfNull(existing.getQty()) + request.getQty());
+            existing.setCityId(availability.cityId());
+            existing.setProductId(publishSku.getProductId());
+            existing.setSelectedFlag(CART_SELECTED);
+            existing.setValidStatus(CART_VALID);
+            prepareUpdate(existing, now);
+            return enrichCartItem(existing);
+        }
         return enrichCartItem(cart);
     }
 
     @Override
     @Transactional
-    public UserCartItemDTO updateCartItem(final Long id, final UserCartUpdateVO request) {
-        final OrdCart cart = loadUserCart(id, request);
+    public UserCartItemDTO updateCartItem(final Long id, final Long userId, final UserCartUpdateVO request) {
+        if (userId == null || userMapper.lockById(userId) == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "用户不存在或已失效");
+        }
+        final OrdCart cart = loadUserCart(id, userId, request);
         final LocalDateTime now = LocalDateTime.now();
         if (request.getQty() != null) {
+            final SalePublishSku publishSku = loadPublishSku(cart);
+            final long otherCartQty = activeCartQty(userId, cart.getPeriodId(), cart.getSkuId(), cart.getId());
+            validateQuantity(publishSku, otherCartQty + request.getQty());
             cart.setQty(request.getQty());
         }
         if (request.getSelectedFlag() != null) {
@@ -143,8 +166,8 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
 
     @Override
     @Transactional
-    public UserCartItemDTO removeCartItem(final Long id, final UserCartUpdateVO request) {
-        final OrdCart cart = loadUserCart(id, request);
+    public UserCartItemDTO removeCartItem(final Long id, final Long userId, final UserCartUpdateVO request) {
+        final OrdCart cart = loadUserCart(id, userId, request);
         final LocalDateTime now = LocalDateTime.now();
         cart.setSelectedFlag(CART_NOT_SELECTED);
         cart.setValidStatus(CART_INVALID);
@@ -153,7 +176,7 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
         return enrichCartItem(cart);
     }
 
-    private void validatePublishSku(final UserCartAddVO request) {
+    private SalePublishSku validatePublishSku(final UserCartAddVO request) {
         final SalePublishPeriod period = periodMapper.selectById(request.getPeriodId());
         if (period == null || !PERIOD_ONLINE.equals(period.getStatus())) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "团期不存在或未发布");
@@ -167,31 +190,58 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
         }
         final SalePublishSku publishSku = publishSkuMapper.selectOne(new LambdaQueryWrapper<SalePublishSku>()
                 .eq(SalePublishSku::getPeriodId, request.getPeriodId())
-                .eq(SalePublishSku::getProductId, request.getProductId())
                 .eq(SalePublishSku::getSkuId, request.getSkuId())
                 .eq(SalePublishSku::getStatus, ENABLED));
         if (publishSku == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "团期商品不存在或已下架");
         }
+        validateQuantity(publishSku, request.getQty());
+        return publishSku;
+    }
+
+    private SalePublishSku loadPublishSku(final OrdCart cart) {
+        final SalePublishSku publishSku = publishSkuMapper.selectOne(new LambdaQueryWrapper<SalePublishSku>()
+                .eq(SalePublishSku::getPeriodId, cart.getPeriodId())
+                .eq(SalePublishSku::getProductId, cart.getProductId())
+                .eq(SalePublishSku::getSkuId, cart.getSkuId())
+                .eq(SalePublishSku::getStatus, ENABLED));
+        if (publishSku == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "团期商品不存在或已下架");
+        }
+        return publishSku;
+    }
+
+    private void validateQuantity(final SalePublishSku publishSku, final long quantity) {
+        if (quantity <= 0L) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "购物车数量必须大于0");
+        }
+        final long limitQty = zeroIfNull(publishSku.getLimitQty());
+        if (limitQty > 0L && quantity > limitQty) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "超过该商品限购数量");
+        }
+        final long minBuyQty = Math.max(1L, zeroIfNull(publishSku.getMinBuyQty()));
+        if (quantity < minBuyQty) {
+            throw new BusinessException(CommonErrorCode.CONFLICT, "未达到该商品起售数量");
+        }
         final Long availableQty = Math.max(0L, zeroIfNull(publishSku.getPlannedStockQty())
                 - zeroIfNull(publishSku.getSoldQty()) - zeroIfNull(publishSku.getLockedQty()));
-        if (availableQty < request.getQty()) {
+        if (availableQty < quantity) {
             throw new BusinessException(CommonErrorCode.CONFLICT, "商品可售数量不足");
         }
     }
 
-    private OrdCart loadUserCart(final Long id, final UserCartUpdateVO request) {
+    private OrdCart loadUserCart(final Long id, final Long userId, final UserCartUpdateVO request) {
         if (id == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "购物车ID不能为空");
         }
-        if (request == null || request.getUserId() == null) {
+        if (request == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         final OrdCart cart = cartMapper.selectById(id);
         if (cart == null) {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "购物车商品不存在");
         }
-        if (!request.getUserId().equals(cart.getUserId())) {
+        if (!userId.equals(cart.getUserId())) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN, "不能操作其他用户购物车");
         }
         return cart;
@@ -254,5 +304,21 @@ public class UserCartServiceImpl extends UserReadSupport implements UserCartServ
 
     private Long zeroIfNull(final Long value) {
         return value == null ? 0L : value;
+    }
+
+    private long activeCartQty(
+            final Long userId,
+            final Long periodId,
+            final Long skuId,
+            final Long excludedCartId) {
+        return cartMapper.selectList(new LambdaQueryWrapper<OrdCart>()
+                        .eq(OrdCart::getUserId, userId)
+                        .eq(OrdCart::getPeriodId, periodId)
+                        .eq(OrdCart::getSkuId, skuId)
+                        .eq(OrdCart::getValidStatus, CART_VALID)
+                        .ne(excludedCartId != null, OrdCart::getId, excludedCartId))
+                .stream()
+                .mapToLong(item -> zeroIfNull(item.getQty()))
+                .sum();
     }
 }

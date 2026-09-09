@@ -4,6 +4,7 @@ import com.mall.api.user.dto.UserProductCardDTO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
+import com.mall.common.security.CurrentUser;
 import com.mall.user.service.UserProductService;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
@@ -27,6 +28,6 @@ public class UserActivityController {
     public Result<PageResult<UserProductCardDTO>> pageActivityProducts(
             @PathVariable final String activityCode,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageActivityProducts(activityCode, query));
+        return Result.success(userProductService.pageActivityProducts(activityCode, CurrentUser.idOrNull(), query));
     }
 }

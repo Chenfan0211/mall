@@ -16,6 +16,7 @@ public class OrderItemDTO {
     private Long warehouseId;
     private Long cityId;
     private Long stationId;
+    private Long deliveryStationId;
     private String productName;
     private String skuName;
     private String mainImageUrl;
@@ -114,6 +115,14 @@ public class OrderItemDTO {
 
     public void setStationId(final Long stationId) {
         this.stationId = stationId;
+    }
+
+    public Long getDeliveryStationId() {
+        return deliveryStationId;
+    }
+
+    public void setDeliveryStationId(final Long deliveryStationId) {
+        this.deliveryStationId = deliveryStationId;
     }
 
     public String getProductName() {

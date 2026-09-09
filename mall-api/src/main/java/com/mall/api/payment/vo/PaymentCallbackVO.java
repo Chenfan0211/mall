@@ -19,6 +19,12 @@ public class PaymentCallbackVO {
 
     private String signature;
 
+    private Long timestamp;
+
+    private String nonce;
+
+    private String failReason;
+
     public String getPayNo() {
         return payNo;
     }
@@ -47,4 +53,11 @@ public class PaymentCallbackVO {
     public void setPayAmount(final BigDecimal payAmount) { this.payAmount = payAmount; }
     public String getSignature() { return signature; }
     public void setSignature(final String signature) { this.signature = signature; }
+
+    public Long getTimestamp() { return timestamp; }
+    public void setTimestamp(final Long timestamp) { this.timestamp = timestamp; }
+    public String getNonce() { return nonce; }
+    public void setNonce(final String nonce) { this.nonce = nonce; }
+    public String getFailReason() { return failReason; }
+    public void setFailReason(final String failReason) { this.failReason = failReason; }
 }

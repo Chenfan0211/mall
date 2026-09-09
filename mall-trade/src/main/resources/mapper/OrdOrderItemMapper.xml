@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.trade.mapper.OrdOrderItemMapper">
+    <select id="sumFulfillableQuantityByPeriod"
+            resultType="com.mall.trade.mapper.FulfillmentRequiredQuantity">
+        SELECT oi.period_id AS periodId,
+               oi.sku_id AS skuId,
+               SUM(oi.qty - COALESCE(oi.refunded_qty, 0)) AS requiredQty
+        FROM ord_order_item oi
+        INNER JOIN ord_order o ON o.id = oi.order_id AND o.is_deleted = 0
+        WHERE oi.period_id = #{periodId}
+          AND oi.is_deleted = 0
+          AND o.trade_status IN (20, 50)
+          AND o.pay_status IN (30, 40, 50)
+          AND o.pay_time IS NOT NULL
+          AND o.pay_time &lt;= #{cutoffAt}
+          AND oi.qty &gt; COALESCE(oi.refunded_qty, 0)
+        GROUP BY oi.period_id, oi.sku_id
+        HAVING SUM(oi.qty - COALESCE(oi.refunded_qty, 0)) &gt; 0
+        ORDER BY oi.sku_id ASC
+    </select>
+
+    <select id="listFulfillableOrderItemsByPeriod"
+            resultType="com.mall.trade.mapper.FulfillmentOrderItem">
+        SELECT oi.order_id AS orderId,
+               oi.id AS orderItemId,
+               oi.station_id AS stationId,
+               oi.sku_id AS skuId,
+               oi.qty - COALESCE(oi.refunded_qty, 0) AS requiredQty
+        FROM ord_order_item oi
+        INNER JOIN ord_order o ON o.id = oi.order_id AND o.is_deleted = 0
+        WHERE oi.period_id = #{periodId}
+          AND oi.is_deleted = 0
+          AND o.trade_status IN (20, 50)
+          AND o.pay_status IN (30, 40, 50)
+          AND o.pay_time IS NOT NULL
+          AND o.pay_time &lt;= #{cutoffAt}
+          AND oi.qty &gt; COALESCE(oi.refunded_qty, 0)
+        ORDER BY oi.station_id ASC, oi.id ASC
+    </select>
+
+    <update id="bindDeliveryStations">
+        UPDATE ord_order_item
+        SET delivery_station_id = CASE id
+        <foreach collection="bindings" item="binding">
+            WHEN #{binding.orderItemId} THEN #{binding.deliveryStationId}
+        </foreach>
+        END,
+        update_time = #{now}
+        WHERE is_deleted = 0
+          AND id IN
+        <foreach collection="bindings" item="binding" open="(" separator="," close=")">
+            #{binding.orderItemId}
+        </foreach>
+          AND (delivery_station_id IS NULL OR delivery_station_id = CASE id
+        <foreach collection="bindings" item="binding">
+            WHEN #{binding.orderItemId} THEN #{binding.deliveryStationId}
+        </foreach>
+        END)
+    </update>
+</mapper>

@@ -8,9 +8,6 @@ import java.math.BigDecimal;
 
 public class StationWithdrawApplyVO {
 
-    @NotNull(message = "账户ID不能为空")
-    private Long accountId;
-
     @NotNull(message = "提现金额不能为空")
     @DecimalMin(value = "0.00", inclusive = false, message = "提现金额必须大于0")
     private BigDecimal withdrawAmount;
@@ -23,13 +20,9 @@ public class StationWithdrawApplyVO {
     @Size(max = 128, message = "收款账号不能超过128字")
     private String receiveAccountNo;
 
-    public Long getAccountId() {
-        return accountId;
-    }
-
-    public void setAccountId(final Long accountId) {
-        this.accountId = accountId;
-    }
+    @NotBlank(message = "幂等键不能为空")
+    @Size(max = 64, message = "幂等键不能超过64字")
+    private String idempotentKey;
 
     public BigDecimal getWithdrawAmount() {
         return withdrawAmount;
@@ -53,5 +46,13 @@ public class StationWithdrawApplyVO {
 
     public void setReceiveAccountNo(final String receiveAccountNo) {
         this.receiveAccountNo = receiveAccountNo;
+    }
+
+    public String getIdempotentKey() {
+        return idempotentKey;
+    }
+
+    public void setIdempotentKey(final String idempotentKey) {
+        this.idempotentKey = idempotentKey;
     }
 }

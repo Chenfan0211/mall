@@ -6,6 +6,7 @@ import com.mall.api.finance.vo.DepositRecordQueryVO;
 import com.mall.api.finance.vo.WithdrawApplyQueryVO;
 import com.mall.api.finance.vo.WithdrawAuditVO;
 import com.mall.api.finance.vo.WithdrawPayVO;
+import com.mall.api.finance.command.WithdrawApplyCommand;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
 import com.mall.finance.service.WithdrawService;
@@ -40,6 +41,19 @@ public class WithdrawController {
     @PreAuthorize("hasAuthority('finance:withdraw:view')")
     public Result<WithdrawApplyDTO> getWithdrawApply(@PathVariable final Long id) {
         return Result.success(withdrawService.getWithdrawApply(id));
+    }
+
+    /** Station workbench command; Finance remains the transactional owner. */
+    @PostMapping
+    @PreAuthorize("hasAuthority('station:withdraw:apply')")
+    public Result<WithdrawApplyDTO> applyWithdraw(@RequestBody final WithdrawApplyCommand command) {
+        return Result.success(withdrawService.applyWithdraw(command));
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAuthority('station:withdraw:cancel')")
+    public Result<WithdrawApplyDTO> cancelWithdraw(@PathVariable final Long id) {
+        return Result.success(withdrawService.cancelWithdraw(id));
     }
 
     @PostMapping("/{id}/audit")

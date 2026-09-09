@@ -1,23 +1,23 @@
-﻿<template>
+<template>
   <view class="order-detail-page shop-page order-review-page" data-m-page="orderReview">
     <view class="order-detail-hero">
       <view class="order-hero-img" :style="backgroundImageStyle(heroImage)" />
       <view class="order-hero-mask"></view>
       <view class="order-detail-nav">
-        <button class="order-detail-back" @click="goBack">‹</button>
-        <b>订单评价</b>
-        <span>提交评价</span>
+        <button class="uni-inline-bold order-detail-back" @click="goBack">‹</button>
+        <b class="uni-inline-bold">订单评价</b>
+        <span class="uni-inline-text">提交评价</span>
       </view>
       <view class="order-detail-status">
-        <span class="order-status">评价</span>
-        <h2>评价商品</h2>
-        <p>选择商品后填写评价。</p>
+        <span class="uni-inline-text order-status">评价</span>
+        <h2 class="uni-heading-2">评价商品</h2>
+        <p class="uni-paragraph">选择商品后填写评价。</p>
       </view>
     </view>
 
     <view class="order-detail-body">
       <view v-if="orderItems.length" class="order-info-card">
-        <h3>选择评价商品</h3>
+        <h3 class="uni-heading-3">选择评价商品</h3>
         <view
           v-for="item in orderItems"
           :key="item.id"
@@ -27,8 +27,8 @@
         >
           <view class="review-pick-thumb" :style="backgroundImageStyle(item.mainImageUrl)" />
           <view>
-            <b>{{ item.productName }}</b>
-            <span>{{ item.skuName }} · x{{ item.qty }}</span>
+            <b class="uni-inline-bold">{{ item.productName }}</b>
+            <span class="uni-inline-text">{{ item.skuName }} · x{{ item.qty }}</span>
           </view>
         </view>
       </view>
@@ -43,7 +43,7 @@
       />
 
       <view class="order-info-card">
-        <h3>商品评分</h3>
+        <h3 class="uni-heading-3">商品评分</h3>
         <view class="star-row">
           <text v-for="item in 5" :key="item" :class="{ active: score >= item }" @click="score = item">★</text>
         </view>
@@ -55,7 +55,7 @@
       </view>
 
       <view class="order-info-card service-form-card">
-        <h3>评价内容</h3>
+        <h3 class="uni-heading-3">评价内容</h3>
         <textarea v-model="content" maxlength="200" placeholder="说说商品新鲜度、包装和提货体验" />
         <view class="review-image-row">
           <view
@@ -66,15 +66,15 @@
           >
             <button type="button" @click.stop="removeImage(index)">×</button>
           </view>
-          <button v-if="uploadedImages.length < 6" class="plain small upload-image-btn" :disabled="uploading" @click="addImage">
+          <button v-if="uploadedImages.length < 6" class="uni-inline-bold plain small upload-image-btn" :disabled="uploading" @click="addImage">
             {{ uploading ? '上传中...' : '上传图片' }}
           </button>
         </view>
       </view>
 
       <view class="detail-action-row">
-        <button class="plain" @click="goBack">返回</button>
-        <button class="primary" :disabled="!canSubmit" @click="submitReview">提交评价</button>
+        <button class="uni-inline-bold plain" @click="goBack">返回</button>
+        <button class="uni-inline-bold primary" :disabled="!canSubmit" @click="submitReview">提交评价</button>
       </view>
     </view>
 
@@ -113,7 +113,7 @@ async function loadOrder() {
         return;
     }
     try {
-        const page = await pageOrderItems({ pageNum: 1, pageSize: 200, userId: state.user.id });
+        const page = await pageOrderItems({ pageNum: 1, pageSize: 200 });
         orderItems.value = (page?.list || []).filter((item) => Number(item.orderId) === id);
         activeItemId.value = orderItems.value[0]?.id;
     } catch (error) {
@@ -144,7 +144,6 @@ async function addImage() {
         for (const filePath of chooseResult) {
             const file = await uploadUserImage({
                 filePath,
-                userId: state.user.id,
                 bizType: 'USER_REVIEW_IMAGE',
                 bizNo: activeItem.value?.id
             });
@@ -190,7 +189,6 @@ async function submitReview() {
     }
     try {
         await submitComment({
-            userId: state.user.id,
             orderItemId: activeItem.value.id,
             score: score.value,
             content: content.value.trim(),
@@ -286,14 +284,14 @@ onMounted(() => {
   line-height: 50rpx;
 }
 
-.order-detail-nav b {
+.order-detail-nav .uni-inline-bold {
   color: #ffffff;
   font-size: 34rpx;
   font-weight: 900;
   text-align: center;
 }
 
-.order-detail-nav span {
+.order-detail-nav .uni-inline-text {
   justify-self: end;
   max-width: 208rpx;
   padding: 8rpx 16rpx;
@@ -327,14 +325,14 @@ onMounted(() => {
   line-height: 42rpx;
 }
 
-.order-detail-status h2 {
+.order-detail-status .uni-heading-2 {
   margin: 18rpx 0 0;
   font-size: 48rpx;
   font-weight: 900;
   line-height: 1.12;
 }
 
-.order-detail-status p {
+.order-detail-status .uni-paragraph {
   margin: 10rpx 0 0;
   font-size: 26rpx;
   line-height: 1.45;
@@ -355,7 +353,7 @@ onMounted(() => {
   box-shadow: 0 32rpx 60rpx rgba(126, 76, 49, 0.09);
 }
 
-.order-info-card h3 {
+.order-info-card .uni-heading-3 {
   margin: 0 0 16rpx;
   color: #172033;
   font-size: 30rpx;
@@ -386,12 +384,12 @@ onMounted(() => {
   border-radius: 18rpx;
 }
 
-.review-pick-row b,
-.review-pick-row span {
+.review-pick-row .uni-inline-bold,
+.review-pick-row .uni-inline-text {
   display: block;
 }
 
-.review-pick-row b {
+.review-pick-row .uni-inline-bold {
   overflow: hidden;
   color: #172033;
   font-size: 27rpx;
@@ -400,7 +398,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.review-pick-row span {
+.review-pick-row .uni-inline-text {
   margin-top: 6rpx;
   color: #8c6a58;
   font-size: 25rpx;

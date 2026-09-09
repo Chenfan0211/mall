@@ -2,9 +2,9 @@
   <view class="service-page shop-page" data-m-page="productNotices">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>商品通知</b>
-        <span>{{ noticeProducts.length }}个</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">商品通知</b>
+        <span class="uni-inline-text">{{ noticeProducts.length }}个</span>
       </view>
     </view>
 
@@ -17,11 +17,11 @@
       >
         <view class="service-product-thumb" :style="serviceProductThumbStyle(item.mainImageUrl)" />
         <view class="service-product-main">
-          <b>{{ item.productName }}</b>
-          <span>到货提醒已开启<br />{{ state.station.name }} 有货后通知你</span>
-          <em>{{ productSpecText(item) }} · {{ formatTime(item.noticeTime) }}</em>
+          <b class="uni-inline-bold">{{ item.productName }}</b>
+          <span class="uni-inline-text">到货提醒已开启<br />{{ state.station.name }} 有货后通知你</span>
+          <em class="uni-inline-emphasis">{{ productSpecText(item) }} · {{ formatTime(item.noticeTime) }}</em>
         </view>
-        <button class="service-action danger" @click.stop="cancelNotice(item)">删除</button>
+        <button class="uni-inline-bold service-action danger" @click.stop="cancelNotice(item)">删除</button>
       </view>
 
       <EmptyActionCard
@@ -56,7 +56,7 @@ async function loadData() {
     loading.value = true;
     try {
         const page = await pageProductNotices(
-            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
+            { pageNum: 1, pageSize: 50, cityId: state.city.id, stationId: state.station.id },
             { silent: true }
         );
         noticeProducts.value = withProductImages(page?.list || []);
@@ -73,7 +73,7 @@ async function cancelNotice(item: UserProductCardDTO) {
         return;
     }
     try {
-        await deleteProductNotice(item.noticeId, { userId: state.user.id });
+        await deleteProductNotice(item.noticeId, {});
         state.notices.delete(item.productId);
         noticeProducts.value = noticeProducts.value.filter((row) => row.noticeId !== item.noticeId);
         showUserToast('已取消到货提醒');

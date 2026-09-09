@@ -8,6 +8,8 @@ import java.time.LocalDate;
 public class WmsInboundItem extends BaseEntity {
 
     private Long inboundId;
+    private Long deliveryItemId;
+    private Long purchaseItemId;
     private Long skuId;
     private Long supplierId;
     private Long expectedQty;
@@ -22,6 +24,11 @@ public class WmsInboundItem extends BaseEntity {
     public Long getInboundId() {
         return inboundId;
     }
+
+    public Long getDeliveryItemId() { return deliveryItemId; }
+    public void setDeliveryItemId(final Long value) { deliveryItemId = value; }
+    public Long getPurchaseItemId() { return purchaseItemId; }
+    public void setPurchaseItemId(final Long value) { purchaseItemId = value; }
 
     public void setInboundId(final Long inboundId) {
         this.inboundId = inboundId;

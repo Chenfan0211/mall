@@ -1,0 +1,25 @@
+# Runtime static resources referenced by source code. Paths are repository-relative.
+web/admin/index.html
+web/role-workbench-h5/index.html
+web/user-h5/index.html
+web/warehouse-h5/index.html
+web/wms-admin/index.html
+web/role-workbench-h5/src/static/role-images/default-product.svg
+web/role-workbench-h5/src/static/role-images/default-delivery.svg
+web/role-workbench-h5/src/static/role-images/default-return.svg
+web/role-workbench-h5/src/static/role-images/default-service.svg
+web/user-h5/src/static/user-home/login-market.svg
+web/user-h5/src/static/user-home/shop-home.jpg
+web/user-h5/src/static/user-home/shop-list.jpg
+web/user-h5/src/static/user-home/shop-category.jpg
+web/user-h5/src/static/user-home/shop-cart.jpg
+web/user-h5/src/static/user-home/shop-mine.jpg
+web/user-h5/src/static/user-home/shop-order.jpg
+web/user-h5/src/static/user-home/shop-detail.jpg
+web/user-h5/src/static/user-home/shop-detail2.jpg
+web/user-h5/src/static/user-home/shop-seafood.jpg
+web/user-h5/src/static/user-home/shop-cooked.jpg
+web/user-h5/src/static/user-home/shop-meat.jpg
+web/user-h5/src/static/user-home/shop-bakery.jpg
+web/user-h5/src/static/user-home/shop-grain.jpg
+web/warehouse-h5/src/static/favicon.svg

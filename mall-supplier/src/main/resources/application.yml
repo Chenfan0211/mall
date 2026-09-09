@@ -6,8 +6,8 @@ spring:
     name: mall-supplier
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-supplier.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-supplier.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -25,6 +25,21 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/mall?useUnicode=true&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${SPRING_DATASOURCE_USERNAME:root}
     password: ${SPRING_DATASOURCE_PASSWORD:}
+  task:
+    scheduling:
+      pool:
+        size: 1
+
+mall:
+  event:
+    rocketmq:
+      enabled: ${MALL_ROCKETMQ_ENABLED:false}
+      name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}
+      topic-prefix: ${MALL_EVENT_TOPIC_PREFIX:MALL_}
+      publish-interval-ms: ${MALL_EVENT_PUBLISH_INTERVAL_MS:1000}
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml

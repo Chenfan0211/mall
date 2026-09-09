@@ -1,6 +1,6 @@
 param(
     [string]$ReleaseZip = "",
-    [string]$DeployHost = "192.168.28.242",
+    [string]$DeployHost = $(if ($env:DEPLOY_HOST) { $env:DEPLOY_HOST } else { "" }),
     [string]$DeployUser = "root",
     [int]$SshPort = 22,
     [string]$NginxContainer = "mall-nginx",
@@ -14,6 +14,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+if ([string]::IsNullOrWhiteSpace($DeployHost)) { throw "DEPLOY_HOST is required." }
 
 function Assert-True {
     param([bool]$Condition, [string]$Message)

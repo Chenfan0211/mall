@@ -1,0 +1,167 @@
+{
+  "contracts": [
+    {
+      "id": "ORDER_TRADE",
+      "javaType": "OrderTradeStatus",
+      "statuses": [
+        { "key": "WAIT_PAY", "code": 10, "label": "待支付" },
+        { "key": "PAID", "code": 20, "label": "已支付" },
+        { "key": "CLOSED", "code": 30, "label": "已关闭" },
+        { "key": "CANCELLED", "code": 40, "label": "已取消" },
+        { "key": "COMPLETED", "code": 50, "label": "已完成" }
+      ]
+    },
+    {
+      "id": "ORDER_PAY",
+      "javaType": "OrderPayStatus",
+      "statuses": [
+        { "key": "UNPAID", "code": 10, "label": "未支付" },
+        { "key": "PROCESSING", "code": 20, "label": "支付处理中" },
+        { "key": "PAID", "code": 30, "label": "已支付" },
+        { "key": "REFUNDING", "code": 40, "label": "退款中" },
+        { "key": "PART_REFUNDED", "code": 50, "label": "部分退款" },
+        { "key": "REFUNDED", "code": 60, "label": "已退款" }
+      ]
+    },
+    {
+      "id": "ORDER_FULFILLMENT",
+      "javaType": "OrderFulfillmentStatus",
+      "statuses": [
+        { "key": "WAIT_CUTOFF", "code": 10, "label": "待截团" },
+        { "key": "WAIT_PURCHASE", "code": 20, "label": "待采购" },
+        { "key": "WAIT_INBOUND", "code": 30, "label": "待入库" },
+        { "key": "WAIT_PICK", "code": 40, "label": "待分拣" },
+        { "key": "WAIT_DELIVERY", "code": 50, "label": "待配送" },
+        { "key": "WAIT_PICKUP", "code": 60, "label": "待自提" },
+        { "key": "PICKED", "code": 70, "label": "已自提" }
+      ]
+    },
+    {
+      "id": "PAYMENT_TRADE",
+      "javaType": "PaymentTradeStatus",
+      "statuses": [
+        { "key": "WAIT_PAY", "code": 10, "label": "待支付" },
+        { "key": "PROCESSING", "code": 20, "label": "处理中" },
+        { "key": "SUCCESS", "code": 30, "label": "成功" },
+        { "key": "FAILED", "code": 40, "label": "失败" },
+        { "key": "CLOSED", "code": 50, "label": "关闭" }
+      ]
+    },
+    {
+      "id": "REFUND_TRADE",
+      "javaType": "RefundTradeStatus",
+      "statuses": [
+        { "key": "WAIT_REFUND", "code": 10, "label": "待退款" },
+        { "key": "PROCESSING", "code": 20, "label": "处理中" },
+        { "key": "SUCCESS", "code": 30, "label": "成功" },
+        { "key": "FAILED", "code": 40, "label": "失败" }
+      ]
+    },
+    {
+      "id": "INVENTORY_SAGA",
+      "javaType": "InventorySagaStatus",
+      "statuses": [
+        { "key": "LOCKING", "code": 10, "label": "锁定中" },
+        { "key": "LOCKED", "code": 20, "label": "已锁定" },
+        { "key": "SOLD", "code": 30, "label": "已售" },
+        { "key": "RELEASED", "code": 40, "label": "已释放" },
+        { "key": "RELEASE_FAILED", "code": 50, "label": "释放异常" },
+        { "key": "SALE_REQUESTED", "code": 60, "label": "转已售请求中" },
+        { "key": "RELEASE_REQUESTED", "code": 70, "label": "释放请求中" },
+        { "key": "LOCK_FAILED", "code": 80, "label": "锁定失败" }
+      ]
+    },
+    {
+      "id": "PURCHASE_ORDER",
+      "javaType": "PurchaseOrderStatus",
+      "statuses": [
+        { "key": "WAIT_CONFIRM", "code": 10, "label": "待确认" },
+        { "key": "CONFIRMED", "code": 20, "label": "已确认" },
+        { "key": "WAIT_DELIVERY", "code": 30, "label": "待送货" },
+        { "key": "DELIVERING", "code": 40, "label": "送货中" },
+        { "key": "RECEIVED", "code": 50, "label": "已收货" }
+      ]
+    },
+    {
+      "id": "SUPPLIER_DELIVERY_ORDER",
+      "javaType": "SupplierDeliveryOrderStatus",
+      "statuses": [
+        { "key": "WAIT_DELIVERY", "code": 10, "label": "待送货" },
+        { "key": "DELIVERING", "code": 20, "label": "送货中" },
+        { "key": "ARRIVED", "code": 30, "label": "已到仓" },
+        { "key": "RECEIVED", "code": 40, "label": "已收货" },
+        { "key": "CLOSED", "code": 50, "label": "已关闭" }
+      ]
+    },
+    {
+      "id": "WMS_INBOUND_ORDER",
+      "javaType": "WmsInboundOrderStatus",
+      "statuses": [
+        { "key": "WAIT_ARRIVAL", "code": 10, "label": "待到仓" },
+        { "key": "WAIT_RECEIVE", "code": 20, "label": "待收货" },
+        { "key": "RECEIVING", "code": 30, "label": "收货中" },
+        { "key": "WAIT_PUTAWAY", "code": 40, "label": "已收货待上架" },
+        { "key": "PUTAWAYING", "code": 50, "label": "上架中" },
+        { "key": "ON_SHELF", "code": 60, "label": "已上架可售" }
+      ]
+    },
+    {
+      "id": "WMS_PICK_TASK",
+      "javaType": "WmsPickTaskStatus",
+      "statuses": [
+        { "key": "WAIT_PICK", "code": 10, "label": "待拣货" },
+        { "key": "PICKING", "code": 20, "label": "拣货中" },
+        { "key": "PICKED", "code": 30, "label": "已拣货" },
+        { "key": "DIFFERENCE", "code": 40, "label": "差异" }
+      ]
+    },
+    {
+      "id": "WMS_RECHECK",
+      "javaType": "WmsRecheckStatus",
+      "statuses": [
+        { "key": "WAIT_RECHECK", "code": 10, "label": "待复检" },
+        { "key": "RECHECKING", "code": 20, "label": "复检中" },
+        { "key": "RECHECKED", "code": 30, "label": "已复检" },
+        { "key": "EXCEPTION", "code": 40, "label": "复检异常" }
+      ]
+    },
+    {
+      "id": "WMS_LOADING_ORDER",
+      "javaType": "WmsLoadingOrderStatus",
+      "statuses": [
+        { "key": "WAIT_LOAD", "code": 10, "label": "待装车" },
+        { "key": "LOADED_WAIT_OUTBOUND", "code": 20, "label": "已装车待出库" },
+        { "key": "OUTBOUNDED", "code": 30, "label": "已出库" }
+      ]
+    },
+    {
+      "id": "WMS_OUTBOUND_ORDER",
+      "javaType": "WmsOutboundOrderStatus",
+      "statuses": [
+        { "key": "WAIT_OUTBOUND", "code": 10, "label": "待出库" },
+        { "key": "OUTBOUNDED", "code": 20, "label": "已出库" },
+        { "key": "CANCELLED", "code": 30, "label": "取消" }
+      ]
+    },
+    {
+      "id": "WMS_DELIVERY_ORDER",
+      "javaType": "WmsDeliveryOrderStatus",
+      "statuses": [
+        { "key": "WAIT_DELIVERY", "code": 10, "label": "待配送" },
+        { "key": "DELIVERING", "code": 20, "label": "配送中" },
+        { "key": "COMPLETED", "code": 30, "label": "已完成" },
+        { "key": "EXCEPTION", "code": 40, "label": "异常" }
+      ]
+    },
+    {
+      "id": "WMS_DELIVERY_STATION",
+      "javaType": "WmsDeliveryStationStatus",
+      "statuses": [
+        { "key": "WAIT_DELIVERY", "code": 10, "label": "待配送" },
+        { "key": "ARRIVED", "code": 20, "label": "已到达" },
+        { "key": "COMPLETED", "code": 30, "label": "已完成" },
+        { "key": "UNABLE_DELIVERY", "code": 40, "label": "无法送达" }
+      ]
+    }
+  ]
+}

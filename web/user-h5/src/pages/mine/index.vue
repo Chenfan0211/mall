@@ -1,56 +1,56 @@
-﻿<template>
+<template>
   <view class="page mine-page shop-page" data-m-page="mine">
     <template v-if="state.authenticated">
       <view class="mine-hero">
         <view class="mine-hero-row">
           <view class="avatar-img" aria-label="微信头像">{{ state.user.avatarText }}</view>
           <view class="mine-profile">
-            <h2>{{ state.user.nickname }}</h2>
-            <view class="member-chip">会员ID {{ state.user.id }} <span>{{ state.user.memberLevelName || '普通会员' }}</span></view>
+            <h2 class="uni-heading-2">{{ state.user.nickname }}</h2>
+            <view class="member-chip">会员ID {{ state.user.id }} <span class="uni-inline-text">{{ state.user.memberLevelName || '普通会员' }}</span></view>
           </view>
         </view>
       </view>
 
       <view class="mine-vip-card">
         <view>
-          <b>{{ state.user.memberLevelName || '普通会员' }}</b>
-          <span>本月已下单 {{ completedOrderCount }} 次</span>
+          <b class="uni-inline-bold">{{ state.user.memberLevelName || '普通会员' }}</b>
+          <span class="uni-inline-text">本月已下单 {{ completedOrderCount }} 次</span>
         </view>
       </view>
 
       <view class="mine-card">
-        <h3>
+        <h3 class="uni-heading-3">
           我的订单
-          <button class="btn" @click="open('/pages/order/index')">全部订单 ›</button>
+          <button class="uni-inline-bold btn" @click="open('/pages/order/index')">全部订单 ›</button>
         </h3>
         <view class="order-icons">
           <view v-for="item in orderEntries" :key="item.text" @click="open(item.url)">
-            <i :data-order-icon="item.key" v-html="item.icon"></i>
-            <em v-if="item.count > 0" class="mine-entry-badge">{{ item.count }}</em>
-            <span>{{ item.text }}</span>
+            <i class="uni-inline-icon" :data-order-icon="item.key" v-html="item.icon"></i>
+            <em v-if="item.count > 0" class="uni-inline-emphasis mine-entry-badge">{{ item.count }}</em>
+            <span class="uni-inline-text">{{ item.text }}</span>
           </view>
         </view>
       </view>
 
       <view class="mine-card">
-        <h3>
+        <h3 class="uni-heading-3">
           当前自提点
-          <button class="btn" @click="stationSheetVisible = true">切换自提点 ›</button>
+          <button class="uni-inline-bold btn" @click="stationSheetVisible = true">切换自提点 ›</button>
         </h3>
         <view class="station-card" @click="stationSheetVisible = true">
-          <b>{{ state.station.name }}</b>
-          <span class="station-addr">地址：{{ state.station.address }}</span>
-          <span class="station-phone">电话：{{ state.station.mobile || '暂无' }}</span>
+          <b class="uni-inline-bold">{{ state.station.name }}</b>
+          <span class="uni-inline-text station-addr">地址：{{ state.station.address }}</span>
+          <span class="uni-inline-text station-phone">电话：{{ state.station.mobile || '暂无' }}</span>
         </view>
       </view>
 
       <view class="mine-card mine-service-card">
-        <h3>我的服务</h3>
+        <h3 class="uni-heading-3">我的服务</h3>
         <view class="service-icons compact-service">
           <view v-for="item in serviceEntries" :key="item.text" @click="open(item.url)">
-            <i v-html="item.icon"></i>
-            <em v-if="item.count > 0" class="mine-entry-badge">{{ item.count }}</em>
-            <span>{{ item.text }}</span>
+            <i class="uni-inline-icon" v-html="item.icon"></i>
+            <em v-if="item.count > 0" class="uni-inline-emphasis mine-entry-badge">{{ item.count }}</em>
+            <span class="uni-inline-text">{{ item.text }}</span>
           </view>
         </view>
       </view>
@@ -64,22 +64,22 @@
       <view class="mine-login-hero">
         <view class="avatar-img">未</view>
         <view>
-          <h2>登录后查看</h2>
-          <p>订单、售后、收藏和消息需要先登录。</p>
+          <h2 class="uni-heading-2">登录后查看</h2>
+          <p class="uni-paragraph">订单、售后、收藏和消息需要先登录。</p>
         </view>
       </view>
       <view class="mine-login-card">
-        <b>登录后可查看个人信息</b>
-        <span>完成微信授权后查看订单、售后和收藏。</span>
+        <b class="uni-inline-bold">登录后可查看个人信息</b>
+        <span class="uni-inline-text">完成微信授权后查看订单、售后和收藏。</span>
         <button @click="open('/pages/login/index')">去登录</button>
-        <button class="plain" @click="open('/pages/home/index')">先逛逛</button>
+        <button class="uni-inline-bold plain" @click="open('/pages/home/index')">先逛逛</button>
       </view>
       <view class="mine-card login-view-card">
-        <h3>登录后可查看</h3>
+        <h3 class="uni-heading-3">登录后可查看</h3>
         <view class="mine-asset-group locked">
           <view v-for="item in loginPreviewEntries" :key="item.text" @click="open(item.url)">
-            <b>{{ item.text }}</b>
-            <span>{{ item.desc }}</span>
+            <b class="uni-inline-bold">{{ item.text }}</b>
+            <span class="uni-inline-text">{{ item.desc }}</span>
           </view>
         </view>
       </view>
@@ -199,7 +199,6 @@ async function loadServiceCounts() {
     const baseQuery = {
         pageNum: 1,
         pageSize: 1,
-        userId: state.user.id,
         cityId: state.city.id,
         stationId: state.station.id
     };
@@ -218,12 +217,12 @@ async function loadServiceCounts() {
             pageFavorites(baseQuery, { silent: true }),
             pageBrowseHistory(baseQuery, { silent: true }),
             pageProductNotices(baseQuery, { silent: true }),
-            pageReceivers({ pageNum: 1, pageSize: 1, userId: state.user.id, status: 1 }, { silent: true }),
-            getLatestStationApply({ userId: state.user.id, cityId: state.city.id }, { silent: true }),
-            pageOrders({ pageNum: 1, pageSize: 200, userId: state.user.id }, { silent: true }),
-            pageAfterSales({ pageNum: 1, pageSize: 1, userId: state.user.id }, { silent: true }),
-            pageMessages({ pageNum: 1, pageSize: 50, userId: state.user.id }, { silent: true }),
-            pageComments({ pageNum: 1, pageSize: 1, userId: state.user.id }, { silent: true })
+            pageReceivers({ pageNum: 1, pageSize: 1, status: 1 }, { silent: true }),
+            getLatestStationApply({ cityId: state.city.id }, { silent: true }),
+            pageOrders({ pageNum: 1, pageSize: 200 }, { silent: true }),
+            pageAfterSales({ pageNum: 1, pageSize: 1 }, { silent: true }),
+            pageMessages({ pageNum: 1, pageSize: 50 }, { silent: true }),
+            pageComments({ pageNum: 1, pageSize: 1 }, { silent: true })
         ]);
         serviceCounts.favorites = Number(favoritePage?.total || 0);
         serviceCounts.history = Number(historyPage?.total || 0);
@@ -245,7 +244,7 @@ async function loadServiceCounts() {
 }
 async function loadProfile() {
     try {
-        const profile = await getUserProfile({ userId: state.user.id }, { silent: true });
+        const profile = await getUserProfile({}, { silent: true });
         if (profile) {
             if (profile.nickname) {
                 state.user.nickname = profile.nickname;
@@ -289,7 +288,7 @@ onMounted(() => {
   color: #ffffff;
   background:
     linear-gradient(90deg, rgba(20, 24, 31, 0.78), rgba(183, 75, 44, 0.58)),
-    url("/static/user-home/login-market.svg");
+    url("../../static/user-home/login-market.svg");
   background-size: cover;
   background-position: center;
 }
@@ -332,7 +331,7 @@ onMounted(() => {
   min-width: 0;
 }
 
-.mine-profile h2 {
+.mine-profile .uni-heading-2 {
   margin: 0;
   overflow: hidden;
   color: #ffffff;
@@ -361,7 +360,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.member-chip span {
+.member-chip .uni-inline-text {
   color: #ffffff;
   font-weight: 900;
 }
@@ -380,19 +379,19 @@ onMounted(() => {
   box-shadow: 0 18rpx 44rpx rgba(126, 76, 49, 0.12);
 }
 
-.mine-vip-card b,
-.mine-vip-card span {
+.mine-vip-card .uni-inline-bold,
+.mine-vip-card .uni-inline-text {
   display: block;
 }
 
-.mine-vip-card b {
+.mine-vip-card .uni-inline-bold {
   color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
   line-height: 1;
 }
 
-.mine-vip-card span {
+.mine-vip-card .uni-inline-text {
   margin-top: 16rpx;
   color: #a65a2d;
   font-size: 26rpx;
@@ -409,7 +408,7 @@ onMounted(() => {
   box-shadow: 0 12rpx 32rpx rgba(126, 76, 49, 0.07);
 }
 
-.mine-card h3 {
+.mine-card .uni-heading-3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -421,7 +420,7 @@ onMounted(() => {
   line-height: 1.15;
 }
 
-.mine-card h3 .btn {
+.mine-card .uni-heading-3 .btn {
   flex: 0 0 auto;
   margin-left: auto;
   min-height: 68rpx;
@@ -464,16 +463,16 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.order-icons span,
-.service-icons span {
+.order-icons .uni-inline-text,
+.service-icons .uni-inline-text {
   overflow: hidden;
   max-width: 100%;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.order-icons i,
-.service-icons i {
+.order-icons .uni-inline-icon,
+.service-icons .uni-inline-icon {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -486,8 +485,8 @@ onMounted(() => {
   font-style: normal;
 }
 
-.order-icons i :deep(svg),
-.service-icons i :deep(svg) {
+.order-icons .uni-inline-icon :deep(svg),
+.service-icons .uni-inline-icon :deep(svg) {
   width: 48rpx;
   height: 48rpx;
   fill: none;
@@ -525,22 +524,22 @@ onMounted(() => {
   box-shadow: none;
 }
 
-.station-card b,
-.station-card span {
+.station-card .uni-inline-bold,
+.station-card .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.station-card b {
+.station-card .uni-inline-bold {
   margin-bottom: 20rpx;
   font-size: 32rpx;
   font-weight: 900;
   line-height: 1.2;
 }
 
-.station-card span {
+.station-card .uni-inline-text {
   margin-top: 10rpx;
   color: #6d5145;
   font-size: 26rpx;
@@ -586,7 +585,7 @@ onMounted(() => {
   color: #ffffff;
   background:
     linear-gradient(90deg, rgba(20, 24, 31, 0.78), rgba(183, 75, 44, 0.58)),
-    url("/static/user-home/login-market.svg") center / cover;
+    url("../../static/user-home/login-market.svg") center / cover;
 }
 
 .mine-login-hero::after {
@@ -603,14 +602,14 @@ onMounted(() => {
   z-index: 1;
 }
 
-.mine-login-hero h2 {
+.mine-login-hero .uni-heading-2 {
   margin: 0 0 12rpx;
   color: #ffffff;
   font-size: 48rpx;
   line-height: 1.15;
 }
 
-.mine-login-hero p {
+.mine-login-hero .uni-paragraph {
   margin: 0;
   color: rgba(255, 255, 255, 0.86);
   font-size: 26rpx;
@@ -630,12 +629,12 @@ onMounted(() => {
   box-shadow: 0 18rpx 44rpx rgba(126, 76, 49, 0.12);
 }
 
-.mine-login-card b {
+.mine-login-card .uni-inline-bold {
   color: $c-text;
   font-size: 34rpx;
 }
 
-.mine-login-card span {
+.mine-login-card .uni-inline-text {
   color: #7b4a32;
   font-size: 26rpx;
   line-height: 1.5;
@@ -678,18 +677,18 @@ onMounted(() => {
   opacity: 0.92;
 }
 
-.mine-asset-group b,
-.mine-asset-group span {
+.mine-asset-group .uni-inline-bold,
+.mine-asset-group .uni-inline-text {
   display: block;
 }
 
-.mine-asset-group b {
+.mine-asset-group .uni-inline-bold {
   color: $c-text;
   font-size: 27rpx;
   font-weight: 900;
 }
 
-.mine-asset-group span {
+.mine-asset-group .uni-inline-text {
   margin-top: 8rpx;
   color: $c-muted;
   font-size: 25rpx;

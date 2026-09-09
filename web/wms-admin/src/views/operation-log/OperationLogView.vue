@@ -35,7 +35,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { wmsLogs, logResultMap } from '@/mock/wms';
+import { wmsLogs, logResultMap } from '@/data/wms';
 
 const KEY_ACTIONS = ['出库', '发车', '差异', '冻结', '调整', '回仓'];
 const kw = ref(''); const module = ref('');

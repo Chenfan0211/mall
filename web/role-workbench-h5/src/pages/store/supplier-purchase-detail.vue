@@ -55,10 +55,14 @@
               <view>
                 <text class="role-detail-item-title">{{ item.productName || `商品 #${item.productId || '-'}` }}</text>
                 <text class="role-detail-item-desc">规格：{{ item.skuName || `SKU #${item.skuId || '-'}` }}</text>
-                <view class="role-detail-amount">
-                  <text>{{ moneyText(item.amount || item.purchasePrice) }}</text>
-                  <text>x{{ item.purchaseQty || 0 }}</text>
-                </view>
+              <view class="role-detail-amount">
+                <text>{{ moneyText(item.amount || item.purchasePrice) }}</text>
+                <text>x{{ item.purchaseQty || 0 }}</text>
+              </view>
+              <view v-if="canSupplement && Number(item.rejectedQty || 0) > 0" class="supplement-form">
+                <input v-model="supplementInputs[item.id]" type="number" :placeholder="`缺货 ${item.rejectedQty} 件`" />
+                <button class="item-action-btn" :disabled="submitting || !supplementInputs[item.id]" @click.stop="supplement(item)">补充供货</button>
+              </view>
               </view>
             </view>
             <view v-if="items.length === 0" class="role-empty inline-empty">
@@ -85,7 +89,22 @@
             </view>
           </view>
         </view>
+        <view v-if="currentDelivery" class="role-detail-section">
+          <text class="section-title">送货单</text>
+          <view class="role-order-info">
+            <view><text>送货单号</text><text>{{ currentDelivery.deliveryNo || '-' }}</text></view>
+            <view><text>状态</text><text>{{ deliveryStatusText(currentDelivery.status) }}</text></view>
+            <view><text>预计到仓</text><text>{{ currentDelivery.expectedArrivalTime || '-' }}</text></view>
+          </view>
+          <view v-if="canSubmitArrivalProof" class="arrival-proof-form">
+            <input v-model="arrivalProof" placeholder="填写到仓凭证地址或文件标识" />
+            <button class="role-action-btn soft" :disabled="submitting || !arrivalProof.trim()" @click="submitArrivalProof">提交到仓凭证</button>
+          </view>
+        </view>
         <view class="role-order-actions">
+          <button v-if="canConfirm" class="role-action-btn primary" :disabled="submitting" @click="confirmSupply">{{ submitting ? '提交中...' : '确认供货' }}</button>
+          <button v-if="canCreateDelivery" class="role-action-btn primary" :disabled="submitting" @click="createDelivery">创建送货单</button>
+          <button v-if="canShortage" class="role-action-btn soft" @click="openShortage">反馈缺货</button>
           <button class="role-action-btn soft" @click="back">返回采购列表</button>
         </view>
       </view>
@@ -95,9 +114,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
-import { getSupplierPurchaseDetail, pageSupplierPurchaseItems, type SupplierPurchaseDTO, type SupplierPurchaseItemDTO } from '@/api/station';
+import { getSupplierPurchaseDetail, pageSupplierPurchaseItems, pageSupplierDeliveries, confirmSupplierPurchase, createSupplierDelivery, submitSupplierArrivalProof, supplementSupplierPurchase, type SupplierPurchaseDTO, type SupplierPurchaseItemDTO, type SupplierDeliveryDTO } from '@/api/station';
+import { STATUS_CODES, statusLabel } from '@/generated/status-contracts';
 import { currentProfile, currentRole, getRequiredRoleQuery, goPage, moneyText } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
@@ -105,11 +125,22 @@ import RoleProductThumb from '@/components/RoleProductThumb.vue';
 
 const profile = computed(() => currentProfile.value);
 const roleType = computed(() => currentRole.value);
+const purchaseStatus = STATUS_CODES.PURCHASE_ORDER;
+const supplierDeliveryStatus = STATUS_CODES.SUPPLIER_DELIVERY_ORDER;
 const id = ref<number>();
 const loading = ref(false);
 const error = ref('');
 const purchase = ref<SupplierPurchaseDTO | null>(null);
 const items = ref<SupplierPurchaseItemDTO[]>([]);
+const deliveries = ref<SupplierDeliveryDTO[]>([]);
+const arrivalProof = ref('');
+const submitting = ref(false);
+const supplementInputs = reactive<Record<number, string>>({});
+const currentDelivery = computed(() => deliveries.value[0] || null);
+const canSubmitArrivalProof = computed(() => currentDelivery.value
+    ? [supplierDeliveryStatus.WAIT_DELIVERY, supplierDeliveryStatus.DELIVERING]
+        .includes(Number(currentDelivery.value.status) as 10 | 20)
+    : false);
 
 const purchaseStatusText = computed(() => purchase.value ? purchaseDisplayStatus(purchase.value) : '-');
 const actionState = computed(() => purchaseActionState(purchaseStatusText.value));
@@ -124,6 +155,10 @@ const detailRows = computed(() => [
     { label: '创建时间', value: purchase.value?.createTime || '-' },
     { label: '原因', value: purchase.value?.createReason || '-' }
 ]);
+const canConfirm = computed(() => purchase.value ? Number(purchase.value.purchaseStatus) === purchaseStatus.WAIT_CONFIRM && Number(purchase.value.auditStatus) !== 30 : false);
+const canShortage = computed(() => items.value.length > 0 && Number(purchase.value?.purchaseStatus || 0) !== purchaseStatus.RECEIVED);
+const canCreateDelivery = computed(() => Number(purchase.value?.purchaseStatus || 0) === purchaseStatus.CONFIRMED && !currentDelivery.value && items.value.length > 0);
+const canSupplement = computed(() => Number(purchase.value?.purchaseStatus || 0) === purchaseStatus.CONFIRMED && Number(purchase.value?.auditStatus || 0) === 20);
 
 onLoad((query) => {
     if (roleType.value !== 'supplier') {
@@ -147,6 +182,7 @@ async function load() {
     try {
         purchase.value = await getSupplierPurchaseDetail(id.value);
         items.value = (await pageSupplierPurchaseItems({ ...getRequiredRoleQuery(), purchaseId: id.value, pageNum: 1, pageSize: 100 })).list || [];
+        deliveries.value = (await pageSupplierDeliveries({ ...getRequiredRoleQuery(), purchaseId: id.value, pageNum: 1, pageSize: 20 })).list || [];
     } catch (err) {
         error.value = friendlyErrorMessage(err, '采购详情加载失败，请稍后重试');
     } finally {
@@ -154,14 +190,89 @@ async function load() {
     }
 }
 
+async function createDelivery() {
+    if (!purchase.value || submitting.value || items.value.length === 0) return;
+    submitting.value = true;
+    try {
+        const expected = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 19);
+        await createSupplierDelivery({
+            purchaseId: purchase.value.id,
+            expectedArrivalTime: expected,
+            items: items.value.map((item) => ({ purchaseItemId: item.id, skuId: item.skuId, deliveryQty: item.purchaseQty || item.applyQty || 0 })),
+            idempotentKey: `h5-delivery-${purchase.value.id}`
+        });
+        uni.showToast({ title: '送货单已创建', icon: 'success' });
+        await load();
+    } catch (err) {
+        uni.showToast({ title: friendlyErrorMessage(err, '创建送货单失败'), icon: 'none' });
+    } finally { submitting.value = false; }
+}
+
+async function submitArrivalProof() {
+    if (!currentDelivery.value || submitting.value || !arrivalProof.value.trim()) return;
+    submitting.value = true;
+    try {
+        await submitSupplierArrivalProof({
+            deliveryId: currentDelivery.value.id,
+            arrivalTime: new Date().toISOString().slice(0, 19),
+            proofJson: arrivalProof.value.trim(),
+            idempotentKey: `h5-arrival-proof-${currentDelivery.value.id}-${arrivalProof.value.trim()}`
+        });
+        uni.showToast({ title: '到仓凭证已提交', icon: 'success' });
+        arrivalProof.value = '';
+        await load();
+    } catch (err) {
+        uni.showToast({ title: friendlyErrorMessage(err, '提交到仓凭证失败'), icon: 'none' });
+    } finally { submitting.value = false; }
+}
+
+async function supplement(item: SupplierPurchaseItemDTO) {
+    if (!purchase.value || submitting.value || !item.productId || !item.skuId) return;
+    const quantity = Math.floor(Number(supplementInputs[item.id] || 0));
+    const shortage = Number(item.rejectedQty || 0);
+    if (quantity <= 0 || quantity > shortage) {
+        uni.showToast({ title: `补充数量需在 1-${shortage} 件之间`, icon: 'none' });
+        return;
+    }
+    submitting.value = true;
+    try {
+        await supplementSupplierPurchase({
+            purchaseId: purchase.value.id,
+            warehouseId: purchase.value.warehouseId,
+            cityId: purchase.value.cityId,
+            productId: item.productId,
+            skuId: item.skuId,
+            quantity,
+            deliveryDate: purchase.value.deliveryDate,
+            reason: '供应商补充供货',
+            idempotentKey: `h5-supplement-${purchase.value.id}-${item.id}-${quantity}`
+        });
+        uni.showToast({ title: '补充供货已提交', icon: 'success' });
+        supplementInputs[item.id] = '';
+        await load();
+    } catch (err) {
+        uni.showToast({ title: friendlyErrorMessage(err, '补充供货失败'), icon: 'none' });
+    } finally { submitting.value = false; }
+}
+
+async function confirmSupply() {
+    if (!purchase.value || submitting.value) return;
+    submitting.value = true;
+    try {
+        await confirmSupplierPurchase({ purchaseId: purchase.value.id, idempotentKey: `h5-confirm-${purchase.value.id}` });
+        uni.showToast({ title: '确认成功', icon: 'success' });
+        await load();
+    } catch (err) {
+        uni.showToast({ title: friendlyErrorMessage(err, '确认失败'), icon: 'none' });
+    } finally { submitting.value = false; }
+}
+
+function openShortage() {
+    if (purchase.value?.id) goPage(`/pages/store/shortage?purchaseId=${purchase.value.id}`);
+}
+
 function purchaseDisplayStatus(item: SupplierPurchaseDTO) {
-    const audit = Number(item.auditStatus || 0);
-    const status = Number(item.purchaseStatus || 0);
-    if ([30, 40, 50, 60].includes(status)) return '已完成';
-    if ([30, 40, 50, 60].includes(audit)) return '已完成';
-    if ([3, 70].includes(status) || audit === 30) return '待我补充';
-    if ([20, 25].includes(status)) return '待提交到仓';
-    return '已提交待处理';
+    return statusLabel('PURCHASE_ORDER', Number(item.purchaseStatus));
 }
 
 function auditStatusText(status?: number) {
@@ -175,16 +286,18 @@ function auditStatusText(status?: number) {
 }
 
 function roleStatusClass(status: string) {
-    if (status === '已完成') return 'green';
-    if (status === '待提交到仓') return 'blue';
-    if (status === '待我补充') return 'gray';
+    if (status === statusLabel('PURCHASE_ORDER', purchaseStatus.RECEIVED)) return 'green';
+    if ([statusLabel('PURCHASE_ORDER', purchaseStatus.CONFIRMED), statusLabel('PURCHASE_ORDER', purchaseStatus.WAIT_DELIVERY)].includes(status)) return 'blue';
     return 'orange';
 }
 
+function deliveryStatusText(status?: number) {
+    return statusLabel('SUPPLIER_DELIVERY_ORDER', status, '未知');
+}
+
 function purchaseActionState(status: string) {
-    if (status === '已完成') return { need: '无需我处理', next: '采购单已完成，可查看采购商品和到仓记录。' };
-    if (status === '待提交到仓') return { need: '需要我处理', next: '按采购要求准备到仓凭证，后续由仓库确认入库。' };
-    if (status === '待我补充') return { need: '需要我处理', next: '采购申请被驳回或异常，按后台要求补充后重新提交。' };
+    if (status === statusLabel('PURCHASE_ORDER', purchaseStatus.RECEIVED)) return { need: '无需我处理', next: '采购单已收货，可查看采购商品和到仓记录。' };
+    if ([statusLabel('PURCHASE_ORDER', purchaseStatus.CONFIRMED), statusLabel('PURCHASE_ORDER', purchaseStatus.WAIT_DELIVERY)].includes(status)) return { need: '需要我处理', next: '按采购要求准备到仓凭证，后续由仓库确认入库。' };
     return { need: '无需我处理', next: '采购申请已提交，等待平台处理。' };
 }
 
@@ -374,6 +487,56 @@ function back() {
 
 .role-detail-amount text:nth-child(2) {
   color: #8f6c58;
+  font-size: 24rpx;
+}
+
+.item-action-btn,
+:deep(uni-button.item-action-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52rpx;
+  margin-top: 12rpx;
+  padding: 0 18rpx;
+  color: #b85a2f;
+  background: #fff3ea;
+  border: 1rpx solid #f0d6c5;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  font-weight: 900;
+}
+
+.supplement-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.supplement-form input {
+  min-width: 0;
+  min-height: 52rpx;
+  padding: 0 14rpx;
+  color: #2b241f;
+  background: #fffdfb;
+  border: 1rpx solid #efc8b7;
+  border-radius: 18rpx;
+  font-size: 22rpx;
+}
+
+.arrival-proof-form {
+  display: grid;
+  gap: 14rpx;
+  margin-top: 18rpx;
+}
+
+.arrival-proof-form input {
+  min-height: 70rpx;
+  padding: 0 20rpx;
+  color: #2b241f;
+  background: #fffdfb;
+  border: 1rpx solid #efc8b7;
+  border-radius: 22rpx;
   font-size: 24rpx;
 }
 

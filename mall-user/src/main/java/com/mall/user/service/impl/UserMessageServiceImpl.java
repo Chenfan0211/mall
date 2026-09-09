@@ -33,11 +33,11 @@ public class UserMessageServiceImpl extends UserReadSupport implements UserMessa
     }
 
     @Override
-    public PageResult<UserMessageDTO> pageMessages(final UserMessageQueryVO query) {
-        final UserMessageQueryVO safeQuery = validateQuery(query);
+    public PageResult<UserMessageDTO> pageMessages(final Long userId, final UserMessageQueryVO query) {
+        final UserMessageQueryVO safeQuery = validateQuery(userId, query);
         final LambdaQueryWrapper<MsgRecord> wrapper = new LambdaQueryWrapper<MsgRecord>()
                 .eq(MsgRecord::getReceiverType, MSG_RECEIVER_USER)
-                .eq(MsgRecord::getReceiverId, safeQuery.getUserId())
+                .eq(MsgRecord::getReceiverId, userId)
                 .and(StringUtils.hasText(safeQuery.getKeyword()), nested -> nested
                         .like(MsgRecord::getMsgNo, safeQuery.getKeyword())
                         .or()
@@ -91,8 +91,8 @@ public class UserMessageServiceImpl extends UserReadSupport implements UserMessa
         return Boolean.TRUE;
     }
 
-    private UserMessageQueryVO validateQuery(final UserMessageQueryVO query) {
-        if (query == null || query.getUserId() == null) {
+    private UserMessageQueryVO validateQuery(final Long userId, final UserMessageQueryVO query) {
+        if (query == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
         return query;

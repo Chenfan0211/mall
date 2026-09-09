@@ -69,8 +69,8 @@
               </view>
             </view>
             <view class="role-status-note">
-              <text>{{ actionState(purchaseStatusText(item)).need }}</text>
-              <text>{{ actionState(purchaseStatusText(item)).next }}</text>
+              <text>{{ actionState(item).need }}</text>
+              <text>{{ actionState(item).next }}</text>
             </view>
             <view class="role-order-actions">
               <button class="role-action-btn primary" @click.stop="open(item.id)">查看进度</button>
@@ -90,6 +90,7 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import { pageSupplierPurchases, type SupplierPurchaseDTO } from '@/api/station';
+import { STATUS_CODES, statusLabel } from '@/generated/status-contracts';
 import { currentProfile, currentRole, getRequiredRoleQuery } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
@@ -97,6 +98,7 @@ import RoleBottomNav from '@/components/RoleBottomNav.vue';
 type PurchaseTab = 'all' | 'waiting' | 'arrival' | 'supplement' | 'done';
 
 const tab = ref<PurchaseTab>('all');
+const purchaseStatus = STATUS_CODES.PURCHASE_ORDER;
 const profile = computed(() => currentProfile.value);
 const roleType = computed(() => currentRole.value);
 const tabs = [
@@ -112,16 +114,17 @@ const purchases = ref<SupplierPurchaseDTO[]>([]);
 
 const rows = computed(() => {
     if (tab.value === 'waiting') {
-        return purchases.value.filter((item) => purchaseStatusText(item) === '已提交待处理');
+        return purchases.value.filter((item) => Number(item.purchaseStatus) === purchaseStatus.WAIT_CONFIRM);
     }
     if (tab.value === 'arrival') {
-        return purchases.value.filter((item) => purchaseStatusText(item) === '待提交到仓');
+        return purchases.value.filter((item) => [purchaseStatus.CONFIRMED, purchaseStatus.WAIT_DELIVERY]
+            .includes(Number(item.purchaseStatus) as 20 | 30));
     }
     if (tab.value === 'supplement') {
-        return purchases.value.filter((item) => purchaseStatusText(item) === '待我补充');
+        return purchases.value.filter((item) => Number(item.auditStatus) === 30);
     }
     if (tab.value === 'done') {
-        return purchases.value.filter((item) => purchaseStatusText(item) === '已完成');
+        return purchases.value.filter((item) => Number(item.purchaseStatus) === purchaseStatus.RECEIVED);
     }
     return purchases.value;
 });
@@ -149,13 +152,7 @@ function open(id: number) {
 }
 
 function purchaseStatusText(item: SupplierPurchaseDTO) {
-    const audit = Number(item.auditStatus || 0);
-    const status = Number(item.purchaseStatus || 0);
-    if ([30, 40, 50, 60].includes(status)) return '已完成';
-    if ([30, 40, 50, 60].includes(audit)) return '已完成';
-    if ([3, 70].includes(status) || audit === 30) return '待我补充';
-    if ([20, 25].includes(status)) return '待提交到仓';
-    return '已提交待处理';
+    return statusLabel('PURCHASE_ORDER', Number(item.purchaseStatus));
 }
 
 function auditStatusText(status?: number) {
@@ -169,16 +166,16 @@ function auditStatusText(status?: number) {
 }
 
 function roleStatusClass(status: string) {
-    if (status === '已完成') return 'green';
-    if (status === '待提交到仓') return 'blue';
-    if (status === '待我补充') return 'gray';
+    if (status === statusLabel('PURCHASE_ORDER', purchaseStatus.RECEIVED)) return 'green';
+    if ([statusLabel('PURCHASE_ORDER', purchaseStatus.CONFIRMED), statusLabel('PURCHASE_ORDER', purchaseStatus.WAIT_DELIVERY)].includes(status)) return 'blue';
     return 'orange';
 }
 
-function actionState(status: string) {
-    if (status === '已完成') return { need: '无需我处理', next: '采购单已完成，可查看采购商品和到仓记录。' };
-    if (status === '待提交到仓') return { need: '需要我处理', next: '按采购要求准备到仓凭证，后续由仓库确认入库。' };
-    if (status === '待我补充') return { need: '需要我处理', next: '采购申请被驳回或异常，按后台要求补充后重新提交。' };
+function actionState(item: SupplierPurchaseDTO) {
+    const status = Number(item.purchaseStatus);
+    if (status === purchaseStatus.RECEIVED) return { need: '无需我处理', next: '采购单已收货，可查看采购商品和到仓记录。' };
+    if ([purchaseStatus.CONFIRMED, purchaseStatus.WAIT_DELIVERY].includes(status as 20 | 30)) return { need: '需要我处理', next: '按采购要求准备到仓凭证，后续由仓库确认入库。' };
+    if (Number(item.auditStatus) === 30) return { need: '需要我处理', next: '采购申请被驳回，按后台要求补充后重新提交。' };
     return { need: '无需我处理', next: '采购申请已提交，等待平台处理。' };
 }
 </script>

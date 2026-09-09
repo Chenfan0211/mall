@@ -1,4 +1,57 @@
-import { buildUserApiRequestUrl, getToken, request } from '@/utils/request';
+import { request } from '@/utils/request';
+import { buildAuthRequestUrl } from '@/utils/api-url.mjs';
+import { buildSandboxConfirmPayload, buildWechatLoginPayload } from '@/utils/user-api-payloads.mjs';
+
+export interface UserLoginPayload {
+    username: string;
+    password: string;
+    portalCode: string;
+}
+
+export interface UserLoginResult {
+    accessToken?: string;
+    refreshToken?: string;
+    token?: string;
+    expiresIn?: number;
+    account?: {
+        id?: number;
+        username?: string;
+        mobile?: string;
+        loginPortalCode?: string;
+        subjectType?: number;
+        subjectId?: number;
+    };
+}
+
+export function wechatLogin(code: string) {
+    return request<UserLoginResult>('/auth/wechat-login', {
+        method: 'POST',
+        body: buildWechatLoginPayload(code, `wechat-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    });
+}
+
+export function passwordLogin(payload: UserLoginPayload): Promise<UserLoginResult> {
+    const rawBase = String(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+    return new Promise((resolve, reject) => {
+        uni.request({
+            url: buildAuthRequestUrl(rawBase, '/auth/password-login'),
+            method: 'POST',
+            data: payload,
+            header: { 'Content-Type': 'application/json' },
+            success(response) {
+                const result = response.data as { code?: string | number; message?: string; data?: UserLoginResult };
+                if (response.statusCode < 200 || response.statusCode >= 300 || !result || String(result.code) !== '0') {
+                    reject(new Error(result?.message || `HTTP ${response.statusCode}`));
+                    return;
+                }
+                resolve(result.data || {});
+            },
+            fail(error) {
+                reject(error);
+            }
+        });
+    });
+}
 
 export interface PageResult<T> {
     total: number;
@@ -198,6 +251,7 @@ export interface UserOrderDTO {
     tradeStatus: number;
     payStatus: number;
     fulfillStatus: number;
+    inventoryLockStatus: number;
     totalAmount?: string;
     payAmount?: string;
     createTime?: string;
@@ -236,6 +290,20 @@ export interface UserPaymentTradeDTO {
     payAmount: string;
     payChannel: number;
     tradeStatus: number;
+    environmentMode: 'SANDBOX' | 'PROD';
+}
+
+export interface WechatPrepayDTO {
+    payNo: string;
+    prepayId: string;
+    appId: string;
+    timeStamp: string;
+    nonceStr: string;
+    packageValue: string;
+    signType: string;
+    paySign: string;
+    payAmount: string;
+    channelMode?: string;
 }
 
 export interface UserMessageDTO {
@@ -340,6 +408,13 @@ export interface UserFileAssetDTO {
     fileType: string;
 }
 
+interface UserFileUploadTicketDTO {
+    fileNo: string;
+    uploadUrl: string;
+    formData: Record<string, string>;
+    expiresAt: string;
+}
+
 type QueryValue = string | number | boolean | undefined;
 type PayloadValue = string | string[] | number | number[] | boolean | undefined;
 type ApiOptions = {
@@ -348,7 +423,6 @@ type ApiOptions = {
 
 type UploadImageOptions = {
     filePath: string;
-    userId: number;
     bizType: 'USER_REVIEW_IMAGE' | 'USER_AFTERSALE_PROOF';
     bizNo?: string | number;
 };
@@ -446,45 +520,62 @@ export function submitComment(payload: Record<string, PayloadValue>) {
 }
 
 export function uploadUserImage(options: UploadImageOptions) {
-    return new Promise<UserFileAssetDTO>((resolve, reject) => {
-        const token = getToken();
+    const getFileSize = () => new Promise<number>((resolve, reject) => {
+        uni.getFileInfo({
+            filePath: options.filePath,
+            success: (result) => resolve(result.size),
+            fail: reject
+        });
+    });
+    const getImageType = () => new Promise<string>((resolve, reject) => {
+        uni.getImageInfo({
+            src: options.filePath,
+            success: (result) => resolve(String(result.type || '').toLowerCase()),
+            fail: reject
+        });
+    });
+    const uploadToObjectStorage = (ticket: UserFileUploadTicketDTO) => new Promise<void>((resolve, reject) => {
         uni.uploadFile({
-            url: buildUserApiRequestUrl('/user/files/images'),
+            url: ticket.uploadUrl,
             filePath: options.filePath,
             name: 'file',
-            formData: {
-                userId: String(options.userId),
-                bizType: options.bizType,
-                ...(options.bizNo !== undefined ? { bizNo: String(options.bizNo) } : {})
-            },
-            header: {
-                ...(token ? { Authorization: `Bearer ${token}` } : {})
-            },
+            formData: ticket.formData,
             success(response) {
-                try {
-                    const result = JSON.parse(response.data || '{}') as {
-                        code?: string | number;
-                        message?: string;
-                        data?: UserFileAssetDTO;
-                    };
-                    if (response.statusCode < 200 || response.statusCode >= 300) {
-                        reject(new Error(result.message || `HTTP ${response.statusCode}`));
-                        return;
-                    }
-                    if (String(result.code) !== '0' || !result.data) {
-                        reject(new Error(result.message || '图片上传失败'));
-                        return;
-                    }
-                    resolve(result.data);
-                } catch {
-                    reject(new Error('图片上传返回格式错误'));
+                if (response.statusCode < 200 || response.statusCode >= 300) {
+                    reject(new Error(`对象存储上传失败：HTTP ${response.statusCode}`));
+                    return;
                 }
+                resolve();
             },
             fail(error) {
                 reject(error);
             }
         });
     });
+
+    const idempotentKey = `upload-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return Promise.all([getFileSize(), getImageType()])
+        .then(([fileSize, detectedType]) => {
+            const extension = detectedType === 'jpeg' ? 'jpg' : detectedType;
+            if (!['jpg', 'png', 'webp'].includes(extension)) {
+                throw new Error('仅支持 JPG、PNG、WEBP 图片');
+            }
+            const originalName = options.filePath.split(/[\\/]/).pop()?.split('?')[0] || '';
+            const fileName = /\.(?:jpe?g|png|webp)$/i.test(originalName) ? originalName : `image.${extension}`;
+            const contentType = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
+            return post<UserFileUploadTicketDTO>('/user/files/images/presign', {
+                fileName,
+                fileSize,
+                contentType,
+                bizType: options.bizType,
+                ...(options.bizNo !== undefined ? { bizNo: String(options.bizNo) } : {}),
+                idempotentKey
+            });
+        })
+        .then((ticket) => uploadToObjectStorage(ticket).then(() => ticket))
+        .then((ticket) => post<UserFileAssetDTO>(`/user/files/${ticket.fileNo}/complete`, {
+            idempotentKey: `complete-${idempotentKey}`
+        }));
 }
 
 export function pageFavorites(query: Record<string, QueryValue>, options: ApiOptions = {}) {
@@ -587,6 +678,10 @@ export function pageOrders(query: Record<string, QueryValue>, options: ApiOption
     return request<PageResult<UserOrderDTO>>(`/user/orders?${buildSearch(query)}`, options);
 }
 
+export function getOrder(id: number, options: ApiOptions = {}) {
+    return request<UserOrderDTO>(`/user/orders/${id}`, options);
+}
+
 export function submitOrder(payload: Record<string, PayloadValue>) {
     return post<UserOrderDTO>('/user/orders', payload);
 }
@@ -599,20 +694,28 @@ export function listFulfillmentTracks(id: number, query: Record<string, QueryVal
     return request<UserTrackDTO[]>(`/user/orders/${id}/tracks?${buildSearch(query)}`);
 }
 
-export function createPaymentTrade(id: number, payload: Record<string, PayloadValue>) {
-    return post<UserPaymentTradeDTO>(`/user/orders/${id}/payments`, payload);
+export function createWechatPrepay(orderId: number, idempotentKey: string) {
+    return post<WechatPrepayDTO>(`/user/orders/${orderId}/payments`, { idempotentKey });
 }
 
-export function confirmPaymentTrade(id: number, payload: Record<string, PayloadValue>) {
-    return post<UserPaymentTradeDTO>(`/user/orders/${id}/payments/confirm`, payload);
+export function confirmSandboxPayment(orderId: number, payNo: string, idempotentKey: string) {
+    return post<UserPaymentTradeDTO>(
+        `/user/orders/${orderId}/payments/${encodeURIComponent(payNo)}/sandbox-confirm`,
+        buildSandboxConfirmPayload(idempotentKey)
+    );
+}
+
+export function queryWechatPaymentTrade(orderId: number, payNo: string, options: ApiOptions = {}) {
+    return request<UserPaymentTradeDTO>(
+        `/user/orders/${orderId}/payments/${encodeURIComponent(payNo)}`, options);
 }
 
 export function cancelOrder(id: number, payload: Record<string, PayloadValue>) {
     return post<boolean>(`/user/orders/${id}/cancel`, payload);
 }
 
-export function confirmOrderReceipt(id: number, payload: Record<string, PayloadValue>) {
-    return post<boolean>(`/user/orders/${id}/receipt`, payload);
+export function confirmOrderReceipt(orderId: number, orderItemId: number, payload: Record<string, PayloadValue>) {
+    return post<boolean>(`/user/orders/${orderId}/items/${orderItemId}/receipt`, payload);
 }
 
 export function reorder(id: number, payload: Record<string, PayloadValue>) {

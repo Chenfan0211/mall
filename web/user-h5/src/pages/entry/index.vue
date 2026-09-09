@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <view class="page no-tab entry-page entry-select-page">
     <view class="entry-select-shell">
       <view class="entry-welcome">
@@ -9,18 +9,18 @@
         <view class="entry-city-panel">
           <view class="entry-section-head">
             <view>
-              <h3>选择城市</h3>
-              <p>定位失败时可手动切换已开通城市</p>
+              <h3 class="uni-heading-3">选择城市</h3>
+              <p class="uni-paragraph">定位失败时可手动切换已开通城市</p>
             </view>
-            <em>必选</em>
+            <em class="uni-inline-emphasis">必选</em>
           </view>
           <view class="city-scroll">
             <view class="city-chip-row entry-city-row">
-              <button class="city-chip locating" disabled>定位当前城市</button>
+              <button class="uni-inline-bold city-chip locating" disabled>定位当前城市</button>
               <button
                 v-for="city in state.cities"
                 :key="city.id"
-                class="city-chip"
+                class="uni-inline-bold city-chip"
                 :class="{ active: city.id === state.city.id }"
                 @click="selectCity(city)"
               >
@@ -33,10 +33,10 @@
         <view class="entry-station-panel">
           <view class="entry-section-head">
             <view>
-              <h3>选择自提点</h3>
-              <p>{{ loadingStations ? '正在获取附近自提点' : `${availableCount} 个营业中自提点` }}</p>
+              <h3 class="uni-heading-3">选择自提点</h3>
+              <p class="uni-paragraph">{{ loadingStations ? '正在获取附近自提点' : `${availableCount} 个营业中自提点` }}</p>
             </view>
-            <em>下一步</em>
+            <em class="uni-inline-emphasis">下一步</em>
           </view>
           <view v-if="loadingStations" class="station-loading">正在加载附近自提点...</view>
           <view v-else-if="cityStations.length === 0" class="station-loading">当前城市暂无自提点</view>
@@ -44,17 +44,17 @@
             <button
               v-for="item in cityStations"
               :key="item.id"
-              class="entry-station"
+              class="uni-inline-bold entry-station"
               :class="{ active: item.id === state.station.id, abnormal: item.status !== 1 }"
               @click="select(item)"
             >
-              <span>
-                <b>{{ item.name }}</b>
-                <span>{{ item.address }}</span>
-                <span>{{ item.distance || '附近' }} · 提货 {{ item.deliveryTime || item.businessHours }}</span>
-                <span v-if="item.status !== 1">{{ item.abnormalReason }}</span>
+              <span class="uni-inline-text">
+                <b class="uni-inline-bold">{{ item.name }}</b>
+                <span class="uni-inline-text">{{ item.address }}</span>
+                <span class="uni-inline-text">{{ item.distance || '附近' }} · 提货 {{ item.deliveryTime || item.businessHours }}</span>
+                <span class="uni-inline-text" v-if="item.status !== 1">{{ item.abnormalReason }}</span>
               </span>
-              <em>{{ item.id === state.station.id ? '当前' : item.status === 1 ? '可选' : '暂不可选' }}</em>
+              <em class="uni-inline-emphasis">{{ item.id === state.station.id ? '当前' : item.status === 1 ? '可选' : '暂不可选' }}</em>
             </button>
           </view>
         </view>
@@ -74,7 +74,7 @@ import {
     type StationState,
     locateCurrentCity,
     navigateUser,
-    resetStationsToFallback,
+    clearStations,
     showUserToast,
     switchCurrentCity,
     switchStation,
@@ -110,13 +110,10 @@ async function loadStations() {
     try {
         const page = await pageStations({ pageNum: 1, pageSize: 100 }, { silent: true });
         const result = syncStationsFromApi(state, page?.list || []);
-        if (result.fallback) {
-            resetStationsToFallback(state);
-            console.info(result.message);
-        }
+        if (!state.stations.length) showUserToast(result.message, 'warn');
     } catch (error) {
-        resetStationsToFallback(state);
-        console.info('自提点接口不可用，使用默认服务范围');
+        const result = clearStations(state);
+        showUserToast(result.message, 'warn');
     } finally {
         loadingStations.value = false;
     }
@@ -181,25 +178,25 @@ async function loadStations() {
   margin-bottom: 20rpx;
 }
 
-.entry-section-head h3,
-.entry-section-head p {
+.entry-section-head .uni-heading-3,
+.entry-section-head .uni-paragraph {
   margin: 0;
 }
 
-.entry-section-head h3 {
+.entry-section-head .uni-heading-3 {
   color: #172033;
   font-size: 34rpx;
   line-height: 1.25;
 }
 
-.entry-section-head p {
+.entry-section-head .uni-paragraph {
   margin-top: 8rpx;
   color: #8f6b59;
   font-size: 26rpx;
   line-height: 1.4;
 }
 
-.entry-section-head em {
+.entry-section-head .uni-inline-emphasis {
   flex: 0 0 auto;
   min-height: 48rpx;
   padding: 0 16rpx;
@@ -296,7 +293,7 @@ async function loadStations() {
   box-shadow: 0 4rpx 14rpx rgba(126, 76, 49, 0.05);
 }
 
-.entry-station > span {
+.entry-station > .uni-inline-text {
   min-width: 0;
 }
 
@@ -314,12 +311,12 @@ async function loadStations() {
   opacity: 0.88;
 }
 
-.entry-station b,
-.entry-station span {
+.entry-station .uni-inline-bold,
+.entry-station .uni-inline-text {
   display: block;
 }
 
-.entry-station b {
+.entry-station .uni-inline-bold {
   overflow: hidden;
   color: #172033;
   font-size: 30rpx;
@@ -329,7 +326,7 @@ async function loadStations() {
   white-space: nowrap;
 }
 
-.entry-station span span {
+.entry-station .uni-inline-text .uni-inline-text {
   margin-top: 8rpx;
   overflow: hidden;
   color: #7b5f51;
@@ -339,7 +336,7 @@ async function loadStations() {
   white-space: nowrap;
 }
 
-.entry-station em {
+.entry-station .uni-inline-emphasis {
   flex: 0 0 auto;
   min-width: 82rpx;
   min-height: 44rpx;
@@ -356,7 +353,7 @@ async function loadStations() {
   white-space: nowrap;
 }
 
-.entry-station.abnormal em {
+.entry-station.abnormal .uni-inline-emphasis {
   color: #96887e;
   background: #eee7e2;
   border-color: #e2d7d0;

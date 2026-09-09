@@ -2,6 +2,7 @@ package com.mall.user.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.mall.common.domain.BaseEntity;
+import java.time.LocalDateTime;
 
 @TableName("sys_file_asset")
 public class SysFileAsset extends BaseEntity {
@@ -15,6 +16,11 @@ public class SysFileAsset extends BaseEntity {
     private String fileType;
     private Long uploaderAccountId;
     private Long status;
+    private String uploadRequestKey;
+    private String objectKey;
+    private String contentType;
+    private LocalDateTime uploadExpiresAt;
+    private String objectEtag;
 
     public String getFileNo() {
         return fileNo;
@@ -87,4 +93,15 @@ public class SysFileAsset extends BaseEntity {
     public void setStatus(final Long status) {
         this.status = status;
     }
+
+    public String getUploadRequestKey() { return uploadRequestKey; }
+    public void setUploadRequestKey(final String uploadRequestKey) { this.uploadRequestKey = uploadRequestKey; }
+    public String getObjectKey() { return objectKey; }
+    public void setObjectKey(final String objectKey) { this.objectKey = objectKey; }
+    public String getContentType() { return contentType; }
+    public void setContentType(final String contentType) { this.contentType = contentType; }
+    public LocalDateTime getUploadExpiresAt() { return uploadExpiresAt; }
+    public void setUploadExpiresAt(final LocalDateTime uploadExpiresAt) { this.uploadExpiresAt = uploadExpiresAt; }
+    public String getObjectEtag() { return objectEtag; }
+    public void setObjectEtag(final String objectEtag) { this.objectEtag = objectEtag; }
 }

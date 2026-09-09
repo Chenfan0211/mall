@@ -1,25 +1,12 @@
 package com.mall.api.user.vo;
 
 import com.mall.common.page.PageQuery;
-import jakarta.validation.constraints.NotNull;
-
 public class UserCartQueryVO extends PageQuery {
-
-    @NotNull(message = "用户ID不能为空")
-    private Long userId;
 
     private Long cityId;
     private Long stationId;
     private Long selectedFlag;
     private Long validStatus;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public Long getCityId() {
         return cityId;

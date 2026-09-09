@@ -17,6 +17,10 @@ public class AfterSaleDTO {
     private String applyReason;
     private BigDecimal refundAmount;
     private Long responsibilityType;
+    private String currentRefundNo;
+    private Long reservationConfirmStatus;
+    private String reservationConfirmFailReason;
+    private LocalDateTime reservationConfirmTime;
     private LocalDateTime createTime;
 
     public Long getId() {
@@ -113,6 +117,38 @@ public class AfterSaleDTO {
 
     public void setResponsibilityType(final Long responsibilityType) {
         this.responsibilityType = responsibilityType;
+    }
+
+    public String getCurrentRefundNo() {
+        return currentRefundNo;
+    }
+
+    public void setCurrentRefundNo(final String currentRefundNo) {
+        this.currentRefundNo = currentRefundNo;
+    }
+
+    public Long getReservationConfirmStatus() {
+        return reservationConfirmStatus;
+    }
+
+    public void setReservationConfirmStatus(final Long reservationConfirmStatus) {
+        this.reservationConfirmStatus = reservationConfirmStatus;
+    }
+
+    public String getReservationConfirmFailReason() {
+        return reservationConfirmFailReason;
+    }
+
+    public void setReservationConfirmFailReason(final String reservationConfirmFailReason) {
+        this.reservationConfirmFailReason = reservationConfirmFailReason;
+    }
+
+    public LocalDateTime getReservationConfirmTime() {
+        return reservationConfirmTime;
+    }
+
+    public void setReservationConfirmTime(final LocalDateTime reservationConfirmTime) {
+        this.reservationConfirmTime = reservationConfirmTime;
     }
 
     public LocalDateTime getCreateTime() {

@@ -1,12 +1,21 @@
+import {
+    buildAuthRequestUrl,
+    buildRequestCandidates,
+    normalizeApiBaseUrl
+} from './api-url.mjs';
+
 interface ApiResult<T> {
     code: string | number;
     message: string;
     data: T;
 }
 
-const DEFAULT_API_BASE_URL = '/api/user';
+const DEFAULT_API_BASE_URL = '/api';
 const RAW_API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
-const API_BASE_URL = normalizeApiBaseUrl(RAW_API_BASE_URL);
+const API_BASE_URL = normalizeApiBaseUrl(
+    RAW_API_BASE_URL,
+    import.meta.env.DEV && typeof window !== 'undefined'
+);
 const TOKEN_KEY = 'mall_user_h5_token';
 const REFRESH_TOKEN_KEY = 'mall_user_h5_refresh_token';
 
@@ -14,6 +23,21 @@ interface MallRequestOptions extends Omit<UniApp.RequestOptions, 'url' | 'data'>
     data?: UniApp.RequestOptions['data'];
     body?: UniApp.RequestOptions['data'];
     silent?: boolean;
+}
+
+/** 用户主体必须来自 Token；兼容旧页面调用时丢弃客户端 userId。 */
+function stripClientIdentity(value: unknown): unknown {
+    if (Array.isArray(value)) {
+        return value.map(stripClientIdentity);
+    }
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(
+            Object.entries(value as Record<string, unknown>)
+                .filter(([key]) => key !== 'userId')
+                .map(([key, item]) => [key, stripClientIdentity(item)])
+        );
+    }
+    return value;
 }
 
 export function getToken() {
@@ -27,11 +51,9 @@ export function setToken(token: string) {
 async function refreshToken() {
     const refresh = uni.getStorageSync(REFRESH_TOKEN_KEY) as string;
     if (!refresh) throw new Error('登录已过期');
-    const rawBase = String(import.meta.env.VITE_API_BASE_URL || '/api/user').replace(/\/+$/, '');
-    const authBase = rawBase.replace(/\/user$/i, '') || '/api';
     return new Promise<string>((resolve, reject) => {
         uni.request({
-            url: `${authBase}/auth/refresh`,
+            url: buildAuthRequestUrl(RAW_API_BASE_URL, '/auth/refresh'),
             method: 'POST',
             data: { refreshToken: refresh },
             header: { 'Content-Type': 'application/json' },
@@ -51,63 +73,15 @@ async function refreshToken() {
     });
 }
 
-function normalizeApiBaseUrl(baseUrl: string) {
-    if (import.meta.env.DEV && typeof window !== 'undefined' && /^https?:\/\//i.test(baseUrl)) {
-        try {
-            const parsed = new URL(baseUrl);
-            return parsed.pathname.replace(/\/+$/, '') || '/api';
-        } catch {
-            return '/api';
-        }
-    }
-    return baseUrl || '/api';
-}
-
-function buildRequestUrlWithBase(baseUrl: string, url: string) {
-    const path = url.startsWith('/') ? url : `/${url}`;
-    const normalizedPath = /\/(?:api\/)?user$/i.test(baseUrl) && path.startsWith('/user/')
-        ? path.slice('/user'.length)
-        : path;
-    return `${baseUrl}${normalizedPath}`;
-}
-
-function buildApiFallbackBaseUrl() {
-    if (!/\/user$/i.test(API_BASE_URL)) {
-        return '';
-    }
-    if (API_BASE_URL === '/user') {
-        return '/api/user';
-    }
-    try {
-        const parsed = new URL(RAW_API_BASE_URL);
-        if (/\/user\/?$/i.test(parsed.pathname)) {
-            return `${parsed.origin}/api/user`;
-        }
-    } catch {
-        return '';
-    }
-    return '';
-}
-
-function buildRequestCandidates(url: string) {
-    const urls = [buildRequestUrlWithBase(API_BASE_URL, url)];
-    const fallbackBaseUrl = buildApiFallbackBaseUrl();
-    if (fallbackBaseUrl) {
-        const fallbackUrl = buildRequestUrlWithBase(fallbackBaseUrl, url);
-        if (!urls.includes(fallbackUrl)) {
-            urls.push(fallbackUrl);
-        }
-    }
-    return urls;
-}
-
 export function buildUserApiRequestUrl(url: string) {
-    return buildRequestCandidates(url)[0];
+    return buildRequestCandidates(API_BASE_URL, RAW_API_BASE_URL, url)[0];
 }
 
 export function request<T>(url: string, options: MallRequestOptions = {}): Promise<T> {
     const { silent, body, ...requestOptions } = options;
-    const requestUrls = buildRequestCandidates(url);
+    const requestUrls = buildRequestCandidates(API_BASE_URL, RAW_API_BASE_URL, url)
+        .map((candidate) => candidate.replace(/([?&])userId=[^&]*&?/gi, '$1').replace(/[?&]$/, ''));
+    const requestData = stripClientIdentity(requestOptions.data ?? body);
     return new Promise((resolve, reject) => {
         const attempt = (index: number, refreshed = false) => {
             const requestUrl = requestUrls[index];
@@ -115,7 +89,7 @@ export function request<T>(url: string, options: MallRequestOptions = {}): Promi
             uni.request({
                 ...requestOptions,
                 url: requestUrl,
-                data: requestOptions.data ?? body,
+                data: requestData,
                 header: {
                     'Content-Type': 'application/json',
                     ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),

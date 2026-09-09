@@ -7,7 +7,7 @@ import com.mall.api.user.vo.UserHomeQueryVO;
 
 public interface UserHomeService {
 
-    UserHomeDTO getHome(UserHomeQueryVO query);
+    UserHomeDTO getHome(Long userId, UserHomeQueryVO query);
 
     UserHomeAssetDTO getHomeAssets(UserHomeAssetQueryVO query);
 }

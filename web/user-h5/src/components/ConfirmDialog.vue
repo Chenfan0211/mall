@@ -4,7 +4,7 @@
       <text class="dialog-title">{{ title }}</text>
       <text class="dialog-sub">{{ content }}</text>
       <view class="dialog-actions">
-        <button class="plain" @click="$emit('cancel')">{{ cancelText || '取消' }}</button>
+        <button class="uni-inline-bold plain" @click="$emit('cancel')">{{ cancelText || '取消' }}</button>
         <button :class="danger ? 'danger' : 'primary'" @click="$emit('confirm')">{{ confirmText || '确认' }}</button>
       </view>
     </view>

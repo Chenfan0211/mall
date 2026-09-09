@@ -1,0 +1,5 @@
+mall:
+  internal-auth:
+    caller-secrets:
+      mall-user: ${MALL_INTERNAL_AUTH_MALL_USER_SECRET}
+      mall-operation-support: ${MALL_INTERNAL_AUTH_OPERATION_SUPPORT_SECRET}

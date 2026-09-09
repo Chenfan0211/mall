@@ -78,4 +78,23 @@ public class AccountServiceImpl implements AccountService {
         }
         return account;
     }
+
+    @Override
+    public SysAccount findEnabledAccountForSubject(final Long subjectType, final Long subjectId,
+            final String portalCode) {
+        if (subjectType == null || subjectId == null || !StringUtils.hasText(portalCode)) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "登录主体和登录端不能为空");
+        }
+        final SysAccount account = accountMapper.selectOne(new LambdaQueryWrapper<SysAccount>()
+                .eq(SysAccount::getSubjectType, subjectType)
+                .eq(SysAccount::getSubjectId, subjectId)
+                .eq(SysAccount::getLoginPortalCode, portalCode));
+        if (account == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "用户登录主体不存在");
+        }
+        if (!ACCOUNT_STATUS_ENABLED.equals(account.getStatus())) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN, "账号已禁用或锁定");
+        }
+        return account;
+    }
 }

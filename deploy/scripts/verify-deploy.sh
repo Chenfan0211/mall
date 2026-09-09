@@ -42,40 +42,56 @@ all_services=(
   mall-elasticsearch
   mall-minio
   mall-xxl-job
-  mall-auth
-  mall-system
-  mall-operation
-  mall-product
-  mall-sale
+  mall-auth-system
+  mall-operation-support
+  mall-catalog
   mall-trade
-  mall-payment
-  mall-aftersale
+  mall-settlement
   mall-supplier
-  mall-finance
   mall-wms
   mall-station
-  mall-user
-  mall-job
+  mall-user-app
   mall-gateway
   mall-nginx
 )
 
 backend_services=(
+  mall-auth-system
+  mall-operation-support
+  mall-catalog
+  mall-trade
+  mall-settlement
+  mall-supplier
+  mall-wms
+  mall-station
+  mall-user-app
+  mall-gateway
+)
+
+legacy_backend_services=(
   mall-auth
   mall-system
   mall-operation
+  mall-report
+  mall-notify
+  mall-job
   mall-product
   mall-sale
-  mall-trade
+  mall-content
   mall-payment
   mall-aftersale
-  mall-supplier
   mall-finance
-  mall-wms
-  mall-station
   mall-user
-  mall-job
-  mall-gateway
+)
+
+gateway_route_paths=(
+  /api/auth/password-login
+  /api/system/dicts
+  /api/product/products
+  /api/trade/orders
+  /api/payment/trades
+  /api/wms/inbounds
+  /api/user/home
 )
 
 fail_check() {
@@ -97,6 +113,40 @@ run_check() {
   else
     fail_check "${name}"
   fi
+}
+
+check_gateway_route() {
+  local path="$1"
+  local status
+  status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1${path}" || true)"
+  case "${status}" in
+    000|500|501|502|503|504)
+      return 1
+      ;;
+    *)
+      echo "HTTP ${status}: ${path}"
+      return 0
+      ;;
+  esac
+}
+
+wait_for_gateway_routes() {
+  local deadline
+  deadline=$((SECONDS + VERIFY_TIMEOUT_SECONDS))
+  while [ "${SECONDS}" -lt "${deadline}" ]; do
+    local pending=0
+    local path
+    for path in "${gateway_route_paths[@]}"; do
+      if ! check_gateway_route "${path}" >/dev/null; then
+        pending=$((pending + 1))
+      fi
+    done
+    if [ "${pending}" -eq 0 ]; then
+      return 0
+    fi
+    sleep "${VERIFY_INTERVAL_SECONDS}"
+  done
+  return 1
 }
 
 service_state() {
@@ -204,6 +254,14 @@ for service in "${backend_services[@]}"; do
   fi
 done
 
+for service in "${legacy_backend_services[@]}"; do
+  if docker inspect "${service}" >/dev/null 2>&1; then
+    fail_check "legacy backend container ${service} still exists" "${service}"
+  else
+    echo "PASS: legacy backend container ${service} is absent"
+  fi
+done
+
 run_check "mysql ping" "${COMPOSE[@]}" exec -T mall-mysql mysqladmin ping -uroot -p"${MYSQL_ROOT_PASSWORD}"
 run_check "redis ping" "${COMPOSE[@]}" exec -T mall-redis redis-cli -a "${REDIS_PASSWORD}" ping
 run_check "nacos console" curl -fsS "http://127.0.0.1:8848/nacos/"
@@ -211,6 +269,14 @@ run_check "elasticsearch http" curl -fsS "http://127.0.0.1:9200/"
 run_check "minio live health" curl -fsS "http://127.0.0.1:9000/minio/health/live"
 run_check "xxl-job admin" curl -fsS "http://127.0.0.1:8080/xxl-job-admin/"
 run_check "nginx config" "${COMPOSE[@]}" exec -T mall-nginx nginx -t
+
+echo "Waiting for gateway routes to become reachable..."
+if ! wait_for_gateway_routes; then
+  echo "Gateway routes did not all become reachable within ${VERIFY_TIMEOUT_SECONDS}s; recording individual failures."
+fi
+for path in "${gateway_route_paths[@]}"; do
+  run_check "gateway route ${path}" check_gateway_route "${path}"
+done
 
 for path in /admin/ /wms/ /user/ /workbench/ /warehouse/; do
   run_check "public page ${path}" curl -fsS "http://127.0.0.1${path}"

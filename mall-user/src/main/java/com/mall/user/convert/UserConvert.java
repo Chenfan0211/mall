@@ -4,7 +4,6 @@ import com.mall.api.aftersale.dto.AfterSaleDTO;
 import com.mall.api.aftersale.dto.AfterSaleItemDTO;
 import com.mall.api.product.dto.CategoryDTO;
 import com.mall.api.product.dto.ProductDTO;
-import com.mall.api.payment.dto.PaymentTradeDTO;
 import com.mall.api.trade.dto.FulfillmentTrackDTO;
 import com.mall.api.trade.dto.OrderDTO;
 import com.mall.api.trade.dto.OrderItemDTO;
@@ -42,8 +41,6 @@ public interface UserConvert {
     OrderDTO toOrderDTO(OrdOrder entity);
 
     OrderItemDTO toOrderItemDTO(OrdOrderItem entity);
-
-    PaymentTradeDTO toPaymentTradeDTO(PayTrade entity);
 
     FulfillmentTrackDTO toFulfillmentTrackDTO(OrdFulfillmentTrack entity);
 

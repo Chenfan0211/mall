@@ -3,21 +3,21 @@
     <view class="review-hero">
       <view class="review-nav">
         <button @click="goBack">‹</button>
-        <b>买家评价（{{ reviewStats.commentCount || 0 }}）</b>
-        <span>••• ◎</span>
+        <b class="uni-inline-bold">买家评价（{{ reviewStats.commentCount || 0 }}）</b>
+        <span class="uni-inline-text">••• ◎</span>
       </view>
       <view class="review-stats">
         <view class="review-rate-main">
-          <strong>{{ goodRate }}<small>%</small></strong>
-          <span>好评率</span>
+          <strong class="uni-strong-text">{{ goodRate }}<small class="uni-small-text">%</small></strong>
+          <span class="uni-inline-text">好评率</span>
         </view>
         <view class="review-metric">
-          <b>{{ reviewStats.commentCount || 0 }}</b>
-          <span>评价数</span>
+          <b class="uni-inline-bold">{{ reviewStats.commentCount || 0 }}</b>
+          <span class="uni-inline-text">评价数</span>
         </view>
         <view class="review-metric">
-          <b>{{ reviewStats.imageReviewCount || 0 }}</b>
-          <span>有图评价</span>
+          <b class="uni-inline-bold">{{ reviewStats.imageReviewCount || 0 }}</b>
+          <span class="uni-inline-text">有图评价</span>
         </view>
       </view>
     </view>
@@ -30,8 +30,8 @@
       </view>
       <view v-if="reviewTags.length" class="review-tag-grid">
         <button v-for="item in reviewTags" :key="item.label">
-          <span>{{ item.label }}</span>
-          <em>{{ item.count }}</em>
+          <span class="uni-inline-text">{{ item.label }}</span>
+          <em class="uni-inline-emphasis">{{ item.count }}</em>
         </button>
       </view>
     </view>
@@ -41,23 +41,23 @@
 
       <view v-for="item in reviews" :key="item.id" class="detail-review-card">
         <view class="detail-review-head">
-          <span class="detail-review-user">评价记录 <span class="detail-stars">{{ stars(item.score) }}</span></span>
-          <span>{{ item.createTime || '刚刚' }}</span>
+          <span class="uni-inline-text detail-review-user">评价记录 <span class="uni-inline-text detail-stars">{{ stars(item.score) }}</span></span>
+          <span class="uni-inline-text">{{ item.createTime || '刚刚' }}</span>
         </view>
-        <p>{{ item.content }}</p>
+        <p class="uni-paragraph">{{ item.content }}</p>
         <view v-if="reviewImages(item).length" class="detail-review-images">
           <button
             v-for="image in reviewImages(item)"
             :key="image"
-            class="detail-review-img"
+            class="uni-inline-bold detail-review-img"
             :style="backgroundImageStyle(image)"
             aria-label="查看评价图片"
             @click="previewImage(image)"
           />
         </view>
         <view class="detail-review-head review-foot">
-          <span>用户 {{ item.userId }}</span>
-          <span>{{ item.score >= 5 ? '非常满意' : item.score >= 4 ? '满意' : '需要跟进' }}</span>
+          <span class="uni-inline-text">用户 {{ item.userId }}</span>
+          <span class="uni-inline-text">{{ item.score >= 5 ? '非常满意' : item.score >= 4 ? '满意' : '需要跟进' }}</span>
         </view>
       </view>
 
@@ -268,7 +268,7 @@ onMounted(() => {
   border: 0;
 }
 
-.review-nav b {
+.review-nav .uni-inline-bold {
   overflow: hidden;
   color: #172033;
   font-size: 34rpx;
@@ -278,7 +278,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.review-nav span {
+.review-nav .uni-inline-text {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -321,24 +321,24 @@ onMounted(() => {
   border-left: 1rpx solid rgba(216, 34, 54, 0.1);
 }
 
-.review-rate-main strong,
-.review-metric b {
+.review-rate-main .uni-strong-text,
+.review-metric .uni-inline-bold {
   color: #d82236;
   font-size: 34rpx;
   font-weight: 900;
   line-height: 1;
 }
 
-.review-rate-main strong {
+.review-rate-main .uni-strong-text {
   font-size: 68rpx;
 }
 
-.review-rate-main small {
+.review-rate-main .uni-small-text {
   font-size: 25rpx;
 }
 
-.review-rate-main span,
-.review-metric span {
+.review-rate-main .uni-inline-text,
+.review-metric .uni-inline-text {
   color: #8c6a58;
   font-size: 26rpx;
   font-weight: 800;
@@ -422,7 +422,7 @@ onMounted(() => {
   box-shadow: 0 6rpx 16rpx rgba(16, 24, 40, 0.08);
 }
 
-.review-tag-grid em {
+.review-tag-grid .uni-inline-emphasis {
   margin-left: 6rpx;
   font-style: normal;
 }
@@ -467,7 +467,7 @@ onMounted(() => {
   color: #f59e0b;
 }
 
-.detail-review-card p {
+.detail-review-card .uni-paragraph {
   margin: 0;
   color: #172033;
   font-size: 26rpx;

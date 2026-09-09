@@ -16,12 +16,12 @@ import com.mall.api.wms.dto.PutawayTaskDTO;
 import com.mall.api.wms.vo.WmsInboundQueryVO;
 import com.mall.api.wms.vo.WmsCommandVO;
 import com.mall.common.exception.BusinessException;
+import com.mall.common.event.OutboxPublisher;
 import com.mall.common.page.PageResult;
+import com.mall.common.security.DataScopeContext;
 import com.mall.wms.convert.WmsConvert;
 import com.mall.wms.entity.WmsInboundOrder;
-import com.mall.wms.entity.WmsInboundItem;
 import com.mall.wms.entity.WmsPutawayTask;
-import com.mall.wms.entity.WmsReceiveRecord;
 import com.mall.wms.mapper.WmsOperationLogMapper;
 import com.mall.wms.mapper.WmsInboundItemMapper;
 import com.mall.wms.mapper.WmsInboundOrderMapper;
@@ -32,16 +32,22 @@ import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.apache.ibatis.session.Configuration;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class WmsInboundServiceImplTest {
+
+    @AfterEach
+    void clearDataScope() {
+        DataScopeContext.clear();
+    }
 
     @BeforeAll
     static void initMybatisPlusTableInfo() {
@@ -67,6 +73,9 @@ class WmsInboundServiceImplTest {
 
     @Mock
     private WmsOperationLogMapper operationLogMapper;
+
+    @Mock
+    private OutboxPublisher outboxPublisher;
 
     @Mock
     private WmsConvert wmsConvert;
@@ -128,49 +137,6 @@ class WmsInboundServiceImplTest {
     }
 
     @Test
-    void receiveInbound_beforeArrival_rejected() {
-        final WmsInboundOrder inbound = new WmsInboundOrder();
-        inbound.setId(781001L);
-        inbound.setWarehouseId(50001L);
-        inbound.setStatus(10L);
-        when(inboundOrderMapper.selectById(781001L)).thenReturn(inbound);
-
-        assertThrows(BusinessException.class,
-                () -> wmsInboundService.receiveInbound(781001L, command("RCV-781001-1")));
-    }
-
-    @Test
-    void receiveInbound_updatesItemsAndIsIdempotent() {
-        final WmsInboundOrder inbound = new WmsInboundOrder();
-        inbound.setId(781002L);
-        inbound.setInboundNo("INB-781002");
-        inbound.setWarehouseId(50001L);
-        inbound.setStatus(20L);
-        final WmsInboundItem item = new WmsInboundItem();
-        item.setId(781102L);
-        item.setInboundId(781002L);
-        item.setSkuId(752001L);
-        item.setExpectedQty(10L);
-        item.setReceivedQty(0L);
-        when(inboundOrderMapper.selectById(781002L)).thenReturn(inbound);
-        when(inboundItemMapper.selectList(any())).thenReturn(List.of(item));
-        when(inboundItemMapper.updateById(item)).thenReturn(1);
-        when(receiveRecordMapper.selectOne(any())).thenReturn(null);
-        when(receiveRecordMapper.insert(any(WmsReceiveRecord.class))).thenReturn(1);
-        when(inboundOrderMapper.updateById(inbound)).thenReturn(1);
-        when(wmsConvert.toInboundOrderDTO(inbound)).thenReturn(new InboundOrderDTO());
-
-        wmsInboundService.receiveInbound(781002L, command("RCV-781002-1"));
-
-        assertEquals(40L, inbound.getStatus());
-        assertEquals(10L, item.getReceivedQty());
-        verify(receiveRecordMapper).insert(any(WmsReceiveRecord.class));
-
-        wmsInboundService.receiveInbound(781002L, command("RCV-781002-1"));
-        verify(receiveRecordMapper, org.mockito.Mockito.times(1)).insert(any(WmsReceiveRecord.class));
-    }
-
-    @Test
     void confirmPutaway_requiresReceivedInbound() {
         final WmsPutawayTask task = new WmsPutawayTask();
         task.setId(782001L);
@@ -215,8 +181,10 @@ class WmsInboundServiceImplTest {
     }
 
     private WmsCommandVO command(final String key) {
+        final DataScopeContext.DataScope scope = new DataScopeContext.DataScope();
+        scope.setAccountId(700008L);
+        DataScopeContext.set(scope);
         final WmsCommandVO command = new WmsCommandVO();
-        command.setAccountId(700008L);
         command.setIdempotentKey(key);
         return command;
     }

@@ -8,9 +8,6 @@ import jakarta.validation.constraints.Size;
 
 public class UserCommentSubmitVO {
 
-    @NotNull(message = "用户ID不能为空")
-    private Long userId;
-
     @NotNull(message = "订单商品ID不能为空")
     private Long orderItemId;
 
@@ -24,14 +21,6 @@ public class UserCommentSubmitVO {
     private String content;
 
     private String imageJson;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public Long getOrderItemId() {
         return orderItemId;

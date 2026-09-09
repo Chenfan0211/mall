@@ -11,6 +11,8 @@ import com.mall.api.trade.dto.OrderDTO;
 import com.mall.common.page.PageResult;
 import com.mall.common.web.GlobalExceptionHandler;
 import com.mall.trade.service.OrderService;
+import com.mall.trade.service.OrderCommandService;
+import com.mall.trade.service.OrderDeliveryConfirmationService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,12 @@ class OrderControllerTest {
 
     @MockBean
     private OrderService orderService;
+
+    @MockBean
+    private OrderCommandService orderCommandService;
+
+    @MockBean
+    private OrderDeliveryConfirmationService orderDeliveryConfirmationService;
 
     @Test
     void pageOrders_success() throws Exception {

@@ -576,7 +576,7 @@ export function pageStationLeaves(query: Record<string, string | number | undefi
             search.set(key, String(value));
         }
     });
-    return request<PageResult<StationLeaveDTO>>(`/station/base/leaves?${search.toString()}`);
+    return request<PageResult<StationLeaveDTO>>(`/station/management/leaves?${search.toString()}`);
 }
 
 export function pageSupplierProfiles(query: Record<string, string | number | undefined>) {
@@ -617,6 +617,14 @@ export function pageWithdraws(query: Record<string, string | number | undefined>
         }
     });
     return request<PageResult<WithdrawApplyDTO>>(`/finance/withdraws?${search.toString()}`);
+}
+
+export interface FinanceCapabilitiesDTO {
+    payoutEnabled: boolean;
+}
+
+export function getFinanceCapabilities() {
+    return request<FinanceCapabilitiesDTO>('/finance/capabilities');
 }
 
 export function auditWithdraw(id: number, approved: boolean, remark?: string) {

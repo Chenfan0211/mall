@@ -11,6 +11,8 @@ import com.mall.api.auth.dto.LoginDTO;
 import com.mall.api.auth.vo.PasswordLoginVO;
 import com.mall.api.system.dto.AccountDTO;
 import com.mall.auth.service.AuthService;
+import com.mall.auth.service.WechatLoginService;
+import com.mall.common.security.LoginTokenCodec;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.result.CommonErrorCode;
 import com.mall.common.web.GlobalExceptionHandler;
@@ -37,6 +39,12 @@ class AuthControllerTest {
 
     @MockBean
     private AuthService authService;
+
+    @MockBean
+    private WechatLoginService wechatLoginService;
+
+    @MockBean
+    private LoginTokenCodec loginTokenCodec;
 
     @Test
     void passwordLogin_success() throws Exception {
@@ -96,5 +104,13 @@ class AuthControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("401"))
                 .andExpect(jsonPath("$.message").value("账号或密码错误"));
+    }
+
+    @Test
+    void logout_invalidAccessToken_returnsUnauthorizedInsteadOfSuccess() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")
+                        .header("Authorization", "Bearer invalid-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("401"));
     }
 }

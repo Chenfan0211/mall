@@ -1,3 +1,4 @@
+-- MALL-MIGRATION-BEGIN: 2026-08-31-mall-schema-v1
 -- ============================
 -- 模块：系统权限与基础配置
 -- 操作类型：建表
@@ -15,7 +16,7 @@ CREATE TABLE IF NOT EXISTS sys_account (
   password_hash VARCHAR(255) DEFAULT NULL COMMENT '密码哈希',
   account_type BIGINT NOT NULL COMMENT '账号类型 1员工 2供应商 3仓库 4角色工作台',
   login_portal_code VARCHAR(32) NOT NULL COMMENT '登录端 admin/wms-admin/warehouse-h5/role-workbench-h5',
-  subject_type BIGINT NOT NULL COMMENT '默认主体类型 1员工 2供应商 3仓库人员 4自提点 5团长',
+  subject_type BIGINT NOT NULL COMMENT '默认主体类型 1员工 2供应商 3仓库人员 4自提点 5团长 6用户',
   subject_id BIGINT DEFAULT NULL COMMENT '主体ID',
   status BIGINT NOT NULL DEFAULT 1 COMMENT '状态 1启用 2禁用 3锁定',
   last_login_time DATETIME DEFAULT NULL COMMENT '最近登录时间',
@@ -34,7 +35,7 @@ CREATE TABLE IF NOT EXISTS sys_account (
 CREATE TABLE IF NOT EXISTS sys_account_subject (
   id BIGINT NOT NULL COMMENT '主键',
   account_id BIGINT NOT NULL COMMENT '账号ID',
-  subject_type BIGINT NOT NULL COMMENT '主体类型 1员工 2供应商 3仓库人员 4自提点 5团长',
+  subject_type BIGINT NOT NULL COMMENT '主体类型 1员工 2供应商 3仓库人员 4自提点 5团长 6用户',
   subject_id BIGINT NOT NULL COMMENT '主体ID',
   subject_name_snapshot VARCHAR(128) DEFAULT NULL COMMENT '主体名称快照',
   default_flag BIGINT NOT NULL DEFAULT 0 COMMENT '是否默认主体 0否 1是',
@@ -359,6 +360,7 @@ CREATE TABLE IF NOT EXISTS usr_user (
 CREATE TABLE IF NOT EXISTS usr_pickup_person (
   id BIGINT NOT NULL COMMENT '主键',
   user_id BIGINT NOT NULL COMMENT '用户ID',
+  idempotent_key VARCHAR(128) DEFAULT NULL COMMENT '用户售后申请幂等键',
   pickup_name VARCHAR(64) NOT NULL COMMENT '提货人姓名',
   pickup_mobile VARCHAR(32) NOT NULL COMMENT '提货人手机号',
   default_flag BIGINT NOT NULL DEFAULT 0 COMMENT '是否默认 0否 1是',
@@ -924,6 +926,7 @@ CREATE TABLE IF NOT EXISTS afs_after_sale (
   is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
   PRIMARY KEY (id),
   UNIQUE KEY uk_afs_after_sale_no (after_sale_no),
+  UNIQUE KEY uk_afs_after_sale_user_idempotent (user_id, idempotent_key),
   KEY idx_afs_after_sale_order (order_id, status),
   KEY idx_afs_after_sale_city (city_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='售后单表';
@@ -1093,6 +1096,7 @@ CREATE TABLE IF NOT EXISTS pur_purchase_item (
   purchase_qty BIGINT NOT NULL COMMENT '采购数量',
   received_qty BIGINT NOT NULL DEFAULT 0 COMMENT '实收数量',
   rejected_qty BIGINT NOT NULL DEFAULT 0 COMMENT '拒收数量',
+  shortage_qty BIGINT NOT NULL DEFAULT 0 COMMENT '供应商反馈缺货数量',
   purchase_price DECIMAL(16,4) NOT NULL COMMENT '采购价',
   status BIGINT NOT NULL DEFAULT 1 COMMENT '状态 1有效 2关闭',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -1111,11 +1115,13 @@ CREATE TABLE IF NOT EXISTS pur_purchase_audit_log (
   after_status BIGINT NOT NULL COMMENT '变更后状态',
   audit_account_id BIGINT NOT NULL COMMENT '审核账号ID',
   audit_remark VARCHAR(500) DEFAULT NULL COMMENT '审核意见',
+  idempotent_key VARCHAR(128) DEFAULT NULL COMMENT '幂等键',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
   PRIMARY KEY (id),
-  KEY idx_pur_audit_purchase (purchase_id, create_time)
+  KEY idx_pur_audit_purchase (purchase_id, create_time),
+  UNIQUE KEY uk_pur_audit_idempotent (purchase_id, idempotent_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='采购审核日志表';
 
 CREATE TABLE IF NOT EXISTS pur_delivery_order (
@@ -1131,11 +1137,13 @@ CREATE TABLE IF NOT EXISTS pur_delivery_order (
   contact_mobile VARCHAR(32) DEFAULT NULL COMMENT '送货联系电话',
   vehicle_no VARCHAR(64) DEFAULT NULL COMMENT '车辆号',
   status BIGINT NOT NULL COMMENT '状态 10待送货 20送货中 30已到仓 40已收货 50关闭',
+  idempotent_key VARCHAR(128) DEFAULT NULL COMMENT '最近一次提交幂等键',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
   PRIMARY KEY (id),
   UNIQUE KEY uk_pur_delivery_no (delivery_no),
+  UNIQUE KEY uk_pur_delivery_idempotent (idempotent_key),
   KEY idx_pur_delivery_purchase (purchase_id, status),
   KEY idx_pur_delivery_supplier (supplier_id, status),
   KEY idx_pur_delivery_warehouse (warehouse_id, status)
@@ -1295,6 +1303,8 @@ CREATE TABLE IF NOT EXISTS wms_inbound_order (
 CREATE TABLE IF NOT EXISTS wms_inbound_item (
   id BIGINT NOT NULL COMMENT '主键',
   inbound_id BIGINT NOT NULL COMMENT '入库单ID',
+  delivery_item_id BIGINT DEFAULT NULL COMMENT '送货明细ID',
+  purchase_item_id BIGINT DEFAULT NULL COMMENT '采购明细ID',
   sku_id BIGINT NOT NULL COMMENT 'SKU ID',
   supplier_id BIGINT DEFAULT NULL COMMENT '供应商ID',
   expected_qty BIGINT NOT NULL COMMENT '应收数量',
@@ -1310,7 +1320,9 @@ CREATE TABLE IF NOT EXISTS wms_inbound_item (
   is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
   PRIMARY KEY (id),
   KEY idx_wms_inbound_item_order (inbound_id),
-  KEY idx_wms_inbound_item_sku (sku_id)
+  KEY idx_wms_inbound_item_sku (sku_id),
+  KEY idx_wms_inbound_item_delivery (delivery_item_id),
+  KEY idx_wms_inbound_item_purchase (purchase_item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='WMS入库明细表';
 
 CREATE TABLE IF NOT EXISTS wms_receive_record (
@@ -1760,6 +1772,8 @@ CREATE TABLE IF NOT EXISTS fin_split_flow (
   split_status BIGINT NOT NULL COMMENT '分账状态 10待分账 20处理中 30成功 40失败',
   fail_reason VARCHAR(500) DEFAULT NULL COMMENT '失败原因',
   idempotent_key VARCHAR(128) NOT NULL COMMENT '幂等键',
+  retry_count INT NOT NULL DEFAULT 0 COMMENT '失败分账恢复重试次数',
+  last_retry_key VARCHAR(128) NULL COMMENT '最近分账恢复请求幂等键',
   create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
@@ -1826,6 +1840,24 @@ CREATE TABLE IF NOT EXISTS fin_supplier_settlement (
   UNIQUE KEY uk_fin_supplier_settlement_no (settlement_no),
   KEY idx_fin_supplier_settlement_supplier (supplier_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='供应商结算单表';
+
+CREATE TABLE IF NOT EXISTS fin_supplier_inbound_basis (
+  id BIGINT NOT NULL,
+  delivery_id BIGINT NOT NULL,
+  inbound_id BIGINT NULL,
+  delivery_item_id BIGINT NULL,
+  purchase_item_id BIGINT NULL,
+  received_qty BIGINT NOT NULL DEFAULT 0,
+  rejected_qty BIGINT NOT NULL DEFAULT 0,
+  idempotent_key VARCHAR(128) NOT NULL,
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  is_deleted BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_fin_inbound_basis_delivery_key (delivery_id, delivery_item_id, idempotent_key),
+  KEY idx_fin_inbound_basis_delivery_item (delivery_item_id, purchase_item_id),
+  KEY idx_fin_inbound_basis_inbound (inbound_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='供应商收货结算依据';
 
 CREATE TABLE IF NOT EXISTS fin_reconciliation_batch (
   id BIGINT NOT NULL COMMENT '主键',
@@ -2989,6 +3021,35 @@ WHERE account_no LIKE 'ACC_TEST_%'
 
 -- ----------------------------
 -- 操作类型：初始化
+-- 涉及表：sys_account, sys_account_subject
+-- 日期：2026-08-29
+-- 操作人：codex
+-- 用途说明：补充用户端真实登录账号，并绑定 usr_user 主体，避免登录后串用默认用户数据
+-- ----------------------------
+INSERT INTO sys_account
+(id, account_no, username, mobile, password_hash, account_type, login_portal_code, subject_type, subject_id, status, last_login_time, last_login_ip, remark, create_time, update_time, is_deleted)
+VALUES
+(740010, 'ACC_TEST_USER_H5', 'test_user', '13800004001', '$2a$10$oxgynGL/z8Bad5ExH/or0eNrsHypVvBIttfG7BaymYuYhBint5Rhy', 5, 'user-h5', 6, 740001, 1, NULL, NULL, '用户端 H5 测试账号', NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE
+account_no = VALUES(account_no),
+mobile = VALUES(mobile),
+password_hash = VALUES(password_hash),
+account_type = VALUES(account_type),
+login_portal_code = VALUES(login_portal_code),
+subject_type = VALUES(subject_type),
+subject_id = VALUES(subject_id),
+status = VALUES(status),
+remark = VALUES(remark),
+update_time = NOW(),
+is_deleted = 0;
+
+INSERT IGNORE INTO sys_account_subject
+(id, account_id, subject_type, subject_id, subject_name_snapshot, default_flag, status, create_time, update_time, is_deleted)
+VALUES
+(740011, 740010, 6, 740001, '测试用户正常', 1, 1, NOW(), NOW(), 0);
+
+-- ----------------------------
+-- 操作类型：初始化
 -- 涉及表：sys_role_button
 -- 日期：2026-06-24
 -- 操作人：codex
@@ -3614,7 +3675,9 @@ VALUES
 (701479, 23001, 'user-mini-h5', 'user:order', 'submit', '提交用户订单', 2, 1, NOW(), NOW(), 0),
 (701480, 23001, 'user-mini-h5', 'user:order', 'cancel', '取消未支付订单', 2, 1, NOW(), NOW(), 0),
 (701481, 23001, 'user-mini-h5', 'user:payment', 'create', '创建用户支付单', 2, 1, NOW(), NOW(), 0),
-(701482, 23001, 'user-mini-h5', 'user:aftersale', 'apply', '提交用户售后申请', 2, 1, NOW(), NOW(), 0);
+(701482, 23001, 'user-mini-h5', 'user:aftersale', 'apply', '提交用户售后申请', 2, 1, NOW(), NOW(), 0),
+(701483, 23001, 'user-h5', 'user:file', 'upload', '上传用户图片', 2, 1, NOW(), NOW(), 0),
+(701484, 23001, 'user-mini-h5', 'user:file', 'read', '查看用户图片', 1, 1, NOW(), NOW(), 0);
 
 -- ----------------------------
 -- 操作类型：修正
@@ -7096,7 +7159,7 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- 日期：2026-07-05
 -- 操作人：codex
 -- 用途说明：订单评价和售后申请图片上传复用 sys_file_asset 记录文件元数据，不新增文件表。
--- 配置说明：mall-user 使用 mall.user.upload.root 指定本地图片落盘目录，默认 uploads/user-h5。
+-- 配置说明：mall-user 使用 MinIO 预签名 POST 直传，服务端校验对象元数据后激活文件资产。
 -- 业务类型：USER_REVIEW_IMAGE=订单评价图片，USER_AFTERSALE_PROOF=售后凭证图片。
 
 -- ---------------------------------------------------------------------
@@ -7869,3 +7932,1414 @@ VALUES
 (903014, 21001, 'wms-admin', 'wms_inventory', 'stock_freeze', '库存冻结调整', 2, 1, NOW(), NOW(), 0);
 
 SET FOREIGN_KEY_CHECKS = 1;
+-- 2026-08-07 活动运营读取接口所需活动主表；发布商品仍使用 sale_activity_publish_item。
+CREATE TABLE IF NOT EXISTS sale_activity (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  activity_no VARCHAR(64) NOT NULL COMMENT '活动编号',
+  activity_code VARCHAR(64) NOT NULL COMMENT '活动编码',
+  activity_name VARCHAR(128) NOT NULL COMMENT '活动名称',
+  activity_type BIGINT NOT NULL COMMENT '活动类型 1Banner 2活动入口 3专题页',
+  position_code VARCHAR(64) NOT NULL COMMENT '运营位置编码',
+  cover_asset_id BIGINT DEFAULT NULL COMMENT '封面文件ID',
+  start_time DATETIME DEFAULT NULL COMMENT '开始时间',
+  end_time DATETIME DEFAULT NULL COMMENT '结束时间',
+  description VARCHAR(500) DEFAULT NULL COMMENT '活动说明',
+  status BIGINT NOT NULL DEFAULT 10 COMMENT '状态 10草稿 20已发布 30已下线',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_sale_activity_no (activity_no),
+  UNIQUE KEY uk_sale_activity_code (activity_code),
+  KEY idx_sale_activity_status_time (status, start_time, end_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='运营活动主表';
+
+-- 2026-08-07 假数据接口化新增只读权限；authority = module_code + ':' + button_code。
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(904001, 20001, 'admin', 'system:config', 'view', '查看系统配置', 1, 1, NOW(), NOW(), 0),
+(904002, 20001, 'admin', 'system:log', 'view', '查看操作日志', 1, 1, NOW(), NOW(), 0),
+(904003, 20001, 'admin', 'product:rank-tag', 'view', '查看榜单标签', 1, 1, NOW(), NOW(), 0),
+(904004, 20001, 'admin', 'user:user', 'view', '查看用户', 1, 1, NOW(), NOW(), 0),
+(904005, 20001, 'admin', 'station:leader-audit', 'view', '查看团长审核', 1, 1, NOW(), NOW(), 0),
+(904006, 20001, 'admin', 'station:leader-score', 'view', '查看团长评分', 1, 1, NOW(), NOW(), 0),
+(904007, 20001, 'admin', 'content:activity', 'view', '查看活动', 1, 1, NOW(), NOW(), 0),
+(904008, 20001, 'admin', 'notify:message', 'view', '查看消息记录', 1, 1, NOW(), NOW(), 0),
+(904009, 20001, 'admin', 'report:snapshot', 'view', '查看报表快照', 1, 1, NOW(), NOW(), 0),
+(904010, 20001, 'admin', 'report:export', 'view', '查看导出任务', 1, 1, NOW(), NOW(), 0),
+(904011, 20001, 'admin', 'system:task', 'view', '查看系统任务', 1, 1, NOW(), NOW(), 0);
+
+-- 风控页面读取真实配置，不在前端维护规则数组。
+INSERT IGNORE INTO sys_config
+(id, config_code, config_name, config_value, config_scope_type, config_scope_id, version_no, status, create_time, update_time, is_deleted)
+VALUES
+(904101, 'risk.refund_rate.warning', '退款率预警阈值', '0.03', 1, NULL, 1, 1, NOW(), NOW(), 0),
+(904102, 'risk.shortage_rate.warning', '缺货率预警阈值', '0.02', 1, NULL, 1, 1, NOW(), NOW(), 0);
+
+-- 2026-08-09 Batch 1: WMS read-model snapshots. Runtime reads stay inside mall-wms.
+CREATE TABLE IF NOT EXISTS wms_business_snapshot (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT 'primary key',
+  business_type VARCHAR(32) NOT NULL COMMENT 'WMS business type',
+  business_id BIGINT NOT NULL COMMENT 'WMS business row id',
+  product_id BIGINT DEFAULT NULL COMMENT 'product id snapshot',
+  sku_id BIGINT DEFAULT NULL COMMENT 'SKU id snapshot',
+  supplier_id BIGINT DEFAULT NULL COMMENT 'supplier id snapshot',
+  station_id BIGINT DEFAULT NULL COMMENT 'station id snapshot',
+  account_id BIGINT DEFAULT NULL COMMENT 'account id snapshot',
+  product_name VARCHAR(128) DEFAULT NULL COMMENT 'product name snapshot',
+  sku_no VARCHAR(64) DEFAULT NULL COMMENT 'SKU number snapshot',
+  sku_name VARCHAR(128) DEFAULT NULL COMMENT 'SKU name snapshot',
+  spec_text VARCHAR(255) DEFAULT NULL COMMENT 'specification snapshot',
+  unit_name VARCHAR(32) DEFAULT NULL COMMENT 'unit snapshot',
+  barcode VARCHAR(64) DEFAULT NULL COMMENT 'barcode snapshot',
+  image_url VARCHAR(500) DEFAULT NULL COMMENT 'image URL snapshot',
+  supplier_name VARCHAR(128) DEFAULT NULL COMMENT 'supplier name snapshot',
+  station_name VARCHAR(128) DEFAULT NULL COMMENT 'station name snapshot',
+  station_address VARCHAR(255) DEFAULT NULL COMMENT 'station address snapshot',
+  station_contact_name VARCHAR(64) DEFAULT NULL COMMENT 'station contact snapshot',
+  station_contact_mobile VARCHAR(32) DEFAULT NULL COMMENT 'station mobile snapshot',
+  account_name VARCHAR(128) DEFAULT NULL COMMENT 'account display name snapshot',
+  location_name VARCHAR(128) DEFAULT NULL COMMENT 'location name snapshot',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  is_deleted BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wms_business_snapshot (business_type, business_id),
+  KEY idx_wms_business_snapshot_sku (sku_id),
+  KEY idx_wms_business_snapshot_station (station_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='WMS cross-domain display snapshot';
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, supplier_id, account_id, supplier_name, account_name, create_time, update_time, is_deleted)
+SELECT 'INBOUND_ORDER', io.id, io.supplier_id, io.receive_account_id, supplier.supplier_name,
+       COALESCE(subject.subject_name_snapshot, account.username), NOW(), NOW(), 0
+FROM wms_inbound_order io
+LEFT JOIN sup_supplier supplier ON supplier.id = io.supplier_id AND supplier.is_deleted = 0
+LEFT JOIN sys_account account ON account.id = io.receive_account_id AND account.is_deleted = 0
+LEFT JOIN sys_account_subject subject ON subject.account_id = account.id AND subject.default_flag = 1 AND subject.is_deleted = 0
+WHERE io.is_deleted = 0
+ON DUPLICATE KEY UPDATE supplier_id = VALUES(supplier_id), account_id = VALUES(account_id),
+  supplier_name = VALUES(supplier_name), account_name = VALUES(account_name), update_time = NOW(), is_deleted = 0;
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, product_id, sku_id, supplier_id, product_name, sku_no, sku_name, spec_text,
+ unit_name, barcode, image_url, supplier_name, create_time, update_time, is_deleted)
+SELECT source.business_type, source.business_id, sku.product_id, source.sku_id,
+       COALESCE(source.supplier_id, sku.supplier_id), product.product_name, sku.sku_no, sku.sku_name,
+       sku.sale_spec_text, sku.base_unit, sku.barcode, product.main_image_url, supplier.supplier_name,
+       NOW(), NOW(), 0
+FROM (
+  SELECT 'INBOUND_ITEM' business_type, id business_id, sku_id, supplier_id FROM wms_inbound_item WHERE is_deleted = 0
+  UNION ALL SELECT 'PUTAWAY_TASK', id, sku_id, NULL FROM wms_putaway_task WHERE is_deleted = 0
+  UNION ALL SELECT 'INVENTORY', id, sku_id, supplier_id FROM wms_inventory WHERE is_deleted = 0
+  UNION ALL SELECT 'INVENTORY_LOG', id, sku_id, NULL FROM wms_inventory_log WHERE is_deleted = 0
+  UNION ALL SELECT 'PICK_ITEM', id, sku_id, NULL FROM wms_pick_item WHERE is_deleted = 0
+) source
+LEFT JOIN prd_sku sku ON sku.id = source.sku_id AND sku.is_deleted = 0
+LEFT JOIN prd_product product ON product.id = sku.product_id AND product.is_deleted = 0
+LEFT JOIN sup_supplier supplier ON supplier.id = COALESCE(source.supplier_id, sku.supplier_id) AND supplier.is_deleted = 0
+ON DUPLICATE KEY UPDATE product_id = VALUES(product_id), sku_id = VALUES(sku_id), supplier_id = VALUES(supplier_id),
+  product_name = VALUES(product_name), sku_no = VALUES(sku_no), sku_name = VALUES(sku_name),
+  spec_text = VALUES(spec_text), unit_name = VALUES(unit_name), barcode = VALUES(barcode),
+  image_url = VALUES(image_url), supplier_name = VALUES(supplier_name), update_time = NOW(), is_deleted = 0;
+
+UPDATE wms_business_snapshot snapshot
+JOIN wms_putaway_task task ON snapshot.business_type = 'PUTAWAY_TASK' AND snapshot.business_id = task.id
+LEFT JOIN wms_location location ON location.id = task.target_location_id AND location.is_deleted = 0
+SET snapshot.location_name = location.location_name, snapshot.account_id = task.assign_account_id, snapshot.update_time = NOW();
+
+UPDATE wms_business_snapshot snapshot
+JOIN wms_inventory inventory ON snapshot.business_type = 'INVENTORY' AND snapshot.business_id = inventory.id
+LEFT JOIN wms_location location ON location.id = inventory.location_id AND location.is_deleted = 0
+SET snapshot.location_name = location.location_name, snapshot.update_time = NOW();
+
+UPDATE wms_business_snapshot snapshot
+JOIN wms_inventory_log inventory_log ON snapshot.business_type = 'INVENTORY_LOG' AND snapshot.business_id = inventory_log.id
+LEFT JOIN wms_location location ON location.id = inventory_log.location_id AND location.is_deleted = 0
+LEFT JOIN sys_account account ON account.id = inventory_log.operator_account_id AND account.is_deleted = 0
+LEFT JOIN sys_account_subject subject ON subject.account_id = account.id AND subject.default_flag = 1 AND subject.is_deleted = 0
+SET snapshot.location_name = location.location_name, snapshot.account_id = inventory_log.operator_account_id,
+    snapshot.account_name = COALESCE(subject.subject_name_snapshot, account.username), snapshot.update_time = NOW();
+
+UPDATE wms_business_snapshot snapshot
+JOIN wms_pick_item pick_item ON snapshot.business_type = 'PICK_ITEM' AND snapshot.business_id = pick_item.id
+LEFT JOIN wms_location location ON location.id = pick_item.location_id AND location.is_deleted = 0
+SET snapshot.location_name = location.location_name, snapshot.update_time = NOW();
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, product_id, sku_id, station_id, product_name, sku_no, sku_name, spec_text,
+ unit_name, barcode, image_url, station_name, station_address, station_contact_name, station_contact_mobile,
+ create_time, update_time, is_deleted)
+SELECT 'LOADING_ITEM', item.id, sku.product_id, item.sku_id, item.station_id, product.product_name,
+       sku.sku_no, sku.sku_name, sku.sale_spec_text, sku.base_unit, sku.barcode, product.main_image_url,
+       station.station_name, station.address, station.contact_name, station.contact_mobile, NOW(), NOW(), 0
+FROM wms_loading_item item
+LEFT JOIN prd_sku sku ON sku.id = item.sku_id AND sku.is_deleted = 0
+LEFT JOIN prd_product product ON product.id = sku.product_id AND product.is_deleted = 0
+LEFT JOIN usr_station station ON station.id = item.station_id AND station.is_deleted = 0
+WHERE item.is_deleted = 0
+ON DUPLICATE KEY UPDATE product_id = VALUES(product_id), sku_id = VALUES(sku_id), station_id = VALUES(station_id),
+  product_name = VALUES(product_name), sku_no = VALUES(sku_no), sku_name = VALUES(sku_name), spec_text = VALUES(spec_text),
+  unit_name = VALUES(unit_name), barcode = VALUES(barcode), image_url = VALUES(image_url), station_name = VALUES(station_name),
+  station_address = VALUES(station_address), station_contact_name = VALUES(station_contact_name),
+  station_contact_mobile = VALUES(station_contact_mobile), update_time = NOW(), is_deleted = 0;
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, station_id, station_name, station_address, station_contact_name,
+ station_contact_mobile, create_time, update_time, is_deleted)
+SELECT 'DELIVERY_STATION', delivery_station.id, delivery_station.station_id, station.station_name,
+       station.address, station.contact_name, station.contact_mobile, NOW(), NOW(), 0
+FROM wms_delivery_station delivery_station
+LEFT JOIN usr_station station ON station.id = delivery_station.station_id AND station.is_deleted = 0
+WHERE delivery_station.is_deleted = 0
+ON DUPLICATE KEY UPDATE station_id = VALUES(station_id), station_name = VALUES(station_name),
+  station_address = VALUES(station_address), station_contact_name = VALUES(station_contact_name),
+  station_contact_mobile = VALUES(station_contact_mobile), update_time = NOW(), is_deleted = 0;
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, product_id, sku_id, station_id, account_id, product_name, sku_no, sku_name,
+ spec_text, unit_name, barcode, image_url, station_name, station_address, station_contact_name,
+ station_contact_mobile, account_name, create_time, update_time, is_deleted)
+SELECT 'RETURN_HANDOVER', handover.id, sku.product_id, handover.sku_id, handover.station_id,
+       handover.driver_account_id, product.product_name, sku.sku_no, sku.sku_name, sku.sale_spec_text,
+       sku.base_unit, sku.barcode, product.main_image_url, station.station_name, station.address,
+       station.contact_name, station.contact_mobile, driver.driver_name, NOW(), NOW(), 0
+FROM wms_return_handover handover
+LEFT JOIN prd_sku sku ON sku.id = handover.sku_id AND sku.is_deleted = 0
+LEFT JOIN prd_product product ON product.id = sku.product_id AND product.is_deleted = 0
+LEFT JOIN usr_station station ON station.id = handover.station_id AND station.is_deleted = 0
+LEFT JOIN wms_driver driver ON driver.account_id = handover.driver_account_id AND driver.is_deleted = 0
+WHERE handover.is_deleted = 0
+ON DUPLICATE KEY UPDATE product_id = VALUES(product_id), sku_id = VALUES(sku_id), station_id = VALUES(station_id),
+  account_id = VALUES(account_id), product_name = VALUES(product_name), sku_no = VALUES(sku_no),
+  sku_name = VALUES(sku_name), spec_text = VALUES(spec_text), unit_name = VALUES(unit_name),
+  barcode = VALUES(barcode), image_url = VALUES(image_url), station_name = VALUES(station_name),
+  station_address = VALUES(station_address), station_contact_name = VALUES(station_contact_name),
+  station_contact_mobile = VALUES(station_contact_mobile), account_name = VALUES(account_name),
+  update_time = NOW(), is_deleted = 0;
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, account_id, account_name, create_time, update_time, is_deleted)
+SELECT 'OPERATION_LOG', operation_log.id, operation_log.account_id,
+       COALESCE(subject.subject_name_snapshot, account.username), NOW(), NOW(), 0
+FROM wms_operation_log operation_log
+LEFT JOIN sys_account account ON account.id = operation_log.account_id AND account.is_deleted = 0
+LEFT JOIN sys_account_subject subject ON subject.account_id = account.id AND subject.default_flag = 1 AND subject.is_deleted = 0
+WHERE operation_log.is_deleted = 0
+ON DUPLICATE KEY UPDATE account_id = VALUES(account_id), account_name = VALUES(account_name),
+  update_time = NOW(), is_deleted = 0;
+
+
+-- 2026-08-29 上线阻断整改：退款事件需要关联订单商品行，支持佣金按行扣回。
+-- 仅追加 DDL；已有环境执行一次，重复执行安全。
+ALTER TABLE pay_refund_trade
+  ADD COLUMN IF NOT EXISTS order_item_id BIGINT DEFAULT NULL COMMENT '订单商品行ID' AFTER after_sale_id;
+
+-- 2026-08-29 支付、退款和提现渠道安全字段；渠道失败原因与审核备注分离。
+ALTER TABLE pay_trade
+  ADD COLUMN IF NOT EXISTS fail_reason VARCHAR(500) DEFAULT NULL COMMENT '渠道失败原因' AFTER channel_trade_no;
+ALTER TABLE pay_trade
+  ADD COLUMN IF NOT EXISTS prepay_id VARCHAR(128) DEFAULT NULL COMMENT '微信预支付ID' AFTER fail_reason,
+  ADD COLUMN IF NOT EXISTS prepay_app_id VARCHAR(64) DEFAULT NULL COMMENT '预支付AppID' AFTER prepay_id,
+  ADD COLUMN IF NOT EXISTS prepay_time_stamp VARCHAR(32) DEFAULT NULL COMMENT '预支付时间戳' AFTER prepay_app_id,
+  ADD COLUMN IF NOT EXISTS prepay_nonce_str VARCHAR(64) DEFAULT NULL COMMENT '预支付随机串' AFTER prepay_time_stamp,
+  ADD COLUMN IF NOT EXISTS prepay_package VARCHAR(256) DEFAULT NULL COMMENT '小程序支付package' AFTER prepay_nonce_str,
+  ADD COLUMN IF NOT EXISTS prepay_sign_type VARCHAR(32) DEFAULT NULL COMMENT '预支付签名类型' AFTER prepay_package,
+  ADD COLUMN IF NOT EXISTS prepay_pay_sign VARCHAR(512) DEFAULT NULL COMMENT '预支付签名' AFTER prepay_sign_type,
+  ADD COLUMN IF NOT EXISTS prepay_expire_time DATETIME DEFAULT NULL COMMENT '预支付凭证过期时间' AFTER prepay_pay_sign;
+ALTER TABLE fin_withdraw_apply
+  ADD COLUMN IF NOT EXISTS channel_pay_no VARCHAR(128) DEFAULT NULL COMMENT '渠道打款流水号' AFTER pay_status,
+  ADD COLUMN IF NOT EXISTS pay_fail_reason VARCHAR(500) DEFAULT NULL COMMENT '渠道打款失败原因' AFTER channel_pay_no;
+
+-- 2026-08-29 Outbox 可靠事件投递基础表。业务事务内写入，发布和消费均按业务键幂等。
+CREATE TABLE IF NOT EXISTS evt_outbox (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  msg_id VARCHAR(64) NOT NULL COMMENT '消息唯一标识',
+  trace_id VARCHAR(64) DEFAULT NULL COMMENT '链路标识',
+  biz_key VARCHAR(128) NOT NULL COMMENT '业务唯一键',
+  event_type VARCHAR(64) NOT NULL COMMENT '事件类型',
+  event_version INT NOT NULL DEFAULT 1 COMMENT '事件版本',
+  occurred_at DATETIME NOT NULL COMMENT '事件发生时间',
+  payload LONGTEXT COMMENT '事件载荷JSON',
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING/PUBLISHED',
+  retry_count INT NOT NULL DEFAULT 0 COMMENT '投递重试次数',
+  next_retry_at DATETIME DEFAULT NULL COMMENT '下次重试时间',
+  last_error VARCHAR(500) DEFAULT NULL COMMENT '最近失败原因',
+  published_at DATETIME DEFAULT NULL COMMENT '成功发布时间',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_evt_outbox_msg (msg_id),
+  UNIQUE KEY uk_evt_outbox_biz (biz_key, event_type, event_version),
+  KEY idx_evt_outbox_pending (status, next_retry_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事件Outbox';
+
+CREATE TABLE IF NOT EXISTS evt_consume_record (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  consumer_group VARCHAR(100) NOT NULL COMMENT '消费者组',
+  event_type VARCHAR(64) NOT NULL COMMENT '事件类型',
+  biz_key VARCHAR(128) NOT NULL COMMENT '业务唯一键',
+  event_version INT NOT NULL DEFAULT 1 COMMENT '事件版本',
+  msg_id VARCHAR(64) DEFAULT NULL COMMENT '消息标识',
+  status VARCHAR(20) NOT NULL DEFAULT 'PROCESSING' COMMENT 'PROCESSING/SUCCESS/DEAD_LETTER',
+  retry_count INT NOT NULL DEFAULT 0 COMMENT '消费失败次数',
+  last_error VARCHAR(500) DEFAULT NULL COMMENT '最近失败原因',
+  consumed_at DATETIME DEFAULT NULL COMMENT '成功消费时间',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_evt_consume_biz (consumer_group, event_type, biz_key, event_version),
+  KEY idx_evt_consume_status (status, update_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事件消费幂等记录';
+
+INSERT IGNORE INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(904012, 21001, 'wms-admin', 'supplier:profile', 'view', '查看供应商名称', 1, 1, NOW(), NOW(), 0);
+
+INSERT INTO wms_business_snapshot
+(business_type, business_id, account_id, account_name, create_time, update_time, is_deleted)
+SELECT source.business_type, source.business_id, source.account_id,
+       COALESCE(driver.driver_name, subject.subject_name_snapshot, account.username), NOW(), NOW(), 0
+FROM (
+  SELECT 'WAREHOUSE' business_type, id business_id, manager_account_id account_id FROM wms_warehouse WHERE is_deleted = 0
+  UNION ALL SELECT 'PICK_TASK', id, assign_account_id FROM wms_pick_task WHERE is_deleted = 0
+  UNION ALL SELECT 'LOADING_ORDER', id, driver_account_id FROM wms_loading_order WHERE is_deleted = 0
+  UNION ALL SELECT 'OUTBOUND_ORDER', id, outbound_account_id FROM wms_outbound_order WHERE is_deleted = 0
+  UNION ALL SELECT 'DELIVERY_ORDER', id, driver_account_id FROM wms_delivery_order WHERE is_deleted = 0
+) source
+LEFT JOIN sys_account account ON account.id = source.account_id AND account.is_deleted = 0
+LEFT JOIN sys_account_subject subject ON subject.account_id = account.id AND subject.default_flag = 1 AND subject.is_deleted = 0
+LEFT JOIN wms_driver driver ON driver.account_id = source.account_id AND driver.is_deleted = 0
+ON DUPLICATE KEY UPDATE account_id = VALUES(account_id), account_name = VALUES(account_name),
+  update_time = NOW(), is_deleted = 0;
+
+-- 2026-08-29 上线阻断整改：出库复检与严格配送批次核销。
+CREATE TABLE IF NOT EXISTS wms_outbound_recheck (
+  id BIGINT NOT NULL COMMENT '主键',
+  outbound_id BIGINT NOT NULL COMMENT '出库单ID',
+  pick_task_id BIGINT NOT NULL COMMENT '拣货任务ID',
+  warehouse_id BIGINT NOT NULL COMMENT '仓库ID',
+  operator_id BIGINT DEFAULT NULL COMMENT '复检操作账号ID',
+  required_qty BIGINT NOT NULL COMMENT '应复检数量',
+  checked_qty BIGINT NOT NULL DEFAULT 0 COMMENT '实复检数量',
+  status BIGINT NOT NULL DEFAULT 10 COMMENT '状态 10待复检 20复检中 30已复检 40复检异常',
+  idempotent_key VARCHAR(128) DEFAULT NULL COMMENT '复检幂等键',
+  fail_reason VARCHAR(500) DEFAULT NULL COMMENT '复检异常原因',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_wms_outbound_recheck_task (outbound_id, pick_task_id),
+  UNIQUE KEY uk_wms_outbound_recheck_idem (idempotent_key),
+  KEY idx_wms_outbound_recheck_status (outbound_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='WMS出库复检记录表';
+
+ALTER TABLE ord_order_item
+  ADD COLUMN IF NOT EXISTS delivery_station_id BIGINT DEFAULT NULL COMMENT '对应配送自提点记录ID' AFTER station_id;
+
+CREATE TABLE IF NOT EXISTS ord_pickup_confirm_record (
+  id BIGINT NOT NULL COMMENT '主键',
+  order_item_id BIGINT NOT NULL COMMENT '订单商品行ID',
+  delivery_station_id BIGINT DEFAULT NULL COMMENT '配送自提点记录ID',
+  picked_qty BIGINT NOT NULL COMMENT '本次核销数量',
+  operator_id BIGINT DEFAULT NULL COMMENT '核销操作账号ID',
+  pickup_request_key VARCHAR(128) NOT NULL COMMENT '核销请求幂等键',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_ord_pickup_confirm_request (order_item_id, pickup_request_key),
+  KEY idx_ord_pickup_confirm_station (delivery_station_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单商品核销请求记录表';
+
+-- 2026-08-29 上线阻断整改：按退款数量精确扣回佣金。
+-- 退款数量必须随退款单持久化，保证 Outbox 重投时载荷不依赖售后服务当前状态。
+ALTER TABLE pay_refund_trade
+  ADD COLUMN IF NOT EXISTS refund_qty BIGINT NOT NULL DEFAULT 0 COMMENT '本次退款商品数量' AFTER order_item_id;
+
+ALTER TABLE fin_commission_detail
+  ADD COLUMN IF NOT EXISTS clawed_back_amount DECIMAL(16,4) NOT NULL DEFAULT 0 COMMENT '累计已扣回佣金金额' AFTER commission_amount,
+  ADD COLUMN IF NOT EXISTS clawed_back_qty BIGINT NOT NULL DEFAULT 0 COMMENT '累计已扣回商品数量' AFTER clawed_back_amount,
+  ADD COLUMN IF NOT EXISTS last_clawback_key VARCHAR(128) DEFAULT NULL COMMENT '最近一次佣金扣回幂等键' AFTER clawed_back_qty;
+
+-- 退款单号、订单商品行、佣金明细组成的业务键写入账户流水，唯一约束兜底并发重复消费。
+-- 两项重复计数必须同时为 0，才允许创建任一唯一索引，避免部分迁移。
+SET @fin_account_flow_duplicate_count = (
+  SELECT COUNT(*)
+  FROM (
+    SELECT biz_no
+    FROM fin_account_flow
+    GROUP BY biz_no HAVING COUNT(*) > 1
+  ) AS fin_account_flow_duplicate_groups
+);
+
+SET @pay_fund_flow_duplicate_count = (
+  SELECT COUNT(*)
+  FROM (
+    SELECT biz_no, flow_type
+    FROM pay_fund_flow
+    GROUP BY biz_no, flow_type HAVING COUNT(*) > 1
+  ) AS pay_fund_flow_duplicate_groups
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_refund_flow_unique_indexes;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_refund_flow_unique_indexes()
+BEGIN
+  IF @fin_account_flow_duplicate_count > 0 OR @pay_fund_flow_duplicate_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Duplicate refund flow data blocks unique-index migration';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_refund_flow_unique_indexes();
+DROP PROCEDURE mall_verify_refund_flow_unique_indexes;
+
+SET @fin_account_flow_index_exists = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'fin_account_flow'
+    AND index_name = 'uk_fin_account_flow_biz_no'
+);
+SET @fin_account_flow_index_sql = IF(@fin_account_flow_index_exists = 0,
+  'ALTER TABLE fin_account_flow ADD UNIQUE INDEX uk_fin_account_flow_biz_no (biz_no)',
+  'SELECT 1');
+PREPARE fin_account_flow_index_stmt FROM @fin_account_flow_index_sql;
+EXECUTE fin_account_flow_index_stmt;
+DEALLOCATE PREPARE fin_account_flow_index_stmt;
+
+-- 2026-08-29 Task 3 fix round 1：退款并发与历史数据安全迁移。
+-- 同一支付单的退款资金流水只能按业务单号和流水类型写入一次。
+SET @pay_fund_flow_index_exists = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'pay_fund_flow'
+    AND index_name = 'uk_pay_fund_flow_biz_type'
+);
+SET @pay_fund_flow_index_sql = IF(@pay_fund_flow_index_exists = 0,
+  'ALTER TABLE pay_fund_flow ADD UNIQUE INDEX uk_pay_fund_flow_biz_type (biz_no, flow_type)',
+  'SELECT 1');
+PREPARE pay_fund_flow_index_stmt FROM @pay_fund_flow_index_sql;
+EXECUTE pay_fund_flow_index_stmt;
+DEALLOCATE PREPARE pay_fund_flow_index_stmt;
+
+-- 仅在售后商品行可唯一映射且已审核数量大于零时回填历史待退款/失败退款单。
+-- 多商品行售后单不猜测归属，保留给人工处置并由下方 preflight 阻断发布。
+UPDATE pay_refund_trade refund_trade
+JOIN (
+  SELECT after_sale_id, MIN(order_item_id) AS order_item_id, MIN(approved_qty) AS refund_qty
+  FROM afs_after_sale_item
+  WHERE is_deleted = 0
+  GROUP BY after_sale_id
+  HAVING COUNT(*) = 1 AND MIN(approved_qty) > 0
+) after_sale_item ON after_sale_item.after_sale_id = refund_trade.after_sale_id
+SET refund_trade.order_item_id = after_sale_item.order_item_id,
+    refund_trade.refund_qty = after_sale_item.refund_qty,
+    refund_trade.update_time = NOW()
+WHERE refund_trade.is_deleted = 0
+  AND refund_trade.refund_status IN (10, 20, 40)
+  AND (refund_trade.order_item_id IS NULL OR refund_trade.refund_qty <= 0);
+
+-- DEPLOY PREFLIGHT（必须返回 0 行；否则阻断本次发布并转人工处理，禁止静默继续）：
+-- SELECT id, refund_no, after_sale_id, refund_status, order_item_id, refund_qty
+-- FROM pay_refund_trade
+-- WHERE is_deleted = 0
+--   AND refund_status IN (10, 20, 40)
+--   AND (order_item_id IS NULL OR refund_qty <= 0);
+
+-- 2026-08-30 Task 4 fix round 1：Outbox 多实例发布租约。
+-- 候选事件必须先原子领取为 PROCESSING；仅租约持有者可完成发布、重试或死信迁移。
+ALTER TABLE evt_outbox
+  ADD COLUMN IF NOT EXISTS lease_owner VARCHAR(64) DEFAULT NULL COMMENT '发布租约持有实例' AFTER last_error,
+  ADD COLUMN IF NOT EXISTS lease_until DATETIME(6) DEFAULT NULL COMMENT '发布租约到期时间' AFTER lease_owner,
+  MODIFY COLUMN status VARCHAR(20) NOT NULL DEFAULT 'PENDING'
+    COMMENT 'PENDING/PROCESSING/PUBLISHED/DEAD_LETTER';
+
+SET @evt_outbox_claim_index_exists = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'evt_outbox'
+    AND index_name = 'idx_evt_outbox_claim'
+);
+SET @evt_outbox_claim_index_sql = IF(@evt_outbox_claim_index_exists = 0,
+  'ALTER TABLE evt_outbox ADD INDEX idx_evt_outbox_claim (status, lease_until, next_retry_at, id)',
+  'SELECT 1');
+PREPARE evt_outbox_claim_index_stmt FROM @evt_outbox_claim_index_sql;
+EXECUTE evt_outbox_claim_index_stmt;
+DEALLOCATE PREPARE evt_outbox_claim_index_stmt;
+
+-- 2026-08-30 Task 5 fix round 1：真实后台写入口的精确权限种子。
+-- 权限加载规则为 module_code + ':' + button_code，平台管理员显式拥有全部四项。
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(910501, 20001, 'admin', 'finance:withdraw', 'approve', '提现审核', 2, 1, NOW(), NOW(), 0),
+(910502, 20001, 'admin', 'finance:withdraw', 'pay', '提现打款', 2, 1, NOW(), NOW(), 0),
+(910503, 20001, 'admin', 'aftersale:audit', 'approve', '售后审核通过', 2, 1, NOW(), NOW(), 0),
+(910504, 20001, 'admin', 'aftersale:audit', 'reject', '售后审核驳回', 2, 1, NOW(), NOW(), 0),
+(910505, 20006, 'admin', 'finance:withdraw', 'approve', '提现审核', 2, 1, NOW(), NOW(), 0),
+(910506, 20006, 'admin', 'finance:withdraw', 'pay', '提现打款', 2, 1, NOW(), NOW(), 0),
+(910507, 20007, 'admin', 'aftersale:audit', 'approve', '售后审核通过', 2, 1, NOW(), NOW(), 0),
+(910508, 20007, 'admin', 'aftersale:audit', 'reject', '售后审核驳回', 2, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE
+button_name = VALUES(button_name), risk_level = VALUES(risk_level), status = VALUES(status),
+update_time = VALUES(update_time), is_deleted = VALUES(is_deleted);
+
+-- 2026-08-30 Task 5 fix round 4：售后退款回调、历史映射和订单商品退款数量上线门禁。
+ALTER TABLE afs_after_sale
+  ADD COLUMN IF NOT EXISTS current_refund_no VARCHAR(64) DEFAULT NULL COMMENT '当前有效退款单号' AFTER refund_amount;
+
+-- 历史退款仅在售后商品可唯一映射时补齐商品和数量，不能猜测的记录由下方 SIGNAL 阻断。
+UPDATE pay_refund_trade refund_trade
+JOIN (
+  SELECT after_sale_id,
+         MIN(order_item_id) AS order_item_id,
+         MIN(approved_qty) AS refund_qty
+  FROM afs_after_sale_item
+  WHERE is_deleted = 0
+  GROUP BY after_sale_id
+  HAVING COUNT(*) = 1 AND MIN(approved_qty) > 0
+) after_sale_item ON after_sale_item.after_sale_id = refund_trade.after_sale_id
+SET refund_trade.order_item_id = after_sale_item.order_item_id,
+    refund_trade.refund_qty = after_sale_item.refund_qty,
+    refund_trade.update_time = NOW()
+WHERE refund_trade.refund_status IN (10, 20, 30, 40)
+  AND (refund_trade.order_item_id IS NULL OR refund_trade.refund_qty IS NULL OR refund_trade.refund_qty <= 0);
+
+-- 售后单只有在活动退款单可唯一映射时才回填当前退款单号。
+UPDATE afs_after_sale after_sale
+JOIN (
+  SELECT after_sale_id, MIN(refund_no) AS refund_no
+  FROM pay_refund_trade
+  WHERE is_deleted = 0
+    AND after_sale_id IS NOT NULL
+    AND refund_status IN (10, 20, 30, 40)
+  GROUP BY after_sale_id
+  HAVING COUNT(*) = 1
+) refund_trade ON refund_trade.after_sale_id = after_sale.id
+SET after_sale.current_refund_no = refund_trade.refund_no,
+    after_sale.update_time = NOW()
+WHERE after_sale.is_deleted = 0
+  AND after_sale.status IN (30, 35, 40, 50)
+  AND after_sale.current_refund_no IS NULL;
+
+SET @pay_refund_null_fingerprint_count = (
+  SELECT COUNT(*)
+  FROM pay_refund_trade
+  WHERE refund_status IN (10, 20, 30, 40)
+    AND (after_sale_id IS NULL OR order_item_id IS NULL OR refund_qty IS NULL OR refund_qty <= 0)
+);
+
+SET @pay_refund_multi_item_count = (
+  SELECT COUNT(*)
+  FROM pay_refund_trade refund_trade
+  JOIN (
+    SELECT after_sale_id
+    FROM afs_after_sale_item
+    WHERE is_deleted = 0
+    GROUP BY after_sale_id
+    HAVING COUNT(*) <> 1
+  ) multi_item ON multi_item.after_sale_id = refund_trade.after_sale_id
+  WHERE refund_trade.refund_status IN (10, 20, 30, 40)
+);
+
+-- 普通唯一索引覆盖全表，因此软删除记录也必须进入重复预检。
+SET @pay_refund_business_duplicate_count = (
+  SELECT COUNT(*)
+  FROM (
+    SELECT after_sale_id, order_item_id
+    FROM pay_refund_trade
+    WHERE after_sale_id IS NOT NULL
+      AND order_item_id IS NOT NULL
+    GROUP BY after_sale_id, order_item_id
+    HAVING COUNT(*) > 1
+  ) AS pay_refund_business_duplicate_groups
+);
+
+SET @after_sale_processing_refund_anomaly_count = (
+  SELECT COUNT(*)
+  FROM afs_after_sale after_sale
+  LEFT JOIN pay_refund_trade refund_trade
+    ON refund_trade.after_sale_id = after_sale.id
+   AND refund_trade.refund_no = after_sale.current_refund_no
+   AND refund_trade.is_deleted = 0
+   AND refund_trade.refund_status IN (10, 20)
+  WHERE after_sale.is_deleted = 0
+    AND after_sale.status = 35
+    AND (after_sale.current_refund_no IS NULL OR refund_trade.id IS NULL)
+);
+
+SET @pay_refund_business_index_column_count = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'pay_refund_trade'
+    AND index_name = 'uk_pay_refund_after_sale_item'
+);
+SET @pay_refund_business_index_shape_count = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'pay_refund_trade'
+    AND index_name = 'uk_pay_refund_after_sale_item'
+    AND non_unique = 0
+    AND ((seq_in_index = 1 AND column_name = 'after_sale_id')
+      OR (seq_in_index = 2 AND column_name = 'order_item_id'))
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_refund_business_unique_index;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_refund_business_unique_index()
+BEGIN
+  IF @pay_refund_null_fingerprint_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'NULL after-sale refund fingerprint blocks migration';
+  END IF;
+  IF @pay_refund_multi_item_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Multi-item after-sale refund data blocks migration';
+  END IF;
+  IF @pay_refund_business_duplicate_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Duplicate after-sale refund data blocks unique-index migration';
+  END IF;
+  IF @after_sale_processing_refund_anomaly_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Processing after-sale without matching current refund blocks migration';
+  END IF;
+  IF @pay_refund_business_index_column_count > 0
+      AND (@pay_refund_business_index_column_count <> 2
+        OR @pay_refund_business_index_shape_count <> 2) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Existing after-sale refund unique index has unexpected coverage';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_refund_business_unique_index();
+DROP PROCEDURE IF EXISTS mall_verify_refund_business_unique_index;
+
+SET @pay_refund_business_index_sql = IF(@pay_refund_business_index_column_count = 0,
+  'ALTER TABLE pay_refund_trade ADD UNIQUE INDEX uk_pay_refund_after_sale_item (after_sale_id, order_item_id)',
+  'SELECT 1');
+PREPARE pay_refund_business_index_stmt FROM @pay_refund_business_index_sql;
+EXECUTE pay_refund_business_index_stmt;
+DEALLOCATE PREPARE pay_refund_business_index_stmt;
+
+-- 售后数量占用和退款累计均归订单商品域；两个账本分别保证申请串行和退款成功幂等。
+ALTER TABLE ord_order_item
+  ADD COLUMN IF NOT EXISTS after_sale_reserved_qty BIGINT NOT NULL DEFAULT 0 COMMENT '活动售后占用数量' AFTER refunded_qty;
+
+CREATE TABLE IF NOT EXISTS ord_order_item_aftersale_reservation (
+  id BIGINT NOT NULL COMMENT '主键',
+  after_sale_id BIGINT NOT NULL COMMENT '售后单ID',
+  order_item_id BIGINT NOT NULL COMMENT '订单商品ID',
+  reserved_qty BIGINT NOT NULL COMMENT '占用数量',
+  reservation_status BIGINT NOT NULL DEFAULT 10 COMMENT '10活动 20已退款消费 30已释放',
+  refund_no VARCHAR(64) DEFAULT NULL COMMENT '消费占用的退款单号',
+  create_time DATETIME(6) NOT NULL,
+  update_time DATETIME(6) NOT NULL,
+  is_deleted BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_ord_item_aftersale_reservation (after_sale_id, order_item_id),
+  KEY idx_ord_item_aftersale_active (order_item_id, reservation_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订单商品售后数量占用';
+
+CREATE TABLE IF NOT EXISTS ord_order_item_refund_record (
+  id BIGINT NOT NULL COMMENT '主键',
+  refund_no VARCHAR(64) NOT NULL COMMENT '退款单号',
+  after_sale_id BIGINT NOT NULL COMMENT '售后单ID',
+  order_item_id BIGINT NOT NULL COMMENT '订单商品ID',
+  refund_qty BIGINT NOT NULL COMMENT '退款数量',
+  create_time DATETIME(6) NOT NULL,
+  update_time DATETIME(6) NOT NULL,
+  is_deleted BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_ord_item_refund_record (refund_no, order_item_id),
+  KEY idx_ord_item_refund_after_sale (after_sale_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订单商品退款数量幂等记录';
+
+INSERT INTO ord_order_item_aftersale_reservation
+(id, after_sale_id, order_item_id, reserved_qty, reservation_status, refund_no,
+ create_time, update_time, is_deleted)
+SELECT after_sale_item.id, after_sale_item.after_sale_id, after_sale_item.order_item_id,
+       GREATEST(after_sale_item.approved_qty, after_sale_item.apply_qty), 10, NULL,
+       NOW(), NOW(), 0
+FROM afs_after_sale_item after_sale_item
+JOIN afs_after_sale after_sale ON after_sale.id = after_sale_item.after_sale_id
+WHERE after_sale_item.is_deleted = 0
+  AND after_sale.is_deleted = 0
+  AND after_sale.status IN (10, 20, 30, 35, 50)
+  AND GREATEST(after_sale_item.approved_qty, after_sale_item.apply_qty) > 0
+ON DUPLICATE KEY UPDATE
+  reserved_qty = VALUES(reserved_qty), reservation_status = 10,
+  refund_no = NULL, update_time = VALUES(update_time), is_deleted = 0;
+
+UPDATE ord_order_item order_item
+LEFT JOIN (
+  SELECT order_item_id, SUM(reserved_qty) AS reserved_qty
+  FROM ord_order_item_aftersale_reservation
+  WHERE is_deleted = 0 AND reservation_status = 10
+  GROUP BY order_item_id
+) reservation ON reservation.order_item_id = order_item.id
+SET order_item.after_sale_reserved_qty = COALESCE(reservation.reserved_qty, 0),
+    order_item.update_time = NOW();
+
+SET @order_item_aftersale_over_reserved_count = (
+  SELECT COUNT(*) FROM ord_order_item
+  WHERE after_sale_reserved_qty < 0
+     OR after_sale_reserved_qty > qty - refunded_qty
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_order_item_aftersale_reservation;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_order_item_aftersale_reservation()
+BEGIN
+  IF @order_item_aftersale_over_reserved_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Active after-sale quantity exceeds order-item remaining quantity';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_order_item_aftersale_reservation();
+DROP PROCEDURE IF EXISTS mall_verify_order_item_aftersale_reservation;
+
+-- 2026-08-30 Task 5 fix round 5：售后数量占用增加临时租约和确认态。
+-- 历史状态 10 没有租期，代表旧版已持久化活动占用；迁移为确认态，不能交给过期任务释放。
+ALTER TABLE ord_order_item_aftersale_reservation
+  ADD COLUMN IF NOT EXISTS expires_at DATETIME(6) DEFAULT NULL COMMENT '临时占用过期时间' AFTER reservation_status;
+
+UPDATE ord_order_item_aftersale_reservation
+SET reservation_status = 15,
+    expires_at = NULL,
+    update_time = NOW()
+WHERE is_deleted = 0
+  AND reservation_status = 10
+  AND expires_at IS NULL;
+
+ALTER TABLE ord_order_item_aftersale_reservation
+  MODIFY COLUMN reservation_status BIGINT NOT NULL DEFAULT 10
+    COMMENT '10临时 15已确认 20已退款消费 30已释放 40已过期';
+
+SET @ord_item_aftersale_lease_index_column_count = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'ord_order_item_aftersale_reservation'
+    AND index_name = 'idx_ord_item_aftersale_lease'
+);
+SET @ord_item_aftersale_lease_index_shape_count = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'ord_order_item_aftersale_reservation'
+    AND index_name = 'idx_ord_item_aftersale_lease'
+    AND non_unique = 1
+    AND ((seq_in_index = 1 AND column_name = 'reservation_status')
+      OR (seq_in_index = 2 AND column_name = 'expires_at')
+      OR (seq_in_index = 3 AND column_name = 'id'))
+);
+
+SET @ord_item_aftersale_lease_anomaly_count = (
+  SELECT COUNT(*)
+  FROM ord_order_item_aftersale_reservation
+  WHERE is_deleted = 0
+    AND (reservation_status NOT IN (10, 15, 20, 30, 40)
+      OR reserved_qty <= 0
+      OR (reservation_status = 10 AND expires_at IS NULL)
+      OR (reservation_status = 15 AND expires_at IS NOT NULL))
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_order_item_aftersale_lease;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_order_item_aftersale_lease()
+BEGIN
+  IF @ord_item_aftersale_lease_index_column_count > 0
+      AND (@ord_item_aftersale_lease_index_column_count <> 3
+        OR @ord_item_aftersale_lease_index_shape_count <> 3) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Existing after-sale reservation lease index has unexpected coverage';
+  END IF;
+  IF @ord_item_aftersale_lease_anomaly_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Invalid after-sale reservation lease state blocks migration';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_order_item_aftersale_lease();
+DROP PROCEDURE IF EXISTS mall_verify_order_item_aftersale_lease;
+
+SET @ord_item_aftersale_lease_index_sql = IF(@ord_item_aftersale_lease_index_column_count = 0,
+  'ALTER TABLE ord_order_item_aftersale_reservation ADD INDEX idx_ord_item_aftersale_lease (reservation_status, expires_at, id)',
+  'SELECT 1');
+PREPARE ord_item_aftersale_lease_index_stmt FROM @ord_item_aftersale_lease_index_sql;
+EXECUTE ord_item_aftersale_lease_index_stmt;
+DEALLOCATE PREPARE ord_item_aftersale_lease_index_stmt;
+
+-- 2026-08-30 售后域持久化 Trade 数量占用确认结果。
+-- 历史售后在该字段出现前均由旧链路形成，迁移为已确认；新申请由应用显式写入待确认(10)。
+ALTER TABLE afs_after_sale
+  ADD COLUMN IF NOT EXISTS reservation_confirm_status BIGINT NOT NULL DEFAULT 20
+    COMMENT '数量占用确认状态：10待确认 20已确认 30确认失败' AFTER current_refund_no,
+  ADD COLUMN IF NOT EXISTS reservation_confirm_fail_reason VARCHAR(500) DEFAULT NULL
+    COMMENT '数量占用确认失败原因' AFTER reservation_confirm_status,
+  ADD COLUMN IF NOT EXISTS reservation_confirm_time DATETIME(6) DEFAULT NULL
+    COMMENT '数量占用确认成功时间' AFTER reservation_confirm_fail_reason;
+
+UPDATE afs_after_sale
+SET reservation_confirm_time = COALESCE(reservation_confirm_time, update_time, create_time)
+WHERE reservation_confirm_status = 20
+  AND reservation_confirm_time IS NULL;
+
+SET @after_sale_reservation_confirm_anomaly_count = (
+  SELECT COUNT(*)
+  FROM afs_after_sale
+  WHERE reservation_confirm_status NOT IN (10, 20, 30)
+     OR (reservation_confirm_status = 20 AND reservation_confirm_time IS NULL)
+     OR (reservation_confirm_status <> 30 AND reservation_confirm_fail_reason IS NOT NULL)
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_after_sale_reservation_confirmation;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_after_sale_reservation_confirmation()
+BEGIN
+  IF @after_sale_reservation_confirm_anomaly_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Invalid after-sale reservation confirmation state blocks migration';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_after_sale_reservation_confirmation();
+DROP PROCEDURE IF EXISTS mall_verify_after_sale_reservation_confirmation;
+
+-- 2026-08-30 Outbox/消费死信受审计恢复。
+-- 新消费记录保存完整事件信封；历史记录优先从同业务键 Outbox 重建，无法重建的死信阻断发布。
+ALTER TABLE evt_consume_record
+  ADD COLUMN IF NOT EXISTS payload_json LONGTEXT DEFAULT NULL COMMENT '完整事件信封JSON' AFTER msg_id,
+  MODIFY COLUMN status VARCHAR(20) NOT NULL DEFAULT 'PROCESSING'
+    COMMENT 'PROCESSING/RETRY/SUCCESS/DEAD_LETTER';
+
+UPDATE evt_consume_record consume_record
+JOIN evt_outbox outbox_event
+  ON outbox_event.biz_key = consume_record.biz_key
+ AND outbox_event.event_type = consume_record.event_type
+ AND outbox_event.event_version = consume_record.event_version
+SET consume_record.payload_json = JSON_OBJECT(
+      'msgId', COALESCE(consume_record.msg_id, outbox_event.msg_id),
+      'traceId', outbox_event.trace_id,
+      'bizKey', consume_record.biz_key,
+      'eventType', consume_record.event_type,
+      'eventVersion', consume_record.event_version,
+      'occurredAt', DATE_FORMAT(outbox_event.occurred_at, '%Y-%m-%dT%H:%i:%s'),
+      'payload', CAST(outbox_event.payload AS JSON)),
+    consume_record.update_time = NOW()
+WHERE consume_record.payload_json IS NULL
+  AND JSON_VALID(outbox_event.payload);
+
+SET @evt_dead_letter_missing_payload_count = (
+  SELECT COUNT(*)
+  FROM evt_consume_record
+  WHERE status = 'DEAD_LETTER'
+    AND (payload_json IS NULL OR JSON_VALID(payload_json) = 0)
+);
+
+DROP PROCEDURE IF EXISTS mall_verify_event_recovery_payload;
+DELIMITER $$
+CREATE PROCEDURE mall_verify_event_recovery_payload()
+BEGIN
+  IF @evt_dead_letter_missing_payload_count > 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Consumer dead letters without recoverable payload block deployment';
+  END IF;
+END$$
+DELIMITER ;
+CALL mall_verify_event_recovery_payload();
+DROP PROCEDURE IF EXISTS mall_verify_event_recovery_payload;
+
+CREATE TABLE IF NOT EXISTS op_event_recovery_log (
+  id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
+  recovery_type VARCHAR(20) NOT NULL COMMENT 'OUTBOX/CONSUME',
+  event_id BIGINT NOT NULL COMMENT 'Outbox或消费记录ID',
+  consumer_group VARCHAR(100) DEFAULT NULL COMMENT '消费者组',
+  msg_id VARCHAR(64) DEFAULT NULL COMMENT '消息唯一标识',
+  biz_key VARCHAR(128) NOT NULL COMMENT '业务唯一键',
+  event_type VARCHAR(64) NOT NULL COMMENT '事件类型',
+  event_version INT NOT NULL DEFAULT 1 COMMENT '事件版本',
+  before_status VARCHAR(20) DEFAULT NULL COMMENT '恢复前状态',
+  after_status VARCHAR(20) DEFAULT NULL COMMENT '恢复后状态',
+  result VARCHAR(20) NOT NULL COMMENT 'SUCCESS/FAILED/REJECTED',
+  operator_id BIGINT NOT NULL COMMENT '操作账号ID',
+  operator_name VARCHAR(100) NOT NULL COMMENT '操作账号名',
+  reason VARCHAR(500) NOT NULL COMMENT '恢复原因',
+  fail_reason VARCHAR(500) DEFAULT NULL COMMENT '失败或拒绝原因',
+  create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_op_event_recovery_event (recovery_type, event_id, create_time),
+  KEY idx_op_event_recovery_biz (biz_key, event_type, event_version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='事件死信恢复审计';
+
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(910509, 20001, 'admin', 'operation:event-recovery', 'execute', '事件死信恢复', 3, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE
+  portal_code = VALUES(portal_code), module_code = VALUES(module_code),
+  button_code = VALUES(button_code), button_name = VALUES(button_name),
+  risk_level = VALUES(risk_level), status = VALUES(status),
+  update_time = VALUES(update_time), is_deleted = 0;
+
+-- 2026-08-30 消费处理中崩溃恢复租约。
+-- RETRY 或已过期 PROCESSING 才能被重新领取，终态更新必须匹配租约持有者。
+ALTER TABLE evt_consume_record
+  ADD COLUMN IF NOT EXISTS lease_owner VARCHAR(64) DEFAULT NULL COMMENT '消费租约持有实例' AFTER last_error,
+  ADD COLUMN IF NOT EXISTS lease_until DATETIME(6) DEFAULT NULL COMMENT '消费租约到期时间' AFTER lease_owner;
+
+SET @evt_consume_claim_index_exists = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'evt_consume_record'
+    AND index_name = 'idx_evt_consume_claim'
+);
+SET @evt_consume_claim_index_sql = IF(@evt_consume_claim_index_exists = 0,
+  'ALTER TABLE evt_consume_record ADD INDEX idx_evt_consume_claim (status, lease_until, id)',
+  'SELECT 1');
+PREPARE evt_consume_claim_index_stmt FROM @evt_consume_claim_index_sql;
+EXECUTE evt_consume_claim_index_stmt;
+DEALLOCATE PREPARE evt_consume_claim_index_stmt;
+-- 变更类型：新增微信支付通知幂等表
+-- 涉及表：pay_wechat_notification
+-- 日期：2026-08-30
+-- 操作人：Agent-04
+-- 用途说明：保存微信支付 v3 通知序列号与处理状态，防止重复通知重复推进状态机
+CREATE TABLE IF NOT EXISTS pay_wechat_notification (
+  id BIGINT NOT NULL COMMENT '主键',
+  notification_no VARCHAR(128) NOT NULL COMMENT '微信通知唯一标识',
+  pay_no VARCHAR(64) DEFAULT NULL COMMENT '支付单号',
+  event_type VARCHAR(64) NOT NULL COMMENT '微信事件类型',
+  serial_no VARCHAR(128) NOT NULL COMMENT '平台证书序列号',
+  body_digest CHAR(64) NOT NULL COMMENT '原始报文SHA-256摘要',
+  process_status TINYINT NOT NULL DEFAULT 10 COMMENT '10处理中、20成功、30失败',
+  fail_reason VARCHAR(512) DEFAULT NULL COMMENT '失败原因',
+  create_time DATETIME NOT NULL,
+  update_time DATETIME NOT NULL,
+  is_deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_pay_wechat_notification_no (notification_no),
+  KEY idx_pay_wechat_notification_pay_no (pay_no),
+  KEY idx_pay_wechat_notification_status (process_status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='微信支付v3通知幂等记录';
+
+-- 2026-08-30 微信小程序身份绑定。session_key 只在认证服务内存中使用，不落库。
+CREATE TABLE IF NOT EXISTS usr_wechat_identity (
+  id BIGINT NOT NULL COMMENT '主键',
+  app_id VARCHAR(64) NOT NULL COMMENT '微信小程序AppID',
+  open_id VARCHAR(128) NOT NULL COMMENT '微信OpenID',
+  union_id VARCHAR(128) DEFAULT NULL COMMENT '微信UnionID',
+  user_id BIGINT NOT NULL COMMENT '用户主体ID',
+  last_login_time DATETIME(6) DEFAULT NULL COMMENT '最近登录时间',
+  create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  is_deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usr_wechat_identity_app_open (app_id, open_id),
+  KEY idx_usr_wechat_identity_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='微信小程序身份绑定';
+
+-- 2026-08-30 供应商采购缺货与补充供货记录。幂等键按采购明细隔离，异常处理必须回到采购领域命令。
+CREATE TABLE IF NOT EXISTS pur_purchase_shortage_record (
+  id BIGINT NOT NULL COMMENT '主键',
+  purchase_id BIGINT NOT NULL COMMENT '采购单ID',
+  purchase_item_id BIGINT NOT NULL COMMENT '采购明细ID',
+  supplier_id BIGINT NOT NULL COMMENT '供应商ID',
+  shortage_qty BIGINT NOT NULL COMMENT '缺货数量',
+  reason VARCHAR(500) DEFAULT NULL COMMENT '缺货原因',
+  idempotent_key VARCHAR(128) NOT NULL COMMENT '幂等键',
+  create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  is_deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_pur_shortage_item_key (purchase_item_id, idempotent_key),
+  KEY idx_pur_shortage_purchase (purchase_id, create_time),
+  KEY idx_pur_shortage_supplier (supplier_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='采购缺货反馈记录';
+
+CREATE TABLE IF NOT EXISTS pur_purchase_replenish_record (
+  id BIGINT NOT NULL COMMENT '主键',
+  purchase_id BIGINT NOT NULL COMMENT '补充采购单ID',
+  purchase_item_id BIGINT DEFAULT NULL COMMENT '原采购明细ID',
+  supplier_id BIGINT NOT NULL COMMENT '供应商ID',
+  replenish_qty BIGINT NOT NULL COMMENT '补充供货数量',
+  reason VARCHAR(500) DEFAULT NULL COMMENT '补充原因',
+  idempotent_key VARCHAR(128) NOT NULL COMMENT '幂等键',
+  create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+  is_deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_pur_replenish_item_key (purchase_item_id, idempotent_key),
+  KEY idx_pur_replenish_purchase (purchase_id, create_time),
+  KEY idx_pur_replenish_supplier (supplier_id, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='采购补充供货记录';
+
+-- 2026-08-31 迁移元数据。每个不可变迁移段单独记录 checksum，供升级与 preflight 校验。
+CREATE TABLE IF NOT EXISTS sys_schema_migration (
+  version VARCHAR(128) NOT NULL COMMENT '迁移版本',
+  checksum CHAR(64) NOT NULL COMMENT '迁移文件 SHA-256',
+  executed_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  executed_by VARCHAR(128) NOT NULL DEFAULT 'deploy-init',
+  PRIMARY KEY (version)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='数据库迁移元数据';
+
+-- MALL-MIGRATION-END: 2026-08-31-mall-schema-v1
+-- MALL-MIGRATION-BEGIN: 2026-09-02-final-blockers-v1
+
+-- 2026-08-31 订单库存 Saga 状态及释放补偿字段（向前兼容追加迁移）。
+SET @schema_name = DATABASE();
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='ord_order'
+                 AND column_name='inventory_lock_status') = 0,
+              'ALTER TABLE ord_order ADD COLUMN inventory_lock_status BIGINT NOT NULL DEFAULT 10 COMMENT ''库存Saga状态 10锁定中 20已锁定 30已售 40已释放 50释放异常 60转已售请求中 70释放请求中 80锁定失败'', ADD COLUMN inventory_lock_retry_count BIGINT NOT NULL DEFAULT 0 COMMENT ''库存补偿重试次数'', ADD COLUMN inventory_lock_next_retry_time DATETIME NULL COMMENT ''下次补偿时间'', ADD COLUMN inventory_lock_last_error VARCHAR(500) NULL COMMENT ''最近补偿错误''',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 2026-09-02 供应商收货结算依据按送货商品行追踪，支持同 SKU 多采购行与分批收货。
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='fin_supplier_inbound_basis'
+                 AND column_name='delivery_item_id') = 0,
+              'ALTER TABLE fin_supplier_inbound_basis ADD COLUMN delivery_item_id BIGINT NULL COMMENT ''送货明细ID'', ADD COLUMN purchase_item_id BIGINT NULL COMMENT ''采购明细ID''',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='fin_supplier_inbound_basis'
+                 AND index_name='idx_fin_inbound_basis_delivery_item') = 0,
+              'ALTER TABLE fin_supplier_inbound_basis ADD KEY idx_fin_inbound_basis_delivery_item (delivery_item_id, purchase_item_id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='fin_supplier_inbound_basis'
+                 AND index_name='uk_fin_inbound_basis_delivery_key') > 0,
+              'ALTER TABLE fin_supplier_inbound_basis DROP INDEX uk_fin_inbound_basis_delivery_key, ADD UNIQUE KEY uk_fin_inbound_basis_delivery_key (delivery_id, delivery_item_id, idempotent_key)',
+              'ALTER TABLE fin_supplier_inbound_basis ADD UNIQUE KEY uk_fin_inbound_basis_delivery_key (delivery_id, delivery_item_id, idempotent_key)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 2026-09-02 WMS 按商品行收货追加来源字段与索引。已有环境按信息架构检查后增量执行。
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='wms_inbound_item'
+                 AND column_name='delivery_item_id') = 0,
+              'ALTER TABLE wms_inbound_item ADD COLUMN delivery_item_id BIGINT NULL COMMENT ''送货明细ID''',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='wms_inbound_item'
+                 AND column_name='purchase_item_id') = 0,
+              'ALTER TABLE wms_inbound_item ADD COLUMN purchase_item_id BIGINT NULL COMMENT ''采购明细ID''',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='wms_inbound_item'
+                 AND index_name='idx_wms_inbound_item_delivery') = 0,
+              'ALTER TABLE wms_inbound_item ADD KEY idx_wms_inbound_item_delivery (delivery_item_id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='wms_inbound_item'
+                 AND index_name='idx_wms_inbound_item_purchase') = 0,
+              'ALTER TABLE wms_inbound_item ADD KEY idx_wms_inbound_item_purchase (purchase_item_id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 2026-09-02 微信身份按 AppID 与用户主体唯一。历史重复绑定必须先清理，禁止迁移静默选错 OpenID。
+SET @wechat_identity_duplicates = (
+  SELECT COUNT(*) FROM (
+    SELECT app_id, user_id FROM usr_wechat_identity
+    WHERE is_deleted = 0
+    GROUP BY app_id, user_id HAVING COUNT(*) > 1
+  ) duplicate_rows
+);
+SET @sql = IF(@wechat_identity_duplicates > 0,
+              'SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''usr_wechat_identity contains duplicate app_id/user_id bindings''',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='usr_wechat_identity'
+                 AND index_name='uk_usr_wechat_identity_app_user') = 0,
+              'ALTER TABLE usr_wechat_identity ADD UNIQUE KEY uk_usr_wechat_identity_app_user (app_id, user_id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='ord_order'
+                 AND index_name='idx_ord_order_inventory_saga') = 0,
+              'ALTER TABLE ord_order ADD KEY idx_ord_order_inventory_saga (inventory_lock_status, inventory_lock_next_retry_time, id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 2026-09-02 Finance 分账失败恢复字段向前兼容迁移。
+-- 两列独立检查，兼容历史环境只存在其中一列的中间状态，重复执行不会重复加列。
+SET @schema_name = DATABASE();
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='fin_split_flow'
+                 AND column_name='retry_count') = 0,
+              'ALTER TABLE fin_split_flow ADD COLUMN retry_count INT NOT NULL DEFAULT 0 COMMENT ''失败分账恢复重试次数''',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='fin_split_flow'
+                 AND column_name='last_retry_key') = 0,
+              'ALTER TABLE fin_split_flow ADD COLUMN last_retry_key VARCHAR(128) NULL COMMENT ''最近分账恢复请求幂等键''',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- 2026-09-02 用户图片改为 MinIO 预签名直传；状态 0 为待上传、1 为已激活、2 为失效。
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='sys_file_asset'
+                 AND column_name='upload_request_key') = 0,
+              'ALTER TABLE sys_file_asset ADD COLUMN upload_request_key VARCHAR(128) NULL COMMENT ''上传申请幂等键'', ADD COLUMN object_key VARCHAR(500) NULL COMMENT ''对象存储键'', ADD COLUMN content_type VARCHAR(128) NULL COMMENT ''申请内容类型'', ADD COLUMN upload_expires_at DATETIME(6) NULL COMMENT ''上传凭证过期时间'', ADD COLUMN object_etag VARCHAR(128) NULL COMMENT ''对象ETag''',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='sys_file_asset'
+                 AND index_name='uk_sys_file_asset_upload_request') = 0,
+              'ALTER TABLE sys_file_asset ADD UNIQUE KEY uk_sys_file_asset_upload_request (uploader_account_id, upload_request_key), ADD KEY idx_sys_file_asset_upload_status (status, upload_expires_at)',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+-- MALL-PRODUCTION-SEED-BEGIN: user-file-authorities-v1
+-- 已升级环境和 fresh install 均补齐用户小程序角色及核心权限。
+INSERT INTO sys_role
+(id, role_code, role_name, portal_code, role_type, status, remark, create_time, update_time, is_deleted)
+VALUES
+(23001, 'mini_user', '用户小程序账号', 'user-h5', 31, 1, 'C端用户小程序默认权限', NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE portal_code='user-h5', status=1, update_time=NOW(), is_deleted=0;
+
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(701468, 23001, 'user-h5', 'user:home', 'view', '查看用户小程序首页', 1, 1, NOW(), NOW(), 0),
+(701469, 23001, 'user-h5', 'user:product', 'view', '查看商品与评价', 1, 1, NOW(), NOW(), 0),
+(701470, 23001, 'user-h5', 'user:cart', 'view', '查看购物车', 1, 1, NOW(), NOW(), 0),
+(701471, 23001, 'user-h5', 'user:cart', 'add', '加入购物车', 1, 1, NOW(), NOW(), 0),
+(701472, 23001, 'user-h5', 'user:cart', 'update', '更新购物车', 1, 1, NOW(), NOW(), 0),
+(701473, 23001, 'user-h5', 'user:cart', 'remove', '移除购物车', 1, 1, NOW(), NOW(), 0),
+(701474, 23001, 'user-h5', 'user:order', 'view', '查看用户订单', 1, 1, NOW(), NOW(), 0),
+(701475, 23001, 'user-h5', 'user:aftersale', 'view', '查看用户售后', 1, 1, NOW(), NOW(), 0),
+(701476, 23001, 'user-h5', 'user:station', 'view', '查看自提点', 1, 1, NOW(), NOW(), 0),
+(701477, 23001, 'user-h5', 'user:message', 'view', '查看用户消息', 1, 1, NOW(), NOW(), 0),
+(701478, 23001, 'user-h5', 'user:message', 'read', '用户消息已读', 1, 1, NOW(), NOW(), 0),
+(701479, 23001, 'user-h5', 'user:order', 'submit', '提交用户订单', 2, 1, NOW(), NOW(), 0),
+(701480, 23001, 'user-h5', 'user:order', 'cancel', '取消未支付订单', 2, 1, NOW(), NOW(), 0),
+(701481, 23001, 'user-h5', 'user:payment', 'create', '创建用户支付单', 2, 1, NOW(), NOW(), 0),
+(701482, 23001, 'user-h5', 'user:aftersale', 'apply', '提交用户售后申请', 2, 1, NOW(), NOW(), 0),
+(701483, 23001, 'user-h5', 'user:file', 'upload', '上传用户图片', 2, 1, NOW(), NOW(), 0),
+(701484, 23001, 'user-h5', 'user:file', 'read', '查看用户图片', 1, 1, NOW(), NOW(), 0),
+(701485, 23001, 'user-h5', 'user:payment', 'view', '查看用户支付结果', 1, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE portal_code='user-h5', status=1, update_time=NOW(), is_deleted=0;
+-- MALL-PRODUCTION-SEED-END: user-file-authorities-v1
+
+-- MALL-MIGRATION-END: 2026-09-02-final-blockers-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-03-sandbox-channel-hardening-v1
+-- Sandbox 支付确认保存首次请求幂等键；全局唯一约束阻断同一命令重放到其他支付单。
+SET @schema_name = DATABASE();
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.columns
+               WHERE table_schema=@schema_name AND table_name='pay_trade'
+                 AND column_name='sandbox_confirm_key') = 0,
+              'ALTER TABLE pay_trade ADD COLUMN sandbox_confirm_key VARCHAR(128) NULL COMMENT ''Sandbox支付确认幂等键'' AFTER idempotent_key',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='pay_trade'
+                 AND index_name='uk_pay_trade_sandbox_confirm') = 0,
+              'ALTER TABLE pay_trade ADD UNIQUE KEY uk_pay_trade_sandbox_confirm (sandbox_confirm_key)',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+-- MALL-MIGRATION-END: 2026-09-03-sandbox-channel-hardening-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-03-order-delivery-binding-v1
+-- 截团履约按稳定订单商品行生成配送批次；待出库记录在真正出库前不伪造操作人和时间。
+SET @schema_name = DATABASE();
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='ord_order_item'
+                 AND index_name='idx_ord_order_item_delivery_station') = 0,
+              'ALTER TABLE ord_order_item ADD KEY idx_ord_order_item_delivery_station (delivery_station_id, id)',
+              'SELECT 1');
+PREPARE stmt FROM @sql;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+ALTER TABLE wms_outbound_order
+  MODIFY COLUMN outbound_account_id BIGINT NULL COMMENT '确认出库账号ID',
+  MODIFY COLUMN outbound_time DATETIME NULL COMMENT '确认出库时间';
+-- MALL-MIGRATION-END: 2026-09-03-order-delivery-binding-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-07-wms-write-authorities-v1
+-- MALL-PRODUCTION-SEED-BEGIN: wms-write-authorities-v1
+-- WMS 写命令必须同时通过精确按钮权限；warehouse-h5 端标识不再作为写权限通配符。
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status, create_time, update_time, is_deleted)
+VALUES
+(905001, 21001, 'wms-admin', 'wms:receive', 'confirm', '确认收货', 2, 1, NOW(), NOW(), 0),
+(905002, 21001, 'wms-admin', 'wms:putaway', 'confirm', '确认上架', 2, 1, NOW(), NOW(), 0),
+(905003, 21001, 'wms-admin', 'wms:pick', 'complete', '完成拣货', 2, 1, NOW(), NOW(), 0),
+(905004, 21001, 'wms-admin', 'wms:recheck', 'view', '查看出库复检', 1, 1, NOW(), NOW(), 0),
+(905005, 21001, 'wms-admin', 'wms:recheck', 'complete', '完成出库复检', 2, 1, NOW(), NOW(), 0),
+(905006, 21001, 'wms-admin', 'wms:loading', 'complete', '完成装车', 2, 1, NOW(), NOW(), 0),
+(905007, 21001, 'wms-admin', 'wms:outbound', 'confirm', '确认出库', 2, 1, NOW(), NOW(), 0),
+(905008, 21001, 'wms-admin', 'wms:delivery', 'start', '配送发车', 2, 1, NOW(), NOW(), 0),
+(905009, 21001, 'wms-admin', 'wms:delivery-station', 'arrive', '确认站点到货', 2, 1, NOW(), NOW(), 0),
+(905010, 21001, 'wms-admin', 'wms:return', 'handover', '确认退货交接', 2, 1, NOW(), NOW(), 0),
+(905011, 21003, 'warehouse-h5', 'wms:receive', 'confirm', '确认收货', 2, 1, NOW(), NOW(), 0),
+(905012, 21004, 'warehouse-h5', 'wms:pick', 'complete', '完成拣货', 2, 1, NOW(), NOW(), 0),
+(905013, 21005, 'warehouse-h5', 'wms:recheck', 'view', '查看出库复检', 1, 1, NOW(), NOW(), 0),
+(905014, 21005, 'warehouse-h5', 'wms:recheck', 'complete', '完成出库复检', 2, 1, NOW(), NOW(), 0),
+(905015, 21005, 'warehouse-h5', 'wms:loading', 'complete', '完成装车', 2, 1, NOW(), NOW(), 0),
+(905016, 21005, 'warehouse-h5', 'wms:outbound', 'confirm', '确认出库', 2, 1, NOW(), NOW(), 0),
+(905017, 21006, 'warehouse-h5', 'wms:delivery', 'start', '配送发车', 2, 1, NOW(), NOW(), 0),
+(905018, 21006, 'warehouse-h5', 'wms:delivery-station', 'arrive', '确认站点到货', 2, 1, NOW(), NOW(), 0),
+(905019, 21006, 'warehouse-h5', 'wms:return', 'handover', '确认退货交接', 2, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE portal_code=VALUES(portal_code), module_code=VALUES(module_code),
+button_code=VALUES(button_code), button_name=VALUES(button_name), risk_level=VALUES(risk_level),
+status=1, update_time=NOW(), is_deleted=0;
+-- MALL-PRODUCTION-SEED-END: wms-write-authorities-v1
+-- MALL-MIGRATION-END: 2026-09-07-wms-write-authorities-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-08-sandbox-station-finance-boundary-v1
+-- Station 休假按团期和请求幂等；历史数据保持可空，新写命令必须由应用层提供。
+ALTER TABLE usr_station_leave
+  ADD COLUMN IF NOT EXISTS period_id BIGINT NULL COMMENT '团期ID' AFTER leader_id,
+  ADD COLUMN IF NOT EXISTS idempotent_key VARCHAR(128) NULL COMMENT '申请幂等键' AFTER audit_remark;
+
+SET @schema_name = DATABASE();
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='usr_station_leave'
+                 AND index_name='uk_usr_station_leave_station_request') = 0,
+              'ALTER TABLE usr_station_leave ADD UNIQUE KEY uk_usr_station_leave_station_request (station_id, idempotent_key)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='usr_station_leave'
+                 AND index_name='idx_usr_station_leave_period_audit') = 0,
+              'ALTER TABLE usr_station_leave ADD KEY idx_usr_station_leave_period_audit (station_id, period_id, audit_status)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+CREATE TABLE IF NOT EXISTS usr_station_period_availability (
+  id BIGINT NOT NULL COMMENT '主键',
+  station_id BIGINT NOT NULL COMMENT '自提点ID',
+  period_id BIGINT NOT NULL COMMENT '团期ID',
+  availability_status BIGINT NOT NULL DEFAULT 1 COMMENT '可用状态 1可下单 2休假停单',
+  source_leave_id BIGINT DEFAULT NULL COMMENT '生效休假申请ID',
+  reason VARCHAR(500) DEFAULT NULL COMMENT '不可用原因',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_usr_station_period_availability (station_id, period_id),
+  KEY idx_usr_station_period_availability_status (period_id, availability_status, station_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='自提点团期可用状态';
+
+-- 提现主体幂等与收款账号密文分栏。receive_account_no 仅保存掩码，禁止保存明文或密文。
+ALTER TABLE fin_withdraw_apply
+  ADD COLUMN IF NOT EXISTS idempotent_key VARCHAR(128) NULL COMMENT '主体提现申请幂等键' AFTER subject_id,
+  ADD COLUMN IF NOT EXISTS receive_account_cipher VARCHAR(1024) NULL COMMENT 'AES-GCM收款账号密文' AFTER receive_account_no,
+  ADD COLUMN IF NOT EXISTS receive_account_last4 VARCHAR(4) NULL COMMENT '收款账号末四位' AFTER receive_account_cipher,
+  ADD COLUMN IF NOT EXISTS key_version VARCHAR(32) NULL COMMENT '加密密钥版本' AFTER receive_account_last4;
+
+SET @fin_withdraw_idempotent_duplicates = (
+  SELECT COUNT(*) FROM (
+    SELECT subject_type, subject_id, idempotent_key
+    FROM fin_withdraw_apply
+    WHERE idempotent_key IS NOT NULL
+    GROUP BY subject_type, subject_id, idempotent_key
+    HAVING COUNT(*) > 1
+  ) duplicate_rows
+);
+SET @sql = IF(@fin_withdraw_idempotent_duplicates > 0,
+              'SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''fin_withdraw_apply contains duplicate subject idempotent keys''',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='fin_withdraw_apply'
+                 AND index_name='uk_fin_withdraw_subject_request') = 0,
+              'ALTER TABLE fin_withdraw_apply ADD UNIQUE KEY uk_fin_withdraw_subject_request (subject_type, subject_id, idempotent_key)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 旧 biz_no 单列唯一约束会阻断同一提现单冻结、解冻和成功三类流水，必须替换为账户+业务+类型。
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='fin_account_flow'
+                 AND index_name='uk_fin_account_flow_biz_no') > 0,
+              'ALTER TABLE fin_account_flow DROP INDEX uk_fin_account_flow_biz_no',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @fin_account_flow_account_biz_type_duplicates = (
+  SELECT COUNT(*) FROM (
+    SELECT account_id, biz_no, flow_type
+    FROM fin_account_flow
+    GROUP BY account_id, biz_no, flow_type
+    HAVING COUNT(*) > 1
+  ) duplicate_rows
+);
+SET @sql = IF(@fin_account_flow_account_biz_type_duplicates > 0,
+              'SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''fin_account_flow contains duplicate account/biz/type rows''',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='fin_account_flow'
+                 AND index_name='uk_fin_account_flow_account_biz_type') = 0,
+              'ALTER TABLE fin_account_flow ADD UNIQUE KEY uk_fin_account_flow_account_biz_type (account_id, biz_no, flow_type)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 核销幂等记录保存首次响应快照，保证同一 key 重放不受后续订单状态变化影响。
+ALTER TABLE ord_pickup_confirm_record
+  ADD COLUMN IF NOT EXISTS order_id BIGINT NULL COMMENT '订单ID' AFTER id,
+  ADD COLUMN IF NOT EXISTS after_picked_qty BIGINT NULL COMMENT '本次操作后累计核销数量' AFTER picked_qty,
+  ADD COLUMN IF NOT EXISTS after_item_fulfill_status BIGINT NULL COMMENT '本次操作后商品行履约状态' AFTER after_picked_qty,
+  ADD COLUMN IF NOT EXISTS after_order_trade_status BIGINT NULL COMMENT '本次操作后订单交易状态' AFTER after_item_fulfill_status,
+  ADD COLUMN IF NOT EXISTS after_order_fulfill_status BIGINT NULL COMMENT '本次操作后订单履约状态' AFTER after_order_trade_status,
+  ADD COLUMN IF NOT EXISTS source_type BIGINT NULL COMMENT '来源 1用户确认 2自提点核销' AFTER after_order_fulfill_status,
+  ADD COLUMN IF NOT EXISTS operator_type BIGINT NULL COMMENT '操作人类型' AFTER operator_id,
+  ADD COLUMN IF NOT EXISTS response_snapshot JSON NULL COMMENT '首次响应快照' AFTER pickup_request_key;
+
+CREATE TABLE IF NOT EXISTS op_exception_item (
+  id BIGINT NOT NULL COMMENT '主键',
+  exception_id BIGINT NOT NULL COMMENT '异常主表ID',
+  station_id BIGINT NOT NULL COMMENT '服务端派生自提点ID',
+  leader_id BIGINT DEFAULT NULL COMMENT '服务端派生团长ID',
+  order_id BIGINT NOT NULL COMMENT '订单ID',
+  order_item_id BIGINT NOT NULL COMMENT '稳定订单商品行ID',
+  order_no VARCHAR(64) DEFAULT NULL COMMENT '订单号快照',
+  product_id BIGINT DEFAULT NULL COMMENT '商品ID快照',
+  sku_id BIGINT DEFAULT NULL COMMENT 'SKU ID快照',
+  delivery_station_id BIGINT NOT NULL COMMENT '已到站配送批次记录ID',
+  qty BIGINT NOT NULL COMMENT '本次异常数量',
+  exception_type BIGINT NOT NULL COMMENT '异常类型 10少件 20破损 30质量',
+  reason VARCHAR(500) NOT NULL COMMENT '异常原因',
+  idempotent_key VARCHAR(128) NOT NULL COMMENT '上报幂等键',
+  create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  is_deleted BIGINT NOT NULL DEFAULT 0 COMMENT '软删除 0正常 1删除',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_op_exception_item_request (station_id, order_item_id, idempotent_key),
+  KEY idx_op_exception_item_exception (exception_id),
+  KEY idx_op_exception_item_order_station (station_id, order_item_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='自提点订单商品异常明细';
+
+-- 审计表补齐主体、权限、幂等和环境字段；敏感值只允许记录掩码或摘要。
+ALTER TABLE sys_operation_log
+  ADD COLUMN IF NOT EXISTS subject_type BIGINT NULL COMMENT '认证主体类型' AFTER account_id,
+  ADD COLUMN IF NOT EXISTS subject_id BIGINT NULL COMMENT '认证主体ID' AFTER subject_type,
+  ADD COLUMN IF NOT EXISTS authority VARCHAR(128) NULL COMMENT '本次命令所需权限码' AFTER action_name,
+  ADD COLUMN IF NOT EXISTS data_scope_json JSON NULL COMMENT '本次认证数据范围' AFTER authority,
+  ADD COLUMN IF NOT EXISTS idempotent_key VARCHAR(128) NULL COMMENT '业务幂等键' AFTER biz_no,
+  ADD COLUMN IF NOT EXISTS before_status VARCHAR(64) NULL COMMENT '变更前状态' AFTER idempotent_key,
+  ADD COLUMN IF NOT EXISTS after_status VARCHAR(64) NULL COMMENT '变更后状态' AFTER before_status,
+  ADD COLUMN IF NOT EXISTS trace_id VARCHAR(64) NULL COMMENT '链路ID' AFTER ip,
+  ADD COLUMN IF NOT EXISTS environment_mode VARCHAR(32) NULL COMMENT 'PROD/SANDBOX/TEST' AFTER trace_id;
+
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='sys_operation_log'
+                 AND index_name='idx_sys_operation_log_subject') = 0,
+              'ALTER TABLE sys_operation_log ADD KEY idx_sys_operation_log_subject (subject_type, subject_id, create_time)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- MALL-PRODUCTION-SEED-BEGIN: station-boundary-authorities-v1
+UPDATE sys_role_button
+SET button_code='pickup', button_name='订单商品核销', update_time=NOW()
+WHERE id IN (701453, 701460) AND module_code='station:order';
+UPDATE sys_role_button
+SET status=2, update_time=NOW()
+WHERE id IN (701454, 701461) AND module_code='station:arrival' AND button_code='confirm';
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status,
+ create_time, update_time, is_deleted)
+VALUES
+(905101, 22001, 'role-workbench-h5', 'station:exception', 'report', '上报自提点商品异常', 2, 1, NOW(), NOW(), 0),
+(905102, 22002, 'role-workbench-h5', 'station:exception', 'report', '上报团长商品异常', 2, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE button_name=VALUES(button_name), risk_level=VALUES(risk_level),
+status=VALUES(status), update_time=NOW(), is_deleted=0;
+-- MALL-PRODUCTION-SEED-END: station-boundary-authorities-v1
+-- MALL-MIGRATION-END: 2026-09-08-sandbox-station-finance-boundary-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-08-station-leave-approval-v1
+-- 将已有的团期级已通过休假补入唯一可用性状态；缺少 period_id 的历史申请必须人工确认后再审核。
+INSERT INTO usr_station_period_availability
+(id, station_id, period_id, availability_status, source_leave_id, reason,
+ create_time, update_time, is_deleted)
+SELECT leave_row.id, leave_row.station_id, leave_row.period_id, 2, leave_row.id, leave_row.reason,
+       COALESCE(leave_row.audit_time, leave_row.update_time, leave_row.create_time, NOW()),
+       NOW(), 0
+FROM usr_station_leave leave_row
+WHERE leave_row.audit_status = 20
+  AND leave_row.period_id IS NOT NULL
+  AND leave_row.is_deleted = 0
+ON DUPLICATE KEY UPDATE
+  availability_status=2,
+  source_leave_id=VALUES(source_leave_id),
+  reason=VALUES(reason),
+  update_time=VALUES(update_time),
+  is_deleted=0;
+
+-- MALL-PRODUCTION-SEED-BEGIN: station-leave-approval-authority-v1
+INSERT INTO sys_role_button
+(id, role_id, portal_code, module_code, button_code, button_name, risk_level, status,
+ create_time, update_time, is_deleted)
+VALUES
+(905103, 20001, 'admin', 'station:leader-audit', 'approve', '审核自提点休假', 2, 1, NOW(), NOW(), 0)
+ON DUPLICATE KEY UPDATE button_name=VALUES(button_name), risk_level=VALUES(risk_level),
+status=VALUES(status), update_time=NOW(), is_deleted=0;
+-- MALL-PRODUCTION-SEED-END: station-leave-approval-authority-v1
+-- MALL-MIGRATION-END: 2026-09-08-station-leave-approval-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-09-after-sale-idempotency-v1
+ALTER TABLE afs_after_sale
+  ADD COLUMN IF NOT EXISTS idempotent_key VARCHAR(128) NULL COMMENT '用户售后申请幂等键' AFTER user_id;
+SET @sql = IF((SELECT COUNT(*) FROM information_schema.statistics
+               WHERE table_schema=@schema_name AND table_name='afs_after_sale'
+                 AND index_name='uk_afs_after_sale_user_idempotent') = 0,
+              'ALTER TABLE afs_after_sale ADD UNIQUE KEY uk_afs_after_sale_user_idempotent (user_id, idempotent_key)',
+              'SELECT 1');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+-- MALL-MIGRATION-END: 2026-09-09-after-sale-idempotency-v1
+
+-- MALL-MIGRATION-BEGIN: 2026-09-09-outbox-producer-service-v1
+-- Outbox 行按生产服务隔离；历史行归入 legacy-unassigned，业务唯一键仍保持全局约束。
+ALTER TABLE evt_outbox
+  ADD COLUMN IF NOT EXISTS producer_service VARCHAR(64) NULL
+    COMMENT '生产服务名，按 spring.application.name 隔离发布器' AFTER trace_id;
+UPDATE evt_outbox
+SET producer_service = 'legacy-unassigned'
+WHERE producer_service IS NULL OR TRIM(producer_service) = '';
+ALTER TABLE evt_outbox
+  MODIFY COLUMN producer_service VARCHAR(64) NOT NULL DEFAULT 'legacy-unassigned'
+    COMMENT '生产服务名，历史数据为 legacy-unassigned';
+SET @evt_outbox_service_claim_index_exists = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'evt_outbox'
+    AND index_name = 'idx_evt_outbox_service_claim'
+);
+SET @evt_outbox_service_claim_index_sql = IF(@evt_outbox_service_claim_index_exists = 0,
+  'ALTER TABLE evt_outbox ADD INDEX idx_evt_outbox_service_claim (producer_service, status, next_retry_at, lease_until, id)',
+  'SELECT 1');
+PREPARE evt_outbox_service_claim_index_stmt FROM @evt_outbox_service_claim_index_sql;
+EXECUTE evt_outbox_service_claim_index_stmt;
+DEALLOCATE PREPARE evt_outbox_service_claim_index_stmt;
+-- MALL-MIGRATION-END: 2026-09-09-outbox-producer-service-v1

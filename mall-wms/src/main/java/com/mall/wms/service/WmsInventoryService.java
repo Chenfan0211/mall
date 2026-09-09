@@ -33,4 +33,6 @@ public interface WmsInventoryService {
     void release(String bizNo);
 
     void confirmSold(String bizNo);
+
+    int releaseOrphanLocks();
 }

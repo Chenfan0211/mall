@@ -17,6 +17,9 @@ public class MallDataPermissionHandler implements MultiDataPermissionHandler {
 
     @Override
     public Expression getSqlSegment(final Table table, final Expression where, final String mappedStatementId) {
+        if (InternalDataPermissionContext.isAllowed(mappedStatementId)) {
+            return null;
+        }
         final DataScopeContext.DataScope dataScope = DataScopeContext.get();
         if (table == null || dataScope == null || dataScope.isAllPlatform()) {
             return null;
@@ -122,6 +125,26 @@ public class MallDataPermissionHandler implements MultiDataPermissionHandler {
             appendDenyAllIfEmpty(segments);
             return;
         }
+        if ("usr_user".equals(tableName)) {
+            appendInSegment(segments, tableAlias, "default_city_id", dataScope.getCityIds());
+            appendInSegment(segments, tableAlias, "default_station_id", dataScope.getStationIds());
+            appendDenyAllIfEmpty(segments);
+            return;
+        }
+        if ("usr_station_apply".equals(tableName)) {
+            appendInSegment(segments, tableAlias, "city_id", dataScope.getCityIds());
+            appendInSegment(segments, tableAlias, "station_id", dataScope.getStationIds());
+            appendDenyAllIfEmpty(segments);
+            return;
+        }
+        if ("rpt_snapshot".equals(tableName)) {
+            appendInSegment(segments, tableAlias, "city_id", dataScope.getCityIds());
+            appendInSegment(segments, tableAlias, "supplier_id", dataScope.getSupplierIds());
+            appendInSegment(segments, tableAlias, "station_id", dataScope.getStationIds());
+            appendInSegment(segments, tableAlias, "warehouse_id", dataScope.getWarehouseIds());
+            appendDenyAllIfEmpty(segments);
+            return;
+        }
         if ("msg_record".equals(tableName)) {
             appendMessageReceiverSegments(segments, tableAlias, dataScope);
             appendDenyAllIfEmpty(segments);
@@ -173,6 +196,8 @@ public class MallDataPermissionHandler implements MultiDataPermissionHandler {
         if ("sup_supplier".equals(tableName)) {
             appendInSegment(segments, tableAlias, "city_id", dataScope.getCityIds());
             appendInSegment(segments, tableAlias, "id", dataScope.getSupplierIds());
+            appendSupplierPurchaseWarehouseScopeSegment(
+                    segments, tableAlias, dataScope.getWarehouseIds());
             appendDenyAllIfEmpty(segments);
             return;
         }
@@ -281,6 +306,7 @@ public class MallDataPermissionHandler implements MultiDataPermissionHandler {
                 || "wms_pick_task".equals(tableName)
                 || "wms_loading_order".equals(tableName)
                 || "wms_outbound_order".equals(tableName)
+                || "wms_outbound_recheck".equals(tableName)
                 || "wms_delivery_order".equals(tableName)
                 || "wms_return_handover".equals(tableName)
                 || "wms_stocktake_order".equals(tableName)
@@ -770,6 +796,22 @@ public class MallDataPermissionHandler implements MultiDataPermissionHandler {
             final DataScopeContext.DataScope dataScope) {
         appendInSegment(segments, tableAlias, "supplier_id", dataScope.getSupplierIds());
         appendSupplierChildCityScopeSegment(segments, tableAlias, dataScope.getCityIds());
+    }
+
+    private void appendSupplierPurchaseWarehouseScopeSegment(
+            final List<String> segments,
+            final String tableAlias,
+            final Set<Long> warehouseIds) {
+        if (CollectionUtils.isEmpty(warehouseIds)) {
+            return;
+        }
+        final String valueText = warehouseIds.stream()
+                .sorted()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+        segments.add("EXISTS (SELECT 1 FROM pur_purchase_order dspw_po WHERE dspw_po.supplier_id = "
+                + tableAlias + ".id AND dspw_po.warehouse_id IN (" + valueText
+                + ") AND dspw_po.is_deleted = 0)");
     }
 
     private void appendSupplierChildCityScopeSegment(

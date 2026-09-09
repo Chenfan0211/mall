@@ -1,0 +1,108 @@
+services:
+  mall-mysql:
+    container_name: ${COMPOSE_PROJECT_NAME}-mysql
+    environment:
+      MYSQL_APP_DATABASE: ${MYSQL_APP_DATABASE:?MYSQL_APP_DATABASE is required}
+      MALL_LOAD_TEST_FIXTURES: "true"
+      SANDBOX_FIXTURE_SQL: /sandbox-fixtures/sandbox-channel.sql
+    volumes:
+      - ./docker/mysql/fixtures/01-load-test-fixtures.sh:/docker-entrypoint-initdb.d/99-load-sandbox-fixtures.sh:ro
+      - ./docker/mysql/fixtures/sandbox-channel.sql:/sandbox-fixtures/sandbox-channel.sql:ro
+  mall-redis:
+    container_name: ${COMPOSE_PROJECT_NAME}-redis
+  mall-nacos:
+    container_name: ${COMPOSE_PROJECT_NAME}-nacos
+  mall-rocketmq-namesrv:
+    container_name: ${COMPOSE_PROJECT_NAME}-rocketmq-namesrv
+  mall-rocketmq-broker:
+    container_name: ${COMPOSE_PROJECT_NAME}-rocketmq-broker
+  mall-elasticsearch:
+    container_name: ${COMPOSE_PROJECT_NAME}-elasticsearch
+  mall-minio:
+    container_name: ${COMPOSE_PROJECT_NAME}-minio
+  mall-xxl-job:
+    container_name: ${COMPOSE_PROJECT_NAME}-xxl-job
+  mall-auth-system:
+    container_name: ${COMPOSE_PROJECT_NAME}-auth-system
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_TOKEN_SECRET: ${MALL_SANDBOX_TOKEN_SECRET:?MALL_SANDBOX_TOKEN_SECRET is required}
+      MALL_ACCESS_TOKEN_SECRET: ${MALL_SANDBOX_ACCESS_TOKEN_SECRET:?MALL_SANDBOX_ACCESS_TOKEN_SECRET is required}
+      MALL_REFRESH_TOKEN_SECRET: ${MALL_SANDBOX_REFRESH_TOKEN_SECRET:?MALL_SANDBOX_REFRESH_TOKEN_SECRET is required}
+      MALL_INTERNAL_RELAY_SECRET: ${MALL_SANDBOX_RELAY_SECRET:?MALL_SANDBOX_RELAY_SECRET is required}
+      MALL_SANDBOX_ACCESS_TOKEN_SECRET: ${MALL_SANDBOX_ACCESS_TOKEN_SECRET:?MALL_SANDBOX_ACCESS_TOKEN_SECRET is required}
+      MALL_SANDBOX_REFRESH_TOKEN_SECRET: ${MALL_SANDBOX_REFRESH_TOKEN_SECRET:?MALL_SANDBOX_REFRESH_TOKEN_SECRET is required}
+      MALL_SANDBOX_TOKEN_ISSUER: ${MALL_SANDBOX_TOKEN_ISSUER:?MALL_SANDBOX_TOKEN_ISSUER is required}
+      MALL_SANDBOX_SESSION_PREFIX: ${MALL_SANDBOX_SESSION_PREFIX:?MALL_SANDBOX_SESSION_PREFIX is required}
+      MALL_SANDBOX_ALIAS_BUYER_A: ${MALL_SANDBOX_ALIAS_BUYER_A:?MALL_SANDBOX_ALIAS_BUYER_A is required}
+  mall-operation-support:
+    container_name: ${COMPOSE_PROJECT_NAME}-operation-support
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_CONSUMER_GROUP: ${MALL_EVENT_CONSUMER_GROUP:?MALL_EVENT_CONSUMER_GROUP is required}
+  mall-catalog:
+    container_name: ${COMPOSE_PROJECT_NAME}-catalog
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_ROCKETMQ_SALE_CONSUMER_GROUP: ${MALL_EVENT_SALE_CONSUMER_GROUP:?MALL_EVENT_SALE_CONSUMER_GROUP is required}
+  mall-trade:
+    container_name: ${COMPOSE_PROJECT_NAME}-trade
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_ROCKETMQ_TRADE_CONSUMER_GROUP: ${MALL_EVENT_TRADE_CONSUMER_GROUP:?MALL_EVENT_TRADE_CONSUMER_GROUP is required}
+  mall-settlement:
+    container_name: ${COMPOSE_PROJECT_NAME}-settlement
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      WECHAT_PAY_ENABLED: "false"
+      WECHAT_PAY_APP_ID: ""
+      WECHAT_PAY_MCH_ID: ""
+      WECHAT_PAY_MERCHANT_SERIAL_NUMBER: ""
+      WECHAT_PAY_API_V3_KEY: ""
+      WECHAT_PAY_NOTIFY_URL: ""
+      WECHAT_PAY_PRIVATE_KEY_PATH: /run/secrets/wechat-apiclient-key.pem
+      PAYMENT_CALLBACK_TEST_PROFILE: "false"
+      MALL_FINANCE_PAYOUT_ENABLED: "false"
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_FINANCE_CONSUMER_GROUP: ${MALL_EVENT_FINANCE_CONSUMER_GROUP:?MALL_EVENT_FINANCE_CONSUMER_GROUP is required}
+      SANDBOX_ROCKETMQ_NAMESRV_ADDR: ${ROCKETMQ_NAMESRV_ADDR:?ROCKETMQ_NAMESRV_ADDR is required}
+    volumes:
+      - ./docker/sandbox/wechat-disabled.pem:/run/secrets/wechat-apiclient-key.pem:ro
+  mall-supplier:
+    container_name: ${COMPOSE_PROJECT_NAME}-supplier
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_ROCKETMQ_SUPPLIER_CONSUMER_GROUP: ${MALL_EVENT_SUPPLIER_CONSUMER_GROUP:?MALL_EVENT_SUPPLIER_CONSUMER_GROUP is required}
+  mall-wms:
+    container_name: ${COMPOSE_PROJECT_NAME}-wms
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:?MALL_EVENT_TOPIC_PREFIX is required}
+      MALL_EVENT_ROCKETMQ_WMS_CONSUMER_GROUP: ${MALL_EVENT_WMS_CONSUMER_GROUP:?MALL_EVENT_WMS_CONSUMER_GROUP is required}
+  mall-station:
+    container_name: ${COMPOSE_PROJECT_NAME}-station
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+  mall-user-app:
+    container_name: ${COMPOSE_PROJECT_NAME}-user-app
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_MINIO_BUCKET: ${MALL_MINIO_BUCKET:?MALL_MINIO_BUCKET is required}
+  mall-gateway:
+    container_name: ${COMPOSE_PROJECT_NAME}-gateway
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      MALL_TOKEN_SECRET: ${MALL_SANDBOX_TOKEN_SECRET:?MALL_SANDBOX_TOKEN_SECRET is required}
+      MALL_ACCESS_TOKEN_SECRET: ${MALL_SANDBOX_ACCESS_TOKEN_SECRET:?MALL_SANDBOX_ACCESS_TOKEN_SECRET is required}
+      MALL_REFRESH_TOKEN_SECRET: ${MALL_SANDBOX_REFRESH_TOKEN_SECRET:?MALL_SANDBOX_REFRESH_TOKEN_SECRET is required}
+      MALL_INTERNAL_RELAY_SECRET: ${MALL_SANDBOX_RELAY_SECRET:?MALL_SANDBOX_RELAY_SECRET is required}
+      MALL_SANDBOX_ACCESS_TOKEN_SECRET: ${MALL_SANDBOX_ACCESS_TOKEN_SECRET:?MALL_SANDBOX_ACCESS_TOKEN_SECRET is required}
+      MALL_SANDBOX_REFRESH_TOKEN_SECRET: ${MALL_SANDBOX_REFRESH_TOKEN_SECRET:?MALL_SANDBOX_REFRESH_TOKEN_SECRET is required}
+      MALL_SANDBOX_TOKEN_ISSUER: ${MALL_SANDBOX_TOKEN_ISSUER:?MALL_SANDBOX_TOKEN_ISSUER is required}
+      MALL_SANDBOX_SESSION_PREFIX: ${MALL_SANDBOX_SESSION_PREFIX:?MALL_SANDBOX_SESSION_PREFIX is required}
+  mall-nginx:
+    container_name: ${COMPOSE_PROJECT_NAME}-nginx

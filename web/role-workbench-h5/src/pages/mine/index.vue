@@ -29,7 +29,7 @@
         <text>{{ walletLabel }}</text>
         <text class="role-wallet-strong">{{ balanceText }}</text>
         <view class="role-wallet-actions" :class="{ three: roleType === 'supplier' }">
-          <button class="role-wallet-action primary" @click="open('/pages/finance/withdraw')">申请提现</button>
+          <button v-if="capabilities.withdrawEnabled" class="role-wallet-action primary" @click="open('/pages/finance/withdraw')">申请提现</button>
           <button class="role-wallet-action soft" @click="open(roleType === 'supplier' ? '/pages/finance/list?tab=settlement' : '/pages/finance/list?tab=commission')">
             {{ roleType === 'supplier' ? '查看货款明细' : '查看佣金明细' }}
           </button>
@@ -73,6 +73,7 @@
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
 import {
+    getStationCapabilities,
     pageCommissions,
     pageFinanceAccounts,
     pageFinanceFlows,
@@ -81,6 +82,7 @@ import {
     type CommissionDetailDTO,
     type StationFinanceAccountDTO,
     type StationFinanceFlowDTO,
+    type StationCapabilitiesDTO,
     type SupplierSettlementDTO,
     type WithdrawApplyDTO
 } from '@/api/station';
@@ -107,6 +109,13 @@ const flows = ref<StationFinanceFlowDTO[]>([]);
 const commissions = ref<CommissionDetailDTO[]>([]);
 const withdraws = ref<WithdrawApplyDTO[]>([]);
 const settlements = ref<SupplierSettlementDTO[]>([]);
+const capabilities = ref<StationCapabilitiesDTO>({
+    leaveEnabled: false,
+    withdrawEnabled: false,
+    exceptionEnabled: false,
+    pickupEnabled: false,
+    arrivalConfirmEnabled: false
+});
 
 const walletLabel = computed(() => (roleType.value === 'supplier' ? '供应商可结算货款' : '可用佣金余额'));
 
@@ -157,7 +166,7 @@ const mineEntries = computed(() => {
     ];
     if (roleType.value !== 'station') return common;
     return [
-        {
+        ...(capabilities.value.leaveEnabled ? [{
             title: '发起休假',
             page: '/pages/leave/apply',
             paths: [
@@ -167,7 +176,7 @@ const mineEntries = computed(() => {
                 'M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5Z',
                 'm9 14 2 2 4-5'
             ]
-        },
+        }] : []),
         {
             title: '休假列表',
             page: '/pages/leave/index',
@@ -190,6 +199,17 @@ async function load() {
     try {
         const roleQuery = { ...getRequiredRoleQuery(), pageNum: 1, pageSize: 50 };
         const financeQuery = { ...getRequiredFinanceQuery(), pageNum: 1, pageSize: 50 };
+        if (roleType.value === 'station') {
+            capabilities.value = await getStationCapabilities();
+        } else {
+            capabilities.value = {
+                leaveEnabled: false,
+                withdrawEnabled: false,
+                exceptionEnabled: false,
+                pickupEnabled: false,
+                arrivalConfirmEnabled: false
+            };
+        }
         const [withdrawPage, flowPage] = await Promise.all([
             safePageRequest(() => pageWithdraws(financeQuery)),
             safePageRequest(() => pageFinanceFlows(financeQuery))

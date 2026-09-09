@@ -29,10 +29,6 @@
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <span class="lnk" @click="openDetail(row)">详情</span>
-            <template v-if="row.auditStatus === 10">
-              <span v-perm="'purchase:audit'" class="lnk" @click="audit(row, '通过')">通过</span>
-              <span v-perm="'purchase:audit'" class="lnk lnk--danger" @click="audit(row, '退回')">退回</span>
-            </template>
           </template>
         </el-table-column>
       </el-table>
@@ -69,8 +65,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag } from '@/components/common';
 import { pagePurchases, type PurchaseOrderDTO } from '@/api/dashboard';
 
@@ -118,11 +114,6 @@ function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.purchaseStatus = filter.auditStatus = undefined; query.pageNum = 1; load(); }
 function openDetail(row: PurchaseOrderDTO) { current.value = row; drawerVisible.value = true; }
 
-// 采购审核为高风险动作（触发采购/资金），接口就绪前仅二次确认提示，不伪造成功态
-function audit(row: PurchaseOrderDTO, label: string) {
-    ElMessageBox.confirm(`确认${label}采购单「${row.purchaseNo}」？`, `采购${label}`, { type: 'warning' })
-        .then(() => ElMessage.info(`${label}待接 /supplier/purchases/{id}/audit 接口`)).catch(() => {});
-}
 onMounted(load);
 </script>
 

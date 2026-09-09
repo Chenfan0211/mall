@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.mall.api.auth.dto.LoginDTO;
 import com.mall.api.auth.vo.PasswordLoginVO;
+import com.mall.api.auth.vo.RefreshTokenVO;
 import com.mall.api.system.dto.AccountDTO;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.security.LoginTokenCodec;
@@ -112,5 +113,38 @@ class AuthServiceImplTest {
         final BusinessException exception =
                 assertThrows(BusinessException.class, () -> authService.passwordLogin(loginVO));
         assertEquals("测试账号密码未初始化，请执行 Sql/mall.sql 末尾密码回填SQL", exception.getMessage());
+    }
+
+    @Test
+    void refresh_reloadsEnabledAccountAndPermissions() {
+        final RefreshTokenVO refreshVO = new RefreshTokenVO();
+        refreshVO.setRefreshToken("refresh-token");
+        final LoginTokenDTO token = new LoginTokenDTO();
+        token.setAccountId(700001L);
+        token.setUsername("test_platform_admin");
+        token.setPortalCode("admin");
+        final SysAccount account = new SysAccount();
+        account.setId(700001L);
+        account.setUsername("test_platform_admin");
+        account.setLoginPortalCode("admin");
+        final AccountDTO accountDTO = new AccountDTO();
+        accountDTO.setId(700001L);
+
+        token.setTokenUse("refresh");
+        when(loginTokenCodec.decode("refresh-token", "refresh")).thenReturn(token);
+        when(accountService.findEnabledAccountForLogin("test_platform_admin", "admin")).thenReturn(account);
+        when(roleService.listAuthoritiesByAccountId(700001L)).thenReturn(List.of("system:menu:view"));
+        when(dataScopeService.listByAccountId(700001L)).thenReturn(Collections.emptyList());
+        when(loginTokenCodec.encode(org.mockito.ArgumentMatchers.any(LoginTokenDTO.class))).thenReturn("new-access-token");
+        when(systemConvert.toAccountDTO(account)).thenReturn(accountDTO);
+        when(roleService.listByAccountId(700001L)).thenReturn(Collections.emptyList());
+        when(menuService.listByAccountIdAndPortal(700001L, "admin")).thenReturn(Collections.emptyList());
+
+        final LoginDTO result = authService.refresh(refreshVO);
+
+        assertEquals("new-access-token", result.getAccessToken());
+        assertEquals("new-access-token", result.getRefreshToken());
+        assertEquals(700001L, result.getAccount().getId());
+        assertEquals("system:menu:view", result.getAuthorities().get(0));
     }
 }

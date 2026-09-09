@@ -6,6 +6,17 @@ NACOS_DB="${NACOS_DATABASE:-nacos_config}"
 XXL_DB="${XXL_JOB_DATABASE:-xxl_job}"
 APP_USER="${MYSQL_APP_USER:-mall}"
 APP_PASSWORD="${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}"
+NACOS_USER="${MYSQL_NACOS_USER:-nacos}"
+NACOS_PASSWORD="${MYSQL_NACOS_PASSWORD:?MYSQL_NACOS_PASSWORD is required}"
+XXL_USER="${MYSQL_XXL_JOB_USER:-xxl_job}"
+XXL_PASSWORD="${MYSQL_XXL_JOB_PASSWORD:?MYSQL_XXL_JOB_PASSWORD is required}"
+
+for identifier in "${APP_DB}" "${NACOS_DB}" "${XXL_DB}" "${APP_USER}" "${NACOS_USER}" "${XXL_USER}"; do
+  if [[ ! "${identifier}" =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "invalid database/user identifier: ${identifier}" >&2
+    exit 1
+  fi
+done
 
 mysql --default-character-set=utf8mb4 -uroot -p"${MYSQL_ROOT_PASSWORD}" <<EOSQL
 CREATE DATABASE IF NOT EXISTS \`${APP_DB}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -13,12 +24,10 @@ CREATE DATABASE IF NOT EXISTS \`${NACOS_DB}\` DEFAULT CHARACTER SET utf8mb4 COLL
 CREATE DATABASE IF NOT EXISTS \`${XXL_DB}\` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 CREATE USER IF NOT EXISTS '${APP_USER}'@'%' IDENTIFIED BY '${APP_PASSWORD}';
+CREATE USER IF NOT EXISTS '${NACOS_USER}'@'%' IDENTIFIED BY '${NACOS_PASSWORD}';
+CREATE USER IF NOT EXISTS '${XXL_USER}'@'%' IDENTIFIED BY '${XXL_PASSWORD}';
 GRANT ALL PRIVILEGES ON \`${APP_DB}\`.* TO '${APP_USER}'@'%';
-GRANT ALL PRIVILEGES ON \`${NACOS_DB}\`.* TO '${APP_USER}'@'%';
-GRANT ALL PRIVILEGES ON \`${XXL_DB}\`.* TO '${APP_USER}'@'%';
+GRANT ALL PRIVILEGES ON \`${NACOS_DB}\`.* TO '${NACOS_USER}'@'%';
+GRANT ALL PRIVILEGES ON \`${XXL_DB}\`.* TO '${XXL_USER}'@'%';
 FLUSH PRIVILEGES;
 EOSQL
-
-if [ -f /app-sql/mall.sql ]; then
-  mysql --default-character-set=utf8mb4 -uroot -p"${MYSQL_ROOT_PASSWORD}" "${APP_DB}" < /app-sql/mall.sql
-fi

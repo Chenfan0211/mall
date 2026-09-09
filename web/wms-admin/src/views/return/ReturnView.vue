@@ -22,13 +22,6 @@
         <el-table-column prop="reason" label="原因" width="150" />
         <el-table-column prop="driver" label="司机" width="90" />
         <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="returnStatusMap[row.status].text" :type="returnStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <span v-if="row.status === 'wait_confirm'" class="lnk" @click="confirm(row)">主管确认回仓</span>
-            <span v-else class="muted">已处理</span>
-            <span class="lnk" @click="msg('明细 ' + row.returnNo)">明细</span>
-          </template>
-        </el-table-column>
       </el-table>
     </div>
   </section>
@@ -36,9 +29,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { returnRows, returnStatusMap, type ReturnRow } from '@/mock/wms';
+import { returnRows, returnStatusMap } from '@/data/wms';
 
 const kw = ref(''); const status = ref('');
 const rows = computed(() => returnRows.filter((r) =>
@@ -46,11 +38,6 @@ const rows = computed(() => returnRows.filter((r) =>
     (!status.value || r.status === status.value)));
 
 function reset() { kw.value = status.value = ''; }
-function confirm(row: ReturnRow) {
-    ElMessageBox.confirm(`确认「${row.returnNo}」回仓入库？${row.skuName} × ${row.returnQty}，将按批次回补库存并生成入库流水、记操作日志。`, '主管确认回仓', { type: 'warning' })
-        .then(() => ElMessage.success('已确认回仓入库（示例，留痕）')).catch(() => {});
-}
-function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 </script>
 
 <style scoped lang="scss">

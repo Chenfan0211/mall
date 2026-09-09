@@ -26,6 +26,11 @@ public class OrdOrder extends BaseEntity {
     private LocalDateTime completeTime;
     private String cancelReason;
     private String idempotentKey;
+    /** 库存 Saga 状态：10锁定中、20已锁定、30已售、40已释放、50释放异常、60转已售请求中、70释放请求中、80锁定失败。 */
+    private Long inventoryLockStatus;
+    private Long inventoryLockRetryCount;
+    private LocalDateTime inventoryLockNextRetryTime;
+    private String inventoryLockLastError;
 
     public String getOrderNo() {
         return orderNo;
@@ -169,5 +174,37 @@ public class OrdOrder extends BaseEntity {
 
     public void setIdempotentKey(final String idempotentKey) {
         this.idempotentKey = idempotentKey;
+    }
+
+    public Long getInventoryLockStatus() {
+        return inventoryLockStatus;
+    }
+
+    public void setInventoryLockStatus(final Long inventoryLockStatus) {
+        this.inventoryLockStatus = inventoryLockStatus;
+    }
+
+    public Long getInventoryLockRetryCount() {
+        return inventoryLockRetryCount;
+    }
+
+    public void setInventoryLockRetryCount(final Long inventoryLockRetryCount) {
+        this.inventoryLockRetryCount = inventoryLockRetryCount;
+    }
+
+    public LocalDateTime getInventoryLockNextRetryTime() {
+        return inventoryLockNextRetryTime;
+    }
+
+    public void setInventoryLockNextRetryTime(final LocalDateTime inventoryLockNextRetryTime) {
+        this.inventoryLockNextRetryTime = inventoryLockNextRetryTime;
+    }
+
+    public String getInventoryLockLastError() {
+        return inventoryLockLastError;
+    }
+
+    public void setInventoryLockLastError(final String inventoryLockLastError) {
+        this.inventoryLockLastError = inventoryLockLastError;
     }
 }

@@ -16,6 +16,8 @@ public class FinSplitFlow extends BaseEntity {
     private Long splitStatus;
     private String failReason;
     private String idempotentKey;
+    private Integer retryCount;
+    private String lastRetryKey;
 
     public String getSplitNo() {
         return splitNo;
@@ -87,5 +89,21 @@ public class FinSplitFlow extends BaseEntity {
 
     public void setIdempotentKey(final String idempotentKey) {
         this.idempotentKey = idempotentKey;
+    }
+
+    public Integer getRetryCount() {
+        return retryCount;
+    }
+
+    public void setRetryCount(final Integer retryCount) {
+        this.retryCount = retryCount;
+    }
+
+    public String getLastRetryKey() {
+        return lastRetryKey;
+    }
+
+    public void setLastRetryKey(final String lastRetryKey) {
+        this.lastRetryKey = lastRetryKey;
     }
 }

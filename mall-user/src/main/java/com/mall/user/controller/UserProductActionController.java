@@ -5,6 +5,7 @@ import com.mall.api.user.vo.UserFavoriteVO;
 import com.mall.api.user.vo.UserProductQueryVO;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.Result;
+import com.mall.common.security.CurrentUser;
 import com.mall.user.service.UserProductService;
 import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
@@ -29,47 +30,47 @@ public class UserProductActionController {
 
     @GetMapping("/favorites")
     public Result<PageResult<UserProductCardDTO>> pageFavorites(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageFavorites(query));
+        return Result.success(userProductService.pageFavorites(CurrentUser.requireId(), query));
     }
 
     @PostMapping("/favorites")
     public Result<Boolean> favoriteProduct(@Valid @RequestBody final UserFavoriteVO request) {
-        return Result.success(userProductService.favoriteProduct(request));
+        return Result.success(userProductService.favoriteProduct(CurrentUser.requireId(), request));
     }
 
     @DeleteMapping("/favorites/{productId}")
     public Result<Boolean> deleteFavorite(
             @PathVariable final Long productId,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.deleteFavorite(productId, query));
+        return Result.success(userProductService.deleteFavorite(productId, CurrentUser.requireId(), query));
     }
 
     @GetMapping("/browse-history")
     public Result<PageResult<UserProductCardDTO>> pageBrowseHistory(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageBrowseHistory(query));
+        return Result.success(userProductService.pageBrowseHistory(CurrentUser.requireId(), query));
     }
 
     @DeleteMapping("/browse-history")
     public Result<Boolean> clearBrowseHistory(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.clearBrowseHistory(query));
+        return Result.success(userProductService.clearBrowseHistory(CurrentUser.requireId(), query));
     }
 
     @DeleteMapping("/browse-history/{productId}")
     public Result<Boolean> deleteBrowseHistory(
             @PathVariable final Long productId,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.deleteBrowseHistory(productId, query));
+        return Result.success(userProductService.deleteBrowseHistory(productId, CurrentUser.requireId(), query));
     }
 
     @GetMapping("/product-notices")
     public Result<PageResult<UserProductCardDTO>> pageArrivalNotices(@Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.pageArrivalNotices(query));
+        return Result.success(userProductService.pageArrivalNotices(CurrentUser.requireId(), query));
     }
 
     @DeleteMapping("/product-notices/{noticeId}")
     public Result<Boolean> deleteArrivalNotice(
             @PathVariable final Long noticeId,
             @Valid final UserProductQueryVO query) {
-        return Result.success(userProductService.deleteArrivalNotice(noticeId, query));
+        return Result.success(userProductService.deleteArrivalNotice(noticeId, CurrentUser.requireId(), query));
     }
 }

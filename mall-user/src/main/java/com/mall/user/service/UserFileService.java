@@ -1,12 +1,15 @@
 package com.mall.user.service;
 
 import com.mall.api.user.dto.UserFileAssetDTO;
-import java.nio.file.Path;
-import org.springframework.web.multipart.MultipartFile;
+import com.mall.api.user.dto.UserFileUploadTicketDTO;
+import com.mall.api.user.vo.UserFilePresignVO;
 
 public interface UserFileService {
 
-    UserFileAssetDTO uploadImage(MultipartFile file, Long userId, String bizType, String bizNo);
+    UserFileUploadTicketDTO createImageUpload(UserFilePresignVO request, Long userId);
 
-    Path resolveActiveFile(String fileNo);
+    UserFileAssetDTO completeImageUpload(String fileNo, String idempotentKey, Long userId);
+
+    String createDownloadUrl(String fileNo, Long userId);
+
 }

@@ -5,7 +5,8 @@ import {
     buildCitiesFromStations,
     removeCartItemOrAsk,
     resolveNearestOpenCity,
-    resetStationsToFallback,
+    clearStations,
+    showUserToast,
     selectedCartItems,
     switchCity,
     switchStation,
@@ -29,12 +30,23 @@ function assertJsonEqual(actual: unknown, expected: unknown, message: string) {
 }
 
 export function runUserStateTests() {
+    const browserGlobals = globalThis as unknown as {
+        uni?: { showToast?: (options: { title: string }) => void };
+    };
+    const originalUni = browserGlobals.uni;
+    browserGlobals.uni = {};
+    try {
+        showUserToast('运行时未注入 showToast');
+    } finally {
+        browserGlobals.uni = originalUni;
+    }
+
     const defaultState = createDefaultUserState();
     assertEqual(defaultState.user.id, 740001, 'default user id');
-    assertEqual(defaultState.city.id, 440100, 'default city id');
-    assertEqual(defaultState.station.id, 720001, 'default station id');
-    assertEqual(defaultState.cities.length >= 7, true, 'default nationwide cities');
-    assertEqual(defaultState.stations.some((item) => item.cityId === 110100), true, 'default Beijing stations');
+    assertEqual(defaultState.city.id, 0, 'default city is empty');
+    assertEqual(defaultState.station.id, 0, 'default station is empty');
+    assertEqual(defaultState.cities.length, 0, 'default cities are empty');
+    assertEqual(defaultState.stations.length, 0, 'default stations are empty');
     assertEqual(defaultState.authenticated, false, 'default auth state');
     assertEqual(defaultState.mobileAuthorized, false, 'default mobile auth state');
 
@@ -79,12 +91,13 @@ export function runUserStateTests() {
 
     const emptyApiState = createDefaultUserState();
     const emptySyncResult = syncStationsFromApi(emptyApiState, []);
-    assertEqual(emptySyncResult.fallback, true, 'empty api station list requests fallback');
-    const fallbackResult = resetStationsToFallback(emptyApiState);
-    assertEqual(fallbackResult.fallback, true, 'reset stations to fallback');
-    assertEqual(emptyApiState.city.id, 440100, 'fallback city id');
+    assertEqual(emptySyncResult.fallback, false, 'empty api station list keeps empty state');
+    const clearResult = clearStations(emptyApiState);
+    assertEqual(clearResult.fallback, false, 'clear stations does not use fallback');
+    assertEqual(emptyApiState.city.id, 0, 'empty city id');
 
     const stationState = createDefaultUserState();
+    syncStationsFromApi(stationState, [{ id: 720001, stationName: '海珠自提点', cityId: 440100, address: '海珠区', status: 1 }]);
     stationState.cartItems = [
         { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 2, selected: true, valid: true },
         { id: 2, title: '失效商品', price: '9.90', qty: 1, selected: false, valid: false }
@@ -116,6 +129,10 @@ export function runUserStateTests() {
     assertEqual(stationState.station.id, 720002, 'disabled station keeps current station');
 
     const cityState = createDefaultUserState();
+    syncStationsFromApi(cityState, [
+        { id: 720001, stationName: '海珠自提点', cityId: 440100, address: '海珠区', status: 1 },
+        { id: 730001, stationName: '南山自提点', cityId: 440300, address: '南山区', status: 1 }
+    ]);
     cityState.cartItems = [
         { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 1, selected: true, valid: true }
     ];
@@ -126,7 +143,9 @@ export function runUserStateTests() {
     assertEqual(cityState.station.id, 730001, 'city switch selects first available station');
     assertJsonEqual(cityState.cartItems, [], 'cart cleared after city switch');
 
-    const locationCities = createDefaultUserState().cities;
+    const locationCities = [
+        { id: 440100, name: '广州' }, { id: 440300, name: '深圳' }, { id: 310100, name: '上海' }
+    ];
     const locatedShenzhen = resolveNearestOpenCity(locationCities, { latitude: 22.5431, longitude: 114.0579 });
     assertEqual(locatedShenzhen.id, 440300, 'location resolves Shenzhen');
     const locatedShanghai = resolveNearestOpenCity(locationCities, { latitude: 31.2304, longitude: 121.4737 });
@@ -169,6 +188,10 @@ export function runUserStateTests() {
     assertEqual(backendLocatedState.station.id, 910004, 'located unavailable city keeps open station');
 
     const locatedState = createDefaultUserState();
+    syncStationsFromApi(locatedState, [
+        { id: 720001, stationName: '海珠自提点', cityId: 440100, address: '海珠区', status: 1 },
+        { id: 740001, stationName: '浦东自提点', cityId: 310100, address: '浦东新区', status: 1 }
+    ]);
     locatedState.cartItems = [
         { id: 1, title: '四川爱媛果冻橙', price: '29.90', qty: 1, selected: true, valid: true }
     ];

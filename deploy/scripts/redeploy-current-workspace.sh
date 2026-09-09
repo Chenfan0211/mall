@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "${REPO_ROOT}"
 
-DEPLOY_HOST="${DEPLOY_HOST:-192.168.28.242}"
+DEPLOY_HOST="${DEPLOY_HOST:?DEPLOY_HOST is required}"
 DEPLOY_USER="${DEPLOY_USER:-root}"
 SSH_PORT="${SSH_PORT:-22}"
 MALL_DEPLOY_ROOT="${MALL_DEPLOY_ROOT:-/opt/mall-deploy}"
@@ -67,6 +67,8 @@ tar \
   --warning=no-file-changed \
   --ignore-failed-read \
   --exclude='.git' \
+  --exclude='.claude' \
+  --exclude='.codex-logs' \
   --exclude='target' \
   --exclude='node_modules' \
   --exclude='dist' \
@@ -74,6 +76,8 @@ tar \
   --exclude='deploy/.env' \
   --exclude='deploy/data' \
   --exclude='deploy/logs' \
+  --exclude='deploy/release' \
+  --exclude='bash.exe.stackdump' \
   --exclude='*.log' \
   -czf "${archive_path}" \
   -C "${REPO_ROOT}" .
@@ -176,7 +180,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d \
   mall-xxl-job
 
 MALL_DEPLOY_ROOT="${deploy_root}" bash deploy/scripts/publish-nacos-configs.sh
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --remove-orphans
 bash deploy/scripts/verify-deploy.sh
 
 rm -f "${archive}" "${REMOTE_SCRIPT_PATH:-}"

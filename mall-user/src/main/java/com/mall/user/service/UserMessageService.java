@@ -6,7 +6,7 @@ import com.mall.common.page.PageResult;
 
 public interface UserMessageService {
 
-    PageResult<UserMessageDTO> pageMessages(UserMessageQueryVO query);
+    PageResult<UserMessageDTO> pageMessages(Long userId, UserMessageQueryVO query);
 
     UserMessageDTO getMessage(Long id, Long userId);
 

@@ -1,0 +1,27 @@
+spring:
+  config:
+    activate:
+      on-profile: sandbox
+
+payment:
+  wechat:
+    enabled: false
+    app-id: sandbox-mini-app
+  callback:
+    require-signature: false
+    test-profile: false
+
+mall:
+  security:
+    environment-mode: SANDBOX
+  event:
+    rocketmq:
+      enabled: true
+      name-server: ${SANDBOX_ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}
+      topic-prefix: MALL_SANDBOX_
+      consumer-group: mall_sandbox_settlement_group
+      payment-consumer-group: mall_sandbox_payment_group
+      finance-consumer-group: mall_sandbox_finance_group
+
+rocketmq:
+  name-server: ${SANDBOX_ROCKETMQ_NAMESRV_ADDR:127.0.0.1:9876}

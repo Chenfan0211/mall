@@ -38,19 +38,22 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { computed, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BTag, BIcon, BProgress } from '@/components/common';
-import { deliveryRows, deliveryStatusMap, type DeliveryRow } from '@/mock/wms';
+import { deliveryRows, deliveryStatusMap, type DeliveryRow } from '@/data/wms';
 
 const kw = ref(''); const status = ref('');
 const rows = computed(() => deliveryRows.filter((r) =>
     (!kw.value || r.deliveryNo.includes(kw.value) || r.line.includes(kw.value) || r.driver.includes(kw.value)) &&
     (!status.value || r.status === status.value)));
 
-function pct(row: DeliveryRow) { return row.stationCount ? Math.round((row.signedCount / row.stationCount) * 100) : 0; }
+function pct(row: DeliveryRow) {
+    const total = Number(row.stationCount); const signed = Number(row.signedCount);
+    return Number.isFinite(total) && total > 0 && Number.isFinite(signed) ? Math.round((signed / total) * 100) : 0;
+}
 function reset() { kw.value = status.value = ''; }
-function track(row: DeliveryRow) { ElMessage.info(`${row.deliveryNo} 线路跟踪（示例）`); }
+function track(row: DeliveryRow) { ElMessage.info(`${row.deliveryNo} 暂无线路轨迹接口`); }
 </script>
 
 <style scoped lang="scss">

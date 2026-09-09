@@ -40,7 +40,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { BChart, BIcon } from '@/components/common';
-import { supervisorKpis, supervisorTodos, outboundTrend } from '@/mock/wms';
+import { supervisorKpis, supervisorTodos, outboundTrend } from '@/data/wms';
 
 const chartOption = computed(() => ({
     tooltip: { trigger: 'axis' },

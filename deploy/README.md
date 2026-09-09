@@ -24,10 +24,18 @@ Elasticsearch, MinIO, or XXL-Job Admin to the public network for this first depl
 | --- | --- |
 | `docker-compose.yml` | Full middleware, backend, frontend, and Nginx orchestration |
 | `.env.example` | Environment variable template. Copy to `.env` before deployment |
+| `docker-compose.sandbox.yml` | Sandbox-only override; must be used together with the production Compose file |
+| `.env.sandbox.example` | Isolated Sandbox environment template; never reuse production credentials or middleware namespaces |
+| `scripts/preflight-sandbox.sh` | Validates Sandbox profile, fixture and middleware/secret isolation before Compose starts |
 | `docker/backend.Dockerfile` | Builds one Spring Boot service image per Maven module |
 | `docker/nginx.Dockerfile` | Builds all five frontends and serves them with Nginx |
 | `nginx/conf.d/mall.conf` | Public route and reverse proxy configuration |
 | `docker/mysql/init/00-create-databases.sh` | Creates app, Nacos, and XXL-Job databases and grants |
+| `docker/mysql/init/01-load-schema.sh` | Fresh install：仅加载 DDL，并记录全部不可变迁移段 checksum |
+| `docker/mysql/init/03-load-production-release-seed.sh` | Fresh install：仅加载显式 `MALL-PRODUCTION-SEED` 审核段，不读取测试 fixture |
+| `scripts/apply-schema-upgrades.sh` | Upgrade：校验迁移清单，仅执行数据库尚未登记的追加段 |
+| `docker/mysql/init/02-load-production-seed.sh` | Loads the reviewed production dictionary/role/warehouse seed; stops before test fixtures |
+| `docker/mysql/fixtures/01-load-test-fixtures.sh` | Opt-in isolated-environment fixtures; never mounted into production init |
 | `scripts/fetch-middleware-schemas.sh` | Downloads Nacos and XXL-Job initialization SQL |
 | `scripts/prepare-host.sh` | Creates host directories and opens 80/443 when firewalld exists |
 | `scripts/redeploy-current-workspace.sh` | Packages the current local workspace and redeploys it to the target host |
@@ -43,6 +51,11 @@ cp deploy/.env.example deploy/.env
 ```
 
 Edit `deploy/.env` and replace every `change-*` password with strong values. Keep this file out of git.
+
+Production MySQL initialization is intentionally split: the Compose init directory loads the schema and
+reviewed base seed only. Test accounts, test orders, and simulated payments are loaded only by the fixture
+script in an isolated environment with `MALL_LOAD_TEST_FIXTURES=true`; never copy that script into the
+production init directory.
 
 Generate middleware SQL files:
 
@@ -69,6 +82,34 @@ cd /opt/mall-deploy/source
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml build
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
 ```
+
+## Sandbox E2E deployment
+
+Sandbox is an isolated simulation environment, not a production shortcut. Copy the dedicated template and replace every
+`replace-with-sandbox-*` value with secrets created only for this environment:
+
+```bash
+cp deploy/.env.sandbox.example deploy/.env.sandbox
+bash deploy/scripts/preflight-sandbox.sh
+docker compose --env-file deploy/.env.sandbox -f deploy/docker-compose.yml -f deploy/docker-compose.sandbox.yml \
+  up -d mall-mysql mall-redis mall-nacos mall-rocketmq-namesrv mall-rocketmq-broker mall-minio
+ENV_FILE=deploy/.env.sandbox NACOS_CONTAINER=mall-sandbox-nacos bash deploy/scripts/publish-nacos-configs.sh
+docker compose --env-file deploy/.env.sandbox -f deploy/docker-compose.yml -f deploy/docker-compose.sandbox.yml up -d
+```
+
+The override fixes `SPRING_PROFILES_ACTIVE=sandbox`, uses the `mall_sandbox` MySQL schema, Redis DB `8`,
+`mall:sandbox:session:` keys, the `mall-sandbox` Nacos namespace, `MALL_SANDBOX_` RocketMQ topic prefix and
+Sandbox consumer groups, and `mall-sandbox-user-assets` MinIO bucket. It loads fixtures only through the Sandbox
+MySQL initialization mount. Settlement stays simulation-only: `WECHAT_PAY_ENABLED=false`,
+`PAYMENT_CALLBACK_TEST_PROFILE=false`, and `MALL_FINANCE_PAYOUT_ENABLED=false`.
+
+The strict Playwright closure requires `E2E_ENVIRONMENT_MODE=SANDBOX` and an authenticated
+`E2E_SANDBOX_FLOW_CONTRACT` JSON value; use `deploy/e2e-sandbox-flow.example.json` as the schema. The contract
+contains separate warehouse, driver, station, finance and after-sale accounts. The runner rejects account reuse,
+binds every later step to the order and item IDs returned by this run, queries the current order's successful split
+rows, and drives refunds through after-sale approval plus `REFUND_REQUESTED` instead of the test-only execute route.
+`sandbox-confirm-payment` and the successful refund query must return `environmentMode=SANDBOX`. Missing fixtures,
+actors, elements or state transitions fail the gate; page existence is never reported as a business closure.
 
 If Docker Hub is slow or blocked, edit `deploy/.env` and replace Docker Hub images with a reachable mirror.
 

@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.mall.api.wms.dto.DeliveryOrderDTO;
 import com.mall.api.wms.dto.DeliveryStationDTO;
 import com.mall.api.wms.dto.WaveBatchDTO;
+import com.mall.api.wms.dto.OutboundRecheckDTO;
 import com.mall.common.page.PageResult;
 import com.mall.common.web.GlobalExceptionHandler;
 import com.mall.wms.service.WmsOutboundService;
@@ -73,7 +74,7 @@ class WmsOutboundControllerTest {
 
         mockMvc.perform(post("/api/wms/outbound/deliveries/786001/start")
                         .contentType("application/json")
-                        .content("{\"accountId\":700011,\"idempotentKey\":\"START-786001-1\"}")
+                        .content("{\"idempotentKey\":\"START-786001-1\"}")
                         .with(user("tester").authorities(() -> "wms:delivery:start")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
@@ -89,11 +90,60 @@ class WmsOutboundControllerTest {
 
         mockMvc.perform(post("/api/wms/outbound/delivery-stations/786101/arrive")
                         .contentType("application/json")
-                        .content("{\"accountId\":700011,\"idempotentKey\":\"ARRIVE-786101-1\"}")
+                        .content("{\"idempotentKey\":\"ARRIVE-786101-1\"}")
                         .with(user("tester").authorities(() -> "wms:delivery-station:arrive")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.status").value(20));
+    }
+
+    @Test
+    void completeRecheck_success() throws Exception {
+        final OutboundRecheckDTO dto = new OutboundRecheckDTO();
+        dto.setId(786201L);
+        dto.setStatus(30L);
+        when(wmsOutboundService.completeRecheck(eq(786201L), any())).thenReturn(dto);
+
+        mockMvc.perform(post("/api/wms/outbound/rechecks/786201/complete")
+                        .contentType("application/json")
+                        .content("{\"actualQty\":10,\"idempotentKey\":\"RECHECK-786201-1\"}")
+                        .with(user("tester").authorities(() -> "wms:recheck:complete")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.status").value(30));
+    }
+
+    @Test
+    void pageOutboundRechecks_success() throws Exception {
+        final OutboundRecheckDTO dto = new OutboundRecheckDTO();
+        dto.setId(786201L);
+        dto.setOutboundId(786101L);
+        dto.setStatus(10L);
+        when(wmsOutboundService.pageOutboundRechecks(any()))
+                .thenReturn(PageResult.of(1L, List.of(dto)));
+
+        mockMvc.perform(get("/api/wms/outbound/rechecks")
+                        .param("outboundId", "786101")
+                        .param("status", "10")
+                        .with(user("tester").authorities(() -> "wms:recheck:view")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.list[0].id").value(786201))
+                .andExpect(jsonPath("$.data.list[0].outboundId").value(786101));
+    }
+
+    @Test
+    void getOutboundRecheck_success() throws Exception {
+        final OutboundRecheckDTO dto = new OutboundRecheckDTO();
+        dto.setId(786201L);
+        dto.setOutboundId(786101L);
+        when(wmsOutboundService.getOutboundRecheck(786201L)).thenReturn(dto);
+
+        mockMvc.perform(get("/api/wms/outbound/rechecks/786201")
+                        .with(user("tester").authorities(() -> "wms:recheck:view")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data.id").value(786201));
     }
 
     @Test

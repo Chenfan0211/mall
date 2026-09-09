@@ -5,6 +5,7 @@ import com.mall.common.page.PageQuery;
 public class RefundTradeQueryVO extends PageQuery {
 
     private String keyword;
+    private String refundNo;
     private String payNo;
     private Long orderId;
     private Long afterSaleId;
@@ -16,6 +17,14 @@ public class RefundTradeQueryVO extends PageQuery {
 
     public void setKeyword(final String keyword) {
         this.keyword = keyword;
+    }
+
+    public String getRefundNo() {
+        return refundNo;
+    }
+
+    public void setRefundNo(final String refundNo) {
+        this.refundNo = refundNo;
     }
 
     public String getPayNo() {

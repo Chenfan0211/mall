@@ -15,11 +15,17 @@ public class FinWithdrawApply extends BaseEntity {
     private BigDecimal withdrawAmount;
     private String receiveAccountName;
     private String receiveAccountNo;
+    private String receiveAccountCipher;
+    private String receiveAccountLast4;
+    private String keyVersion;
+    private String idempotentKey;
     private Long auditStatus;
     private Long payStatus;
     private Long auditAccountId;
     private LocalDateTime auditTime;
     private String auditRemark;
+    private String channelPayNo;
+    private String payFailReason;
 
     public String getWithdrawNo() {
         return withdrawNo;
@@ -77,6 +83,20 @@ public class FinWithdrawApply extends BaseEntity {
         this.receiveAccountNo = receiveAccountNo;
     }
 
+    public String getReceiveAccountCipher() { return receiveAccountCipher; }
+    public void setReceiveAccountCipher(final String receiveAccountCipher) {
+        this.receiveAccountCipher = receiveAccountCipher;
+    }
+    public String getReceiveAccountLast4() { return receiveAccountLast4; }
+    public void setReceiveAccountLast4(final String receiveAccountLast4) {
+        this.receiveAccountLast4 = receiveAccountLast4;
+    }
+    public String getKeyVersion() { return keyVersion; }
+    public void setKeyVersion(final String keyVersion) { this.keyVersion = keyVersion; }
+
+    public String getIdempotentKey() { return idempotentKey; }
+    public void setIdempotentKey(final String idempotentKey) { this.idempotentKey = idempotentKey; }
+
     public Long getAuditStatus() {
         return auditStatus;
     }
@@ -116,4 +136,9 @@ public class FinWithdrawApply extends BaseEntity {
     public void setAuditRemark(final String auditRemark) {
         this.auditRemark = auditRemark;
     }
+
+    public String getChannelPayNo() { return channelPayNo; }
+    public void setChannelPayNo(final String channelPayNo) { this.channelPayNo = channelPayNo; }
+    public String getPayFailReason() { return payFailReason; }
+    public void setPayFailReason(final String payFailReason) { this.payFailReason = payFailReason; }
 }

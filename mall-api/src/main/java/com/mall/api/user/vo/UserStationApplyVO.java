@@ -5,9 +5,6 @@ import jakarta.validation.constraints.NotNull;
 
 public class UserStationApplyVO {
 
-    @NotNull(message = "用户ID不能为空")
-    private Long userId;
-
     @NotNull(message = "城市ID不能为空")
     private Long cityId;
 
@@ -29,14 +26,6 @@ public class UserStationApplyVO {
     private String storeAddress;
 
     private String applyReason;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public Long getCityId() {
         return cityId;

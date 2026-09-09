@@ -1,29 +1,46 @@
-name: ${COMPOSE_PROJECT_NAME:-mall}
+name: ${COMPOSE_PROJECT_NAME:-mall-prod}
+
+x-backend-environment: &backend-environment
+  TZ: ${TZ:-Asia/Shanghai}
+  SPRING_PROFILES_ACTIVE: prod
+  NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-mall-nacos:8848}
+  NACOS_NAMESPACE: ${NACOS_NAMESPACE:?NACOS_NAMESPACE is required}
+  NACOS_GROUP: ${NACOS_GROUP:-MALL_GROUP}
+  NACOS_USERNAME: ${NACOS_USERNAME:?NACOS_USERNAME is required}
+  NACOS_PASSWORD: ${NACOS_PASSWORD:?NACOS_PASSWORD is required}
+  MALL_CORS_ALLOWED_ORIGINS: ${MALL_CORS_ALLOWED_ORIGINS:?MALL_CORS_ALLOWED_ORIGINS is required}
+  MALL_TOKEN_SECRET: ${MALL_TOKEN_SECRET:?MALL_TOKEN_SECRET is required}
+  MALL_ACCESS_TOKEN_SECRET: ${MALL_ACCESS_TOKEN_SECRET:?MALL_ACCESS_TOKEN_SECRET is required}
+  MALL_REFRESH_TOKEN_SECRET: ${MALL_REFRESH_TOKEN_SECRET:?MALL_REFRESH_TOKEN_SECRET is required}
+  MALL_INTERNAL_RELAY_SECRET: ${MALL_INTERNAL_RELAY_SECRET:?MALL_INTERNAL_RELAY_SECRET is required}
+  MALL_INTERNAL_RELAY_REQUIRE_SIGNATURE: ${MALL_INTERNAL_RELAY_REQUIRE_SIGNATURE:-true}
+  SPRING_DATASOURCE_URL: jdbc:mysql://mall-mysql:3306/${MYSQL_APP_DATABASE:-mall}?useUnicode=true&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+  SPRING_DATASOURCE_USERNAME: ${MYSQL_APP_USER:-mall}
+  SPRING_DATASOURCE_PASSWORD: ${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}
+  JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m -XX:+UseContainerSupport}
+  XXL_JOB_ADMIN_ADDRESSES: ${XXL_JOB_ADMIN_ADDRESSES:-http://mall-xxl-job:8080/xxl-job-admin}
+  XXL_JOB_ACCESS_TOKEN: ${XXL_JOB_ACCESS_TOKEN:?XXL_JOB_ACCESS_TOKEN is required}
+  XXL_JOB_EXECUTOR_APPNAME: ${XXL_JOB_EXECUTOR_APPNAME:-mall-operation-support}
+  XXL_JOB_EXECUTOR_PORT: ${XXL_JOB_EXECUTOR_PORT:-9999}
+  MALL_WMS_BASE_URL: ${MALL_WMS_BASE_URL:-http://mall-wms:18090}
+  MALL_TRADE_BASE_URL: ${MALL_TRADE_BASE_URL:-http://mall-trade:18085}
+  SPRING_DATA_REDIS_HOST: ${SPRING_DATA_REDIS_HOST:-mall-redis}
+  SPRING_DATA_REDIS_PORT: ${SPRING_DATA_REDIS_PORT:-6379}
+  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+  SPRING_DATA_REDIS_DATABASE: ${SPRING_DATA_REDIS_DATABASE:-0}
+  MALL_ROCKETMQ_ENABLED: ${MALL_ROCKETMQ_ENABLED:?MALL_ROCKETMQ_ENABLED is required}
+  ROCKETMQ_NAMESRV_ADDR: ${ROCKETMQ_NAMESRV_ADDR:-mall-rocketmq-namesrv:9876}
 
 x-backend-common: &backend-common
   restart: unless-stopped
-  env_file:
-    - .env
   environment:
-    TZ: ${TZ:-Asia/Shanghai}
-    SPRING_PROFILES_ACTIVE: prod
-    NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-mall-nacos:8848}
-    NACOS_NAMESPACE: ${NACOS_NAMESPACE:-mall-test}
-    NACOS_GROUP: ${NACOS_GROUP:-MALL_GROUP}
-    NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
-    NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
-    MALL_TOKEN_SECRET: ${MALL_TOKEN_SECRET:?MALL_TOKEN_SECRET is required}
-    SPRING_DATASOURCE_URL: jdbc:mysql://mall-mysql:3306/${MYSQL_APP_DATABASE:-mall}?useUnicode=true&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-    SPRING_DATASOURCE_USERNAME: ${MYSQL_APP_USER:-mall}
-    SPRING_DATASOURCE_PASSWORD: ${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}
-    JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m -XX:+UseContainerSupport}
-    XXL_JOB_ADMIN_ADDRESSES: ${XXL_JOB_ADMIN_ADDRESSES:-http://mall-xxl-job:8080/xxl-job-admin}
-    XXL_JOB_EXECUTOR_APPNAME: ${XXL_JOB_EXECUTOR_APPNAME:-mall-job}
-    XXL_JOB_EXECUTOR_PORT: ${XXL_JOB_EXECUTOR_PORT:-9999}
+    <<: *backend-environment
   depends_on:
     mall-mysql:
       condition: service_healthy
     mall-nacos:
+      condition: service_healthy
+    mall-redis:
       condition: service_healthy
   networks:
     - mall-internal
@@ -39,6 +56,10 @@ services:
       MYSQL_APP_DATABASE: ${MYSQL_APP_DATABASE:-mall}
       MYSQL_APP_USER: ${MYSQL_APP_USER:-mall}
       MYSQL_APP_PASSWORD: ${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}
+      MYSQL_NACOS_USER: ${MYSQL_NACOS_USER:-nacos}
+      MYSQL_NACOS_PASSWORD: ${MYSQL_NACOS_PASSWORD:?MYSQL_NACOS_PASSWORD is required}
+      MYSQL_XXL_JOB_USER: ${MYSQL_XXL_JOB_USER:-xxl_job}
+      MYSQL_XXL_JOB_PASSWORD: ${MYSQL_XXL_JOB_PASSWORD:?MYSQL_XXL_JOB_PASSWORD is required}
       NACOS_DATABASE: ${NACOS_DATABASE:-nacos_config}
       XXL_JOB_DATABASE: ${XXL_JOB_DATABASE:-xxl_job}
     command:
@@ -52,8 +73,6 @@ services:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/mysql:/var/lib/mysql
       - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
       - ../Sql:/app-sql:ro
-    ports:
-      - "0.0.0.0:3306:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
       interval: 10s
@@ -87,8 +106,6 @@ services:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
     volumes:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/redis:/data
-    ports:
-      - "0.0.0.0:6379:6379"
     healthcheck:
       test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
       interval: 10s
@@ -108,20 +125,18 @@ services:
       MYSQL_SERVICE_HOST: mall-mysql
       MYSQL_SERVICE_PORT: 3306
       MYSQL_SERVICE_DB_NAME: ${NACOS_DATABASE:-nacos_config}
-      MYSQL_SERVICE_USER: ${MYSQL_APP_USER:-mall}
-      MYSQL_SERVICE_PASSWORD: ${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}
+      MYSQL_SERVICE_USER: ${MYSQL_NACOS_USER:-nacos}
+      MYSQL_SERVICE_PASSWORD: ${MYSQL_NACOS_PASSWORD:?MYSQL_NACOS_PASSWORD is required}
       MYSQL_SERVICE_DB_PARAM: connectionCollation=utf8mb4_unicode_ci&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
-      NACOS_AUTH_ENABLE: "false"
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:?NACOS_AUTH_IDENTITY_KEY is required}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:?NACOS_AUTH_IDENTITY_VALUE is required}
       JVM_XMS: 256m
       JVM_XMX: 512m
       JVM_XMN: 128m
     volumes:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/nacos/logs:/home/nacos/logs
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/nacos/data:/home/nacos/data
-    ports:
-      - "0.0.0.0:8848:8848"
-      - "0.0.0.0:9848:9848"
-      - "0.0.0.0:9849:9849"
     depends_on:
       mall-mysql:
         condition: service_healthy
@@ -143,8 +158,6 @@ services:
       JAVA_OPT_EXT: -Xms256m -Xmx256m -Xmn128m
     volumes:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/rocketmq/namesrv/logs:/home/rocketmq/logs
-    ports:
-      - "0.0.0.0:9876:9876"
     networks:
       - mall-internal
 
@@ -161,10 +174,6 @@ services:
       - ./rocketmq/broker.conf:/home/rocketmq/conf/broker.conf:ro
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/rocketmq/broker/logs:/home/rocketmq/logs
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/rocketmq/broker/store:/home/rocketmq/store
-    ports:
-      - "0.0.0.0:10909:10909"
-      - "0.0.0.0:10911:10911"
-      - "0.0.0.0:10912:10912"
     depends_on:
       - mall-rocketmq-namesrv
     networks:
@@ -183,9 +192,6 @@ services:
       ES_JAVA_OPTS: -Xms1g -Xmx1g
     volumes:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/elasticsearch:/usr/share/elasticsearch/data
-    ports:
-      - "0.0.0.0:9200:9200"
-      - "0.0.0.0:9300:9300"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200 >/dev/null || exit 1"]
       interval: 15s
@@ -205,9 +211,6 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
     volumes:
       - ${MALL_DEPLOY_ROOT:-/opt/mall-deploy}/data/minio:/data
-    ports:
-      - "0.0.0.0:9000:9000"
-      - "0.0.0.0:9001:9001"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/minio/health/live >/dev/null || exit 1"]
       interval: 15s
@@ -224,60 +227,65 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       PARAMS: >
         --spring.datasource.url=jdbc:mysql://mall-mysql:3306/${XXL_JOB_DATABASE:-xxl_job}?useUnicode=true&connectionCollation=utf8mb4_unicode_ci&autoReconnect=true&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
-        --spring.datasource.username=${MYSQL_APP_USER:-mall}
-        --spring.datasource.password=${MYSQL_APP_PASSWORD:?MYSQL_APP_PASSWORD is required}
+        --spring.datasource.username=${MYSQL_XXL_JOB_USER:-xxl_job}
+        --spring.datasource.password=${MYSQL_XXL_JOB_PASSWORD:?MYSQL_XXL_JOB_PASSWORD is required}
+        --xxl.job.accessToken=${XXL_JOB_ACCESS_TOKEN:?XXL_JOB_ACCESS_TOKEN is required}
     depends_on:
       mall-mysql:
         condition: service_healthy
-    ports:
-      - "0.0.0.0:8080:8080"
     networks:
       - mall-internal
 
-  mall-auth:
+  mall-auth-system:
     <<: *backend-common
-    container_name: mall-auth
+    container_name: mall-auth-system
+    environment:
+      <<: *backend-environment
+      MALL_WECHAT_APP_ID: ${MALL_WECHAT_APP_ID:?MALL_WECHAT_APP_ID is required}
+      MALL_WECHAT_APP_SECRET: ${MALL_WECHAT_APP_SECRET:?MALL_WECHAT_APP_SECRET is required}
+      MALL_WECHAT_CODE2SESSION_ENDPOINT: ${MALL_WECHAT_CODE2SESSION_ENDPOINT:-https://api.weixin.qq.com/sns/jscode2session}
     build:
       context: ..
       dockerfile: deploy/docker/backend.Dockerfile
       args:
-        MODULE: mall-auth
+        MODULE: mall-auth-system
 
-  mall-system:
+  mall-operation-support:
     <<: *backend-common
-    container_name: mall-system
+    container_name: mall-operation-support
     build:
       context: ..
       dockerfile: deploy/docker/backend.Dockerfile
       args:
-        MODULE: mall-system
+        MODULE: mall-operation-support
+    environment:
+      <<: *backend-environment
+      MALL_INTERNAL_AUTH_SIGNING_SECRET: ${MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET:?MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET is required}
+      MALL_AFTERSALE_BASE_URL: ${MALL_AFTERSALE_BASE_URL:-http://mall-settlement:18086}
+      MALL_ROCKETMQ_ENABLED: ${MALL_ROCKETMQ_ENABLED:?MALL_ROCKETMQ_ENABLED is required}
+      ROCKETMQ_NAMESRV_ADDR: ${ROCKETMQ_NAMESRV_ADDR:-mall-rocketmq-namesrv:9876}
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:-MALL_}
+      MALL_EVENT_CONSUMER_GROUP: ${MALL_EVENT_CONSUMER_GROUP:-mall_operation_support_group}
+    depends_on:
+      mall-mysql:
+        condition: service_healthy
+      mall-nacos:
+        condition: service_healthy
+      mall-xxl-job:
+        condition: service_started
+      mall-rocketmq-namesrv:
+        condition: service_started
+      mall-rocketmq-broker:
+        condition: service_started
 
-  mall-operation:
+  mall-catalog:
     <<: *backend-common
-    container_name: mall-operation
+    container_name: mall-catalog
     build:
       context: ..
       dockerfile: deploy/docker/backend.Dockerfile
       args:
-        MODULE: mall-operation
-
-  mall-product:
-    <<: *backend-common
-    container_name: mall-product
-    build:
-      context: ..
-      dockerfile: deploy/docker/backend.Dockerfile
-      args:
-        MODULE: mall-product
-
-  mall-sale:
-    <<: *backend-common
-    container_name: mall-sale
-    build:
-      context: ..
-      dockerfile: deploy/docker/backend.Dockerfile
-      args:
-        MODULE: mall-sale
+        MODULE: mall-catalog
 
   mall-trade:
     <<: *backend-common
@@ -287,24 +295,48 @@ services:
       dockerfile: deploy/docker/backend.Dockerfile
       args:
         MODULE: mall-trade
+    environment:
+      <<: *backend-environment
+      MALL_INTERNAL_AUTH_MALL_USER_SECRET: ${MALL_USER_INTERNAL_AUTH_SECRET:?MALL_USER_INTERNAL_AUTH_SECRET is required}
+      MALL_INTERNAL_AUTH_OPERATION_SUPPORT_SECRET: ${MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET:?MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET is required}
 
-  mall-payment:
+  mall-settlement:
     <<: *backend-common
-    container_name: mall-payment
+    container_name: mall-settlement
     build:
       context: ..
       dockerfile: deploy/docker/backend.Dockerfile
       args:
-        MODULE: mall-payment
-
-  mall-aftersale:
-    <<: *backend-common
-    container_name: mall-aftersale
-    build:
-      context: ..
-      dockerfile: deploy/docker/backend.Dockerfile
-      args:
-        MODULE: mall-aftersale
+        MODULE: mall-settlement
+    environment:
+      <<: *backend-environment
+      PAYMENT_CALLBACK_REQUIRE_SIGNATURE: ${PAYMENT_CALLBACK_REQUIRE_SIGNATURE:?PAYMENT_CALLBACK_REQUIRE_SIGNATURE is required}
+      PAYMENT_CALLBACK_TEST_PROFILE: ${PAYMENT_CALLBACK_TEST_PROFILE:-false}
+      PAYMENT_CALLBACK_SECRET: ${PAYMENT_CALLBACK_SECRET:?PAYMENT_CALLBACK_SECRET is required}
+      MALL_FINANCE_PAYOUT_ENABLED: ${MALL_FINANCE_PAYOUT_ENABLED:-false}
+      WECHAT_PAY_ENABLED: ${WECHAT_PAY_ENABLED:-false}
+      WECHAT_PAY_APP_ID: ${WECHAT_PAY_APP_ID:-}
+      WECHAT_PAY_MCH_ID: ${WECHAT_PAY_MCH_ID:-}
+      WECHAT_PAY_MERCHANT_SERIAL_NUMBER: ${WECHAT_PAY_MERCHANT_SERIAL_NUMBER:-}
+      WECHAT_PAY_PRIVATE_KEY_PATH: ${WECHAT_PAY_PRIVATE_KEY_PATH:-/run/secrets/wechat-apiclient-key.pem}
+      WECHAT_PAY_API_V3_KEY: ${WECHAT_PAY_API_V3_KEY:-}
+      WECHAT_PAY_NOTIFY_URL: ${WECHAT_PAY_NOTIFY_URL:-}
+      MALL_INTERNAL_AUTH_OPERATION_SUPPORT_SECRET: ${MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET:?MALL_OPERATION_SUPPORT_INTERNAL_AUTH_SECRET is required}
+      MALL_ROCKETMQ_ENABLED: ${MALL_ROCKETMQ_ENABLED:?MALL_ROCKETMQ_ENABLED is required}
+      ROCKETMQ_NAMESRV_ADDR: ${ROCKETMQ_NAMESRV_ADDR:-mall-rocketmq-namesrv:9876}
+      MALL_EVENT_TOPIC_PREFIX: ${MALL_EVENT_TOPIC_PREFIX:-MALL_}
+      MALL_EVENT_FINANCE_CONSUMER_GROUP: ${MALL_EVENT_FINANCE_CONSUMER_GROUP:-mall_finance_group}
+    volumes:
+      - ${WECHAT_PAY_PRIVATE_KEY_FILE:-./secrets/wechat/apiclient_key.pem}:/run/secrets/wechat-apiclient-key.pem:ro
+    depends_on:
+      mall-mysql:
+        condition: service_healthy
+      mall-nacos:
+        condition: service_healthy
+      mall-rocketmq-namesrv:
+        condition: service_started
+      mall-rocketmq-broker:
+        condition: service_started
 
   mall-supplier:
     <<: *backend-common
@@ -314,15 +346,6 @@ services:
       dockerfile: deploy/docker/backend.Dockerfile
       args:
         MODULE: mall-supplier
-
-  mall-finance:
-    <<: *backend-common
-    container_name: mall-finance
-    build:
-      context: ..
-      dockerfile: deploy/docker/backend.Dockerfile
-      args:
-        MODULE: mall-finance
 
   mall-wms:
     <<: *backend-common
@@ -342,28 +365,31 @@ services:
       args:
         MODULE: mall-station
 
-  mall-user:
+  mall-user-app:
     <<: *backend-common
-    container_name: mall-user
+    container_name: mall-user-app
     build:
       context: ..
       dockerfile: deploy/docker/backend.Dockerfile
       args:
-        MODULE: mall-user
-
-  mall-job:
-    <<: *backend-common
-    container_name: mall-job
-    build:
-      context: ..
-      dockerfile: deploy/docker/backend.Dockerfile
-      args:
-        MODULE: mall-job
+        MODULE: mall-user-app
+    environment:
+      <<: *backend-environment
+      MALL_INTERNAL_AUTH_SIGNING_SECRET: ${MALL_USER_INTERNAL_AUTH_SECRET:?MALL_USER_INTERNAL_AUTH_SECRET is required}
+      MALL_MINIO_ENDPOINT: http://mall-minio:9000
+      MALL_MINIO_PUBLIC_ENDPOINT: ${MALL_MINIO_PUBLIC_ENDPOINT:?MALL_MINIO_PUBLIC_ENDPOINT is required}
+      MALL_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MALL_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
+      MALL_MINIO_BUCKET: ${MALL_MINIO_BUCKET:-mall-user-assets}
     depends_on:
       mall-mysql:
         condition: service_healthy
-      mall-xxl-job:
-        condition: service_started
+      mall-nacos:
+        condition: service_healthy
+      mall-redis:
+        condition: service_healthy
+      mall-minio:
+        condition: service_healthy
 
   mall-gateway:
     restart: unless-stopped
@@ -373,45 +399,52 @@ services:
       dockerfile: deploy/docker/backend.Dockerfile
       args:
         MODULE: mall-gateway
-    env_file:
-      - .env
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       SPRING_PROFILES_ACTIVE: prod
       NACOS_SERVER_ADDR: ${NACOS_SERVER_ADDR:-mall-nacos:8848}
-      NACOS_NAMESPACE: ${NACOS_NAMESPACE:-mall-test}
+      NACOS_NAMESPACE: ${NACOS_NAMESPACE:?NACOS_NAMESPACE is required}
       NACOS_GROUP: ${NACOS_GROUP:-MALL_GROUP}
-      NACOS_USERNAME: ${NACOS_USERNAME:-nacos}
-      NACOS_PASSWORD: ${NACOS_PASSWORD:-nacos}
+      NACOS_USERNAME: ${NACOS_USERNAME:?NACOS_USERNAME is required}
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?NACOS_PASSWORD is required}
+      MALL_CORS_ALLOWED_ORIGINS: ${MALL_CORS_ALLOWED_ORIGINS:?MALL_CORS_ALLOWED_ORIGINS is required}
       MALL_TOKEN_SECRET: ${MALL_TOKEN_SECRET:?MALL_TOKEN_SECRET is required}
+      MALL_ACCESS_TOKEN_SECRET: ${MALL_ACCESS_TOKEN_SECRET:?MALL_ACCESS_TOKEN_SECRET is required}
+      MALL_REFRESH_TOKEN_SECRET: ${MALL_REFRESH_TOKEN_SECRET:?MALL_REFRESH_TOKEN_SECRET is required}
+      MALL_INTERNAL_RELAY_SECRET: ${MALL_INTERNAL_RELAY_SECRET:?MALL_INTERNAL_RELAY_SECRET is required}
+      MALL_INTERNAL_RELAY_REQUIRE_SIGNATURE: ${MALL_INTERNAL_RELAY_REQUIRE_SIGNATURE:-true}
+      SPRING_DATA_REDIS_HOST: ${SPRING_DATA_REDIS_HOST:-mall-redis}
+      SPRING_DATA_REDIS_PORT: ${SPRING_DATA_REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      SPRING_DATA_REDIS_DATABASE: ${SPRING_DATA_REDIS_DATABASE:-0}
       JAVA_OPTS: ${GATEWAY_JAVA_OPTS:--Xms256m -Xmx512m -XX:+UseContainerSupport}
-      MALL_ROUTE_AUTH_URI: http://mall-auth:18080
-      MALL_ROUTE_SYSTEM_URI: http://mall-system:18081
-      MALL_ROUTE_OPERATION_URI: http://mall-operation:18082
-      MALL_ROUTE_PRODUCT_URI: http://mall-product:18083
-      MALL_ROUTE_SALE_URI: http://mall-sale:18084
+      MALL_ROUTE_AUTH_URI: http://mall-auth-system:18080
+      MALL_ROUTE_SYSTEM_URI: http://mall-auth-system:18080
+      MALL_ROUTE_OPERATION_URI: http://mall-operation-support:18082
+      MALL_ROUTE_PRODUCT_URI: http://mall-catalog:18083
+      MALL_ROUTE_SALE_URI: http://mall-catalog:18083
       MALL_ROUTE_TRADE_URI: http://mall-trade:18085
-      MALL_ROUTE_PAYMENT_URI: http://mall-payment:18086
-      MALL_ROUTE_AFTERSALE_URI: http://mall-aftersale:18087
+      MALL_ROUTE_PAYMENT_URI: http://mall-settlement:18086
+      MALL_ROUTE_AFTERSALE_URI: http://mall-settlement:18086
       MALL_ROUTE_SUPPLIER_URI: http://mall-supplier:18088
-      MALL_ROUTE_FINANCE_URI: http://mall-finance:18089
+      MALL_ROUTE_FINANCE_URI: http://mall-settlement:18086
       MALL_ROUTE_WMS_URI: http://mall-wms:18090
       MALL_ROUTE_STATION_URI: http://mall-station:18091
-      MALL_ROUTE_USER_URI: http://mall-user:18092
+      MALL_ROUTE_USER_URI: http://mall-user-app:18092
+      MALL_ROUTE_JOB_URI: http://mall-operation-support:18082
+      MALL_ROUTE_CONTENT_URI: http://mall-catalog:18083
+      MALL_ROUTE_NOTIFY_URI: http://mall-operation-support:18082
+      MALL_ROUTE_REPORT_URI: http://mall-operation-support:18082
     depends_on:
-      - mall-auth
-      - mall-system
-      - mall-operation
-      - mall-product
-      - mall-sale
+      - mall-auth-system
+      - mall-operation-support
+      - mall-catalog
       - mall-trade
-      - mall-payment
-      - mall-aftersale
+      - mall-settlement
       - mall-supplier
-      - mall-finance
       - mall-wms
       - mall-station
-      - mall-user
+      - mall-user-app
     networks:
       - mall-internal
 
@@ -425,7 +458,7 @@ services:
       MALL_BASIC_AUTH_USER: ${MALL_BASIC_AUTH_USER:-mallops}
       MALL_BASIC_AUTH_PASSWORD: ${MALL_BASIC_AUTH_PASSWORD:?MALL_BASIC_AUTH_PASSWORD is required}
     ports:
-      - "80:80"
+      - "${MALL_PUBLIC_BIND_ADDRESS:-0.0.0.0}:${MALL_PUBLIC_HTTP_PORT:-80}:80"
     depends_on:
       - mall-gateway
     networks:

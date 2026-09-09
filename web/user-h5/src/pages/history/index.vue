@@ -2,9 +2,9 @@
   <view class="service-page shop-page" data-m-page="browseHistory">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>浏览历史</b>
-        <span>{{ products.length }}条</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">浏览历史</b>
+        <span class="uni-inline-text">{{ products.length }}条</span>
       </view>
     </view>
 
@@ -15,7 +15,7 @@
       </view>
 
       <view v-if="products.length > 0" class="history-date-group">
-        <view class="history-date-title">最近浏览<span>{{ products.length }}条</span></view>
+        <view class="history-date-title">最近浏览<span class="uni-inline-text">{{ products.length }}条</span></view>
         <view
           v-for="item in products"
           :key="`${item.productId}-${item.browseTime}`"
@@ -24,11 +24,11 @@
         >
           <view class="service-product-thumb" :style="serviceProductThumbStyle(item.mainImageUrl)" />
           <view class="service-product-main">
-            <b>{{ item.productName }}</b>
-            <span>{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }} · 库存 {{ item.availableQty }}</span>
-            <em>最近浏览 {{ formatTime(item.browseTime) }}</em>
+            <b class="uni-inline-bold">{{ item.productName }}</b>
+            <span class="uni-inline-text">{{ productSpecText(item) }}<br />¥{{ displayPrice(item) }} · 库存 {{ item.availableQty }}</span>
+            <em class="uni-inline-emphasis">最近浏览 {{ formatTime(item.browseTime) }}</em>
           </view>
-          <button class="service-action" @click.stop="openDetail(item.productId)">再次查看</button>
+          <button class="uni-inline-bold service-action" @click.stop="openDetail(item.productId)">再次查看</button>
         </view>
       </view>
 
@@ -76,7 +76,7 @@ async function loadData() {
     loading.value = true;
     try {
         const page = await pageBrowseHistory(
-            { pageNum: 1, pageSize: 50, userId: state.user.id, cityId: state.city.id, stationId: state.station.id },
+            { pageNum: 1, pageSize: 50, cityId: state.city.id, stationId: state.station.id },
             { silent: true }
         );
         products.value = withProductImages(page?.list || []);
@@ -104,7 +104,7 @@ function displayPrice(item: UserProductCardDTO) {
 
 async function confirmClear() {
     try {
-        await clearBrowseHistory({ userId: state.user.id, stationId: state.station.id });
+        await clearBrowseHistory({ stationId: state.station.id });
         products.value = [];
         showUserToast('浏览历史已清空');
     } catch (error) {
@@ -147,7 +147,7 @@ onMounted(() => {
   font-weight: 900;
 }
 
-.history-date-title span {
+.history-date-title .uni-inline-text {
   color: #8c6a58;
   font-size: 25rpx;
 }

@@ -19,42 +19,42 @@
           <view class="detail-slide" :style="backgroundImageStyle(image)" />
         </swiper-item>
       </swiper>
-      <button class="detail-back" @click="goBack">‹</button>
-      <button class="price-alert-btn" :class="{ subscribed: arrivalNoticeActive }" @click="noticeMe">
+      <button class="uni-inline-bold detail-back" @click="goBack">‹</button>
+      <button class="uni-inline-bold price-alert-btn" :class="{ subscribed: arrivalNoticeActive }" @click="noticeMe">
         {{ arrivalNoticeActive ? '已订阅到货' : '到货提醒' }}
       </button>
       <view v-if="detailImages.length > 1" class="detail-dots">
-        <span v-for="(image, index) in detailImages" :key="image" :class="{ active: heroImageIndex === index }"></span>
+        <span class="uni-inline-text" v-for="(image, index) in detailImages" :key="image" :class="{ active: heroImageIndex === index }"></span>
       </view>
     </view>
 
     <view class="detail-price">
       <view>
-        <span class="detail-price-main">¥{{ selectedSku?.salePrice || '0.00' }}</span>
+        <span class="uni-inline-text detail-price-main">¥{{ selectedSku?.salePrice || '0.00' }}</span>
       </view>
       <view class="pickup-info">
-        <b>{{ selectedSku && selectedSku.availableQty <= 0 ? '已售罄' : `剩余${selectedSku?.availableQty ?? 0}份` }}</b>
-        <span class="pickup-date">预计提货日 {{ productPickupText(selectedSku?.deliveryDate) }}</span>
+        <b class="uni-inline-bold">{{ selectedSku && selectedSku.availableQty <= 0 ? '已售罄' : `剩余${selectedSku?.availableQty ?? 0}份` }}</b>
+        <span class="uni-inline-text pickup-date">预计提货日 {{ productPickupText(selectedSku?.deliveryDate) }}</span>
       </view>
     </view>
 
     <view class="detail-card product-main-card">
-      <h2>{{ productTitle }}</h2>
-      <p v-if="productDesc">{{ productDesc }}</p>
-      <view class="supplier-line">商品供应商 <span>{{ supplierName }}</span></view>
+      <h2 class="uni-heading-2">{{ productTitle }}</h2>
+      <p class="uni-paragraph" v-if="productDesc">{{ productDesc }}</p>
+      <view class="supplier-line">商品供应商 <span class="uni-inline-text">{{ supplierName }}</span></view>
       <view class="detail-meta-grid">
-        <span><b>产地</b>{{ originPlace }}</span>
-        <span><b>购买人数</b><em>{{ selectedSkuSoldQty }}</em>人</span>
+        <span class="uni-inline-text"><b class="uni-inline-bold">产地</b>{{ originPlace }}</span>
+        <span class="uni-inline-text"><b class="uni-inline-bold">购买人数</b><em class="uni-inline-emphasis">{{ selectedSkuSoldQty }}</em>人</span>
       </view>
-      <button class="detail-rank-card" @click="openRank">
-        <em>榜单</em>
-        <span>自提点热卖榜</span>
-        <b>第 3 名</b>
+      <button class="uni-inline-bold detail-rank-card" @click="openRank">
+        <em class="uni-inline-emphasis">榜单</em>
+        <span class="uni-inline-text">自提点热卖榜</span>
+        <b class="uni-inline-bold">第 3 名</b>
       </button>
     </view>
 
     <view class="detail-card">
-      <h3>商品规格</h3>
+      <h3 class="uni-heading-3">商品规格</h3>
       <view class="sku-grid">
         <view
           v-for="item in detail?.skus || []"
@@ -63,78 +63,78 @@
           :class="{ disabled: item.availableQty <= 0, active: selectedPublishSkuId === item.publishSkuId }"
           @click="selectSku(item.publishSkuId, item.availableQty)"
         >
-          <b>{{ item.skuName }}</b>
+          <b class="uni-inline-bold">{{ item.skuName }}</b>
         </view>
       </view>
     </view>
 
     <view v-if="reviewStats.commentCount > 0" class="detail-card detail-review-section">
       <view class="detail-review-title">
-        <h3>买家评价（{{ reviewStats.commentCount || 0 }}）</h3>
+        <h3 class="uni-heading-3">买家评价（{{ reviewStats.commentCount || 0 }}）</h3>
         <button @click="openReviews">全部评论 ›</button>
       </view>
       <view class="detail-review-summary">
-        <view><strong>{{ formatGoodRate(reviewStats.goodRatePercent) }}</strong><span>好评率</span></view>
-        <view><b>{{ reviewStats.recentSoldQty || 0 }}</b><em>近期已售</em></view>
-        <view><b>{{ reviewStats.recentRepurchaseUserCount || 0 }}</b><em>近期回购用户</em></view>
+        <view><strong class="uni-strong-text">{{ formatGoodRate(reviewStats.goodRatePercent) }}</strong><span class="uni-inline-text">好评率</span></view>
+        <view><b class="uni-inline-bold">{{ reviewStats.recentSoldQty || 0 }}</b><em class="uni-inline-emphasis">近期已售</em></view>
+        <view><b class="uni-inline-bold">{{ reviewStats.recentRepurchaseUserCount || 0 }}</b><em class="uni-inline-emphasis">近期回购用户</em></view>
       </view>
       <view v-if="reviewTags.length" class="detail-review-tags">
-        <button v-for="item in reviewTags" :key="item.label">{{ item.label }} <em>{{ item.count || 0 }}</em></button>
+        <button v-for="item in reviewTags" :key="item.label">{{ item.label }} <em class="uni-inline-emphasis">{{ item.count || 0 }}</em></button>
       </view>
       <view v-if="reviewStats.commentCount > 0 && previewComment" class="detail-review-card preview">
         <view>
           <view class="detail-review-head">
-            <span class="detail-review-user">
-              <span class="detail-review-user-main">
-                <span class="detail-review-user-line">
-                  <span>用户 {{ previewComment.userId }}</span>
-                  <span class="detail-review-rebuy">{{ previewComment.createTime || '刚刚' }}</span>
+            <span class="uni-inline-text detail-review-user">
+              <span class="uni-inline-text detail-review-user-main">
+                <span class="uni-inline-text detail-review-user-line">
+                  <span class="uni-inline-text">用户 {{ previewComment.userId }}</span>
+                  <span class="uni-inline-text detail-review-rebuy">{{ previewComment.createTime || '刚刚' }}</span>
                 </span>
-                <span><span class="detail-stars">{{ stars(previewComment.score) }}</span><span class="detail-review-satisfy"> {{ reviewSatisfyText(previewComment.score) }}</span></span>
+                <span class="uni-inline-text"><span class="uni-inline-text detail-stars">{{ stars(previewComment.score) }}</span><span class="uni-inline-text detail-review-satisfy"> {{ reviewSatisfyText(previewComment.score) }}</span></span>
               </span>
             </span>
           </view>
-          <p>{{ previewComment.content }}</p>
+          <p class="uni-paragraph">{{ previewComment.content }}</p>
         </view>
-        <button v-if="previewReviewImages.length" class="detail-review-preview-img" @click="previewReviewImage" aria-label="查看评价图片">
+        <button v-if="previewReviewImages.length" class="uni-inline-bold detail-review-preview-img" @click="previewReviewImage" aria-label="查看评价图片">
           <view class="detail-review-img" :style="backgroundImageStyle(reviewPreviewImage)" />
-          <span>{{ previewReviewImages.length }}</span>
+          <span class="uni-inline-text">{{ previewReviewImages.length }}</span>
         </button>
       </view>
     </view>
 
     <view v-if="purchaseRecords.length" class="detail-card detail-buyer-record-card">
-      <h3>购买记录</h3>
+      <h3 class="uni-heading-3">购买记录</h3>
       <view class="buyer-list">
         <view v-for="item in purchaseRecords" :key="`${item.userName}-${item.productName}-${item.skuName}-${item.createTime}`" class="buyer-row">
           <view class="buyer-avatar">单</view>
           <view>
-            <b>{{ item.userName }}</b>
-            <span>{{ purchaseRecordText(item) }}</span>
+            <b class="uni-inline-bold">{{ item.userName }}</b>
+            <span class="uni-inline-text">{{ purchaseRecordText(item) }}</span>
           </view>
-          <em>x{{ item.qty }}</em>
+          <em class="uni-inline-emphasis">x{{ item.qty }}</em>
         </view>
       </view>
     </view>
 
     <view class="detail-card recommend-section">
-      <h3>同类推荐 <span>当前自提点可买</span></h3>
+      <h3 class="uni-heading-3">同类推荐 <span class="uni-inline-text">当前自提点可买</span></h3>
       <view class="recommend-grid">
         <view v-for="item in recommendProducts" :key="item.publishSkuId" class="recommend-card" @click="openProduct(item.productId)">
           <view class="recommend-img" :style="backgroundImageStyle(item.mainImageUrl)" />
-          <b>{{ item.productName }}</b>
-          <p>{{ productSpecText(item) }}</p>
+          <b class="uni-inline-bold">{{ item.productName }}</b>
+          <p class="uni-paragraph">{{ productSpecText(item) }}</p>
           <view class="recommend-sale-meta">
-            <span v-if="Number(item.soldQty || 0) > 0">已售{{ item.soldQty }}</span>
-            <span><b>{{ item.availableQty <= 0 ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+            <span class="uni-inline-text" v-if="Number(item.soldQty || 0) > 0">已售{{ item.soldQty }}</span>
+            <span class="uni-inline-text"><b class="uni-inline-bold">{{ item.availableQty <= 0 ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
           </view>
           <view class="recommend-tag-row">
-            <span class="recommend-date">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
+            <span class="uni-inline-text recommend-date">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
           </view>
           <view class="recommend-bottom">
             <view class="recommend-price-stack">
-              <span>¥{{ item.salePrice }}</span>
-              <em v-if="productOldPrice(item)">¥{{ productOldPrice(item) }}</em>
+              <span class="uni-inline-text">¥{{ item.salePrice }}</span>
+              <em class="uni-inline-emphasis" v-if="productOldPrice(item)">¥{{ productOldPrice(item) }}</em>
             </view>
             <button @click.stop="handleRecommendAdd(item)">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -149,11 +149,11 @@
     </view>
 
     <view class="detail-bottom">
-      <button class="cart-action" :disabled="!selectedSku || selectedSku.availableQty <= 0" @click="addCart">
+      <button class="uni-inline-bold cart-action" :disabled="!selectedSku || selectedSku.availableQty <= 0" @click="addCart">
         {{ selectedSku && selectedSku.availableQty <= 0 ? '已售罄' : '加入购物车' }}
       </button>
-      <button v-if="selectedSku && selectedSku.availableQty <= 0" class="red" @click="noticeMe">到货提醒</button>
-      <button v-else class="red" :disabled="!selectedSku" @click="buyNow">立即购买</button>
+      <button v-if="selectedSku && selectedSku.availableQty <= 0" class="uni-inline-bold red" @click="noticeMe">到货提醒</button>
+      <button v-else class="uni-inline-bold red" :disabled="!selectedSku" @click="buyNow">立即购买</button>
     </view>
 
     <UserToast />
@@ -589,7 +589,6 @@ async function noticeMe() {
     }
     try {
         await subscribeArrivalNotice(productId.value, {
-            userId: state.user.id,
             cityId: state.city.id,
             stationId: state.station.id,
             skuId: selectedSku.value?.skuId
@@ -746,7 +745,7 @@ onBeforeUnmount(() => {
   gap: 8rpx;
 }
 
-.detail-dots span {
+.detail-dots .uni-inline-text {
   width: 14rpx;
   height: 14rpx;
   background: rgba(255, 255, 255, 0.52);
@@ -754,7 +753,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 2rpx 8rpx rgba(15, 23, 42, 0.2);
 }
 
-.detail-dots span.active {
+.detail-dots .uni-inline-text.active {
   width: 36rpx;
   background: #ffffff;
 }
@@ -787,7 +786,7 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-.pickup-info b {
+.pickup-info .uni-inline-bold {
   color: #ffffff;
   font-size: 28rpx;
 }
@@ -813,23 +812,23 @@ onBeforeUnmount(() => {
   box-shadow: 0 10rpx 24rpx rgba(126, 76, 49, 0.07);
 }
 
-.detail-card h2,
-.detail-card h3 {
+.detail-card .uni-heading-2,
+.detail-card .uni-heading-3 {
   margin: 0;
   color: $c-text;
   font-weight: 900;
 }
 
-.detail-card h2 {
+.detail-card .uni-heading-2 {
   font-size: 36rpx;
   line-height: 1.22;
 }
 
-.detail-card h3 {
+.detail-card .uni-heading-3 {
   font-size: 30rpx;
 }
 
-.detail-card p {
+.detail-card .uni-paragraph {
   margin: 12rpx 0 0;
   color: $c-muted;
   font-size: 26rpx;
@@ -861,7 +860,7 @@ onBeforeUnmount(() => {
   font-size: 26rpx;
 }
 
-.supplier-line span {
+.supplier-line .uni-inline-text {
   color: $c-text;
   font-weight: 900;
 }
@@ -871,7 +870,7 @@ onBeforeUnmount(() => {
   margin-top: 14rpx;
 }
 
-.detail-meta-grid span {
+.detail-meta-grid .uni-inline-text {
   flex: 1;
   padding: 16rpx;
   color: $c-muted;
@@ -880,14 +879,14 @@ onBeforeUnmount(() => {
   font-size: 25rpx;
 }
 
-.detail-meta-grid b {
+.detail-meta-grid .uni-inline-bold {
   display: block;
   margin-bottom: 6rpx;
   color: $c-text;
   font-size: 26rpx;
 }
 
-.detail-meta-grid em {
+.detail-meta-grid .uni-inline-emphasis {
   color: $c-primary;
   font-style: normal;
   font-weight: 900;
@@ -907,13 +906,13 @@ onBeforeUnmount(() => {
   box-shadow: none;
 }
 
-.detail-rank-card em {
+.detail-rank-card .uni-inline-emphasis {
   color: $c-primary;
   font-style: normal;
   font-weight: 900;
 }
 
-.detail-rank-card span {
+.detail-rank-card .uni-inline-text {
   flex: 1;
   text-align: left;
 }
@@ -952,7 +951,7 @@ onBeforeUnmount(() => {
   opacity: 0.56;
 }
 
-.sku-option b {
+.sku-option .uni-inline-bold {
   display: block;
   overflow: hidden;
   width: 100%;
@@ -969,7 +968,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
 }
 
-.detail-review-title h3 {
+.detail-review-title .uni-heading-3 {
   min-width: 0;
 }
 
@@ -1000,17 +999,17 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.detail-review-summary strong,
-.detail-review-summary b {
+.detail-review-summary .uni-strong-text,
+.detail-review-summary .uni-inline-bold {
   display: block;
   color: $c-primary;
   font-size: 30rpx;
   font-weight: 900;
 }
 
-.detail-review-summary small,
-.detail-review-summary span,
-.detail-review-summary em {
+.detail-review-summary .uni-small-text,
+.detail-review-summary .uni-inline-text,
+.detail-review-summary .uni-inline-emphasis {
   color: $c-muted;
   font-size: 26rpx;
   font-style: normal;
@@ -1054,7 +1053,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.detail-review-card p {
+.detail-review-card .uni-paragraph {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -1117,7 +1116,7 @@ onBeforeUnmount(() => {
   background-size: cover;
 }
 
-.detail-review-preview-img span {
+.detail-review-preview-img .uni-inline-text {
   position: absolute;
   right: 8rpx;
   bottom: 8rpx;
@@ -1165,13 +1164,13 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.buyer-row b {
+.buyer-row .uni-inline-bold {
   display: block;
   margin-bottom: 4rpx;
   color: $c-text;
 }
 
-.buyer-row span {
+.buyer-row .uni-inline-text {
   display: block;
   overflow: hidden;
   color: $c-muted;
@@ -1179,19 +1178,19 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.buyer-row em {
+.buyer-row .uni-inline-emphasis {
   flex-shrink: 0;
   color: $c-primary;
   font-style: normal;
   font-weight: 900;
 }
 
-.recommend-section h3 {
+.recommend-section .uni-heading-3 {
   display: flex;
   justify-content: space-between;
 }
 
-.recommend-section h3 span {
+.recommend-section .uni-heading-3 .uni-inline-text {
   color: $c-muted;
   font-size: 25rpx;
   font-weight: 600;
@@ -1222,21 +1221,21 @@ onBeforeUnmount(() => {
   background-size: cover;
 }
 
-.recommend-card b,
-.recommend-card p {
+.recommend-card .uni-inline-bold,
+.recommend-card .uni-paragraph {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.recommend-card b {
+.recommend-card .uni-inline-bold {
   margin-top: 12rpx;
   color: $c-text;
   font-size: 25rpx;
 }
 
-.recommend-card p {
+.recommend-card .uni-paragraph {
   margin: 6rpx 0 0;
   color: $c-muted;
   font-size: 26rpx;
@@ -1251,7 +1250,7 @@ onBeforeUnmount(() => {
   margin-top: 10rpx;
 }
 
-.recommend-sale-meta span,
+.recommend-sale-meta .uni-inline-text,
 .recommend-date {
   display: inline-flex;
   align-items: center;
@@ -1266,7 +1265,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.recommend-sale-meta b {
+.recommend-sale-meta .uni-inline-bold {
   margin: 0;
   color: $c-info;
   font-size: inherit;
@@ -1291,14 +1290,14 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.recommend-price-stack span {
+.recommend-price-stack .uni-inline-text {
   display: block;
   color: $c-price;
   font-size: 30rpx;
   font-weight: 900;
 }
 
-.recommend-price-stack em {
+.recommend-price-stack .uni-inline-emphasis {
   display: block;
   margin-top: 2rpx;
   color: #b9a89e;

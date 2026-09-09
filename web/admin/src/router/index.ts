@@ -49,48 +49,48 @@ export const routes: RouteRecordRaw[] = [
         component: AdminLayout,
         redirect: '/dashboard',
         children: [
-            { path: 'dashboard', component: DashboardView, meta: { title: '运营驾驶舱', permission: 'operation:dashboard' } },
-            { path: 'operation/todo', component: TodoCenterView, meta: { title: '待办中心', permission: 'operation:todo' } },
-            { path: 'operation/exception', component: ExceptionCenterView, meta: { title: '异常中心', permission: 'operation:exception' } },
-            { path: 'operation/city-rank', component: CityRankView, meta: { title: '城市排行', permission: 'operation:city-rank' } },
+            { path: 'dashboard', component: DashboardView, meta: { title: '运营驾驶舱', permission: 'operation:dashboard:view' } },
+            { path: 'operation/todo', component: TodoCenterView, meta: { title: '待办中心', permission: 'operation:todo:view' } },
+            { path: 'operation/exception', component: ExceptionCenterView, meta: { title: '异常中心', permission: 'operation:exception:view' } },
+            { path: 'operation/city-rank', component: CityRankView, meta: { title: '城市排行', permission: 'report:snapshot:view' } },
 
-            { path: 'product-sale', component: ProductSaleView, meta: { title: '商品中心', permission: 'product:product' } },
-            { path: 'product/group-period', component: PeriodManageView, meta: { title: '团期管理', permission: 'sale:period' } },
+            { path: 'product-sale', component: ProductSaleView, meta: { title: '商品中心', permission: 'product:product:view' } },
+            { path: 'product/group-period', component: PeriodManageView, meta: { title: '团期管理', permission: 'sale:period:view' } },
 
-            { path: 'fulfillment', component: OrderCenterView, meta: { title: '订单中心', permission: 'trade:order' } },
-            { path: 'fulfillment/track', component: FulfillTrackView, meta: { title: '履约跟踪', permission: 'trade:fulfillment' } },
-            { path: 'fulfillment/after-sale', component: AfterSaleView, meta: { title: '售后中心', permission: 'aftersale:after-sale' } },
-            { path: 'fulfillment/shortage', component: ShortageView, meta: { title: '缺货处理', permission: 'trade:stockout' } },
+            { path: 'fulfillment', component: OrderCenterView, meta: { title: '订单中心', permission: 'trade:order:view' } },
+            { path: 'fulfillment/track', component: FulfillTrackView, meta: { title: '履约跟踪', permission: 'trade:fulfillment:view' } },
+            { path: 'fulfillment/after-sale', component: AfterSaleView, meta: { title: '售后中心', permission: 'aftersale:after-sale:view' } },
+            { path: 'fulfillment/shortage', component: ShortageView, meta: { title: '缺货处理', permission: 'trade:stockout:view' } },
 
-            { path: 'station-leader', component: StationLeaderView, meta: { title: '自提点管理', permission: 'station:list' } },
-            { path: 'station/leader-audit', component: LeaderAuditView, meta: { title: '团长审核', permission: 'station:audit' } },
-            { path: 'station/leave', component: StationLeaveView, meta: { title: '休假管理', permission: 'station:leave' } },
-            { path: 'station/sign-track', component: SignTrackView, meta: { title: '签收到店追踪', permission: 'station:sign' } },
-            { path: 'station/leader-score', component: LeaderScoreView, meta: { title: '团长评分', permission: 'station:score' } },
+            { path: 'station-leader', component: StationLeaderView, meta: { title: '自提点管理', permission: 'station:leader-audit:view' } },
+            { path: 'station/leader-audit', component: LeaderAuditView, meta: { title: '团长审核', permission: 'station:leader-audit:view' } },
+            { path: 'station/leave', component: StationLeaveView, meta: { title: '休假管理', permission: 'station:leader-audit:view' } },
+            { path: 'station/sign-track', component: SignTrackView, meta: { title: '签收到店追踪', permission: 'wms:driver-sign:view' } },
+            { path: 'station/leader-score', component: LeaderScoreView, meta: { title: '团长评分', permission: 'station:leader-score:view' } },
 
-            { path: 'supplier-purchase', component: SupplierPurchaseView, meta: { title: '供应商管理', permission: 'supplier:profile' } },
-            { path: 'supplier/purchase-order', component: PurchaseCoordView, meta: { title: '采购协同', permission: 'purchase:order' } },
-            { path: 'supplier/delivery', component: DeliveryTrackView, meta: { title: '送货单追踪', permission: 'delivery:order' } },
-            { path: 'supplier/after-sale', component: SupplierAfterSaleView, meta: { title: '供应商售后', permission: 'supplier:aftersale' } },
-            { path: 'supplier/settlement', component: SupplierSettleView, meta: { title: '供应商结算', permission: 'finance:supplier-settlement' } },
+            { path: 'supplier-purchase', component: SupplierPurchaseView, meta: { title: '供应商管理', permission: 'supplier:profile:view' } },
+            { path: 'supplier/purchase-order', component: PurchaseCoordView, meta: { title: '采购协同', permission: 'purchase:order:view' } },
+            { path: 'supplier/delivery', component: DeliveryTrackView, meta: { title: '送货单追踪', permission: 'delivery:order:view' } },
+            { path: 'supplier/after-sale', component: SupplierAfterSaleView, meta: { title: '供应商售后', permission: 'aftersale:after-sale:view' } },
+            { path: 'supplier/settlement', component: SupplierSettleView, meta: { title: '供应商结算', permission: 'finance:supplier-settlement:view' } },
 
-            { path: 'finance-risk', component: FinanceRiskView, meta: { title: '分账中心', permission: 'finance:split' } },
-            { path: 'finance/commission', component: CommissionView, meta: { title: '分佣中心', permission: 'finance:commission' } },
-            { path: 'finance/withdraw', component: WithdrawAuditView, meta: { title: '提现审核', permission: 'finance:withdraw' } },
-            { path: 'finance/reconciliation', component: ReconciliationView, meta: { title: '对账中心', permission: 'finance:reconciliation' } },
-            { path: 'finance/risk-fund', component: RiskFundView, meta: { title: '异常资金', permission: 'finance:risk-fund' } },
-            { path: 'finance/risk-rules', component: RiskRulesView, meta: { title: '风控规则', permission: 'finance:risk-rules' } },
+            { path: 'finance-risk', component: FinanceRiskView, meta: { title: '分账中心', permission: 'finance:split:view' } },
+            { path: 'finance/commission', component: CommissionView, meta: { title: '分佣中心', permission: 'finance:commission:view' } },
+            { path: 'finance/withdraw', component: WithdrawAuditView, meta: { title: '提现审核', permission: 'finance:withdraw:view' } },
+            { path: 'finance/reconciliation', component: ReconciliationView, meta: { title: '对账中心', permission: 'finance:reconciliation:view' } },
+            { path: 'finance/risk-fund', component: RiskFundView, meta: { title: '异常资金', permission: 'operation:exception:view' } },
+            { path: 'finance/risk-rules', component: RiskRulesView, meta: { title: '风控规则', permission: 'system:config:view' } },
 
-            { path: 'user-marketing', component: UserMarketingView, meta: { title: '用户中心', permission: 'user:list' } },
-            { path: 'marketing/comment', component: CommentView, meta: { title: '评论中心', permission: 'user:comment' } },
-            { path: 'marketing/activity', component: ActivityView, meta: { title: '活动运营', permission: 'content:activity' } },
-            { path: 'marketing/message', component: MessageView, meta: { title: '消息触达', permission: 'notify:message' } },
+            { path: 'user-marketing', component: UserMarketingView, meta: { title: '用户中心', permission: 'user:user:view' } },
+            { path: 'marketing/comment', component: CommentView, meta: { title: '评论中心', permission: 'user:user:view' } },
+            { path: 'marketing/activity', component: ActivityView, meta: { title: '活动运营', permission: 'content:activity:view' } },
+            { path: 'marketing/message', component: MessageView, meta: { title: '消息触达', permission: 'notify:message:view' } },
 
-            { path: 'report-system', component: ReportSystemView, meta: { title: '报表中心', permission: 'report:list' } },
-            { path: 'system/permission', component: SystemPermissionView, meta: { title: '权限与账号', permission: 'system:account' } },
-            { path: 'system/config', component: SystemConfigView, meta: { title: '基础配置', permission: 'system:dict' } },
-            { path: 'system/job', component: SystemJobView, meta: { title: '系统任务', permission: 'system:job' } },
-            { path: 'system/log', component: OperationLogView, meta: { title: '操作日志', permission: 'system:log' } },
+            { path: 'report-system', component: ReportSystemView, meta: { title: '报表中心', permission: 'report:snapshot:view' } },
+            { path: 'system/permission', component: SystemPermissionView, meta: { title: '权限与账号', permission: 'system:account:view' } },
+            { path: 'system/config', component: SystemConfigView, meta: { title: '基础配置', permission: 'system:dict:view' } },
+            { path: 'system/job', component: SystemJobView, meta: { title: '系统任务', permission: 'system:task:view' } },
+            { path: 'system/log', component: OperationLogView, meta: { title: '操作日志', permission: 'system:log:view' } },
 
             { path: '403', component: ForbiddenView, meta: { title: '无权访问' } }
         ]
@@ -106,8 +106,6 @@ router.beforeEach((to) => {
     if (to.meta.public) return true;
     const session = useSessionStore();
     if (!session.token) return '/login';
-    // 刷新后 permissions 未加载则按持久化的 roleCode 重新加载（假数据模式取本地映射）
-    if (!session.permissions.length) session.loadPermissions();
     // 未授权路由拦截：需要权限码且当前角色不具备 → 跳 403
     const need = to.meta.permission as string | undefined;
     if (need && !session.hasPerm(need)) return '/403';

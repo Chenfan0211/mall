@@ -10,6 +10,8 @@ public class UsrStationLeave extends BaseEntity {
     private String leaveNo;
     private Long stationId;
     private Long leaderId;
+    private Long periodId;
+    private String idempotentKey;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private String reason;
@@ -41,6 +43,22 @@ public class UsrStationLeave extends BaseEntity {
 
     public void setLeaderId(final Long leaderId) {
         this.leaderId = leaderId;
+    }
+
+    public Long getPeriodId() {
+        return periodId;
+    }
+
+    public void setPeriodId(final Long periodId) {
+        this.periodId = periodId;
+    }
+
+    public String getIdempotentKey() {
+        return idempotentKey;
+    }
+
+    public void setIdempotentKey(final String idempotentKey) {
+        this.idempotentKey = idempotentKey;
     }
 
     public LocalDateTime getStartTime() {

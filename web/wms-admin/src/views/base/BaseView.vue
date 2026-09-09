@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { BTag } from '@/components/common';
-import { warehouses, zones, lines, drivers } from '@/mock/wms';
+import { warehouses, zones, lines, drivers } from '@/data/wms';
 
 const tab = ref('wh');
 </script>

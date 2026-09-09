@@ -120,7 +120,7 @@ class UserProductServiceImplTest {
         when(fileAssetMapper.selectList(any())).thenReturn(List.of(icon));
         when(userConvert.toCategoryDTO(category)).thenReturn(categoryDTO);
 
-        final PageResult<CategoryDTO> result = userProductService.pageCategories(query);
+        final PageResult<CategoryDTO> result = userProductService.pageCategories(null, query);
 
         assertEquals(1L, result.getTotal());
         assertEquals("/static/user-home/shop-home.jpg", result.getList().get(0).getImageUrl());
@@ -139,7 +139,7 @@ class UserProductServiceImplTest {
 
         when(publishProductItemMapper.selectPage(any(), any())).thenReturn(page);
 
-        final PageResult<UserProductCardDTO> result = userProductService.pageProducts(query);
+        final PageResult<UserProductCardDTO> result = userProductService.pageProducts(null, query);
 
         assertEquals(1L, result.getTotal());
         assertEquals("赣南脐橙", result.getList().get(0).getProductName());
@@ -169,7 +169,7 @@ class UserProductServiceImplTest {
 
         when(publishProductItemMapper.selectList(any())).thenReturn(List.of(first, second));
 
-        final PageResult<UserProductCardDTO> result = userProductService.pageProducts(query);
+        final PageResult<UserProductCardDTO> result = userProductService.pageProducts(null, query);
 
         assertEquals(1L, result.getTotal());
         assertEquals(2L, result.getList().get(0).getSkuCount());
@@ -182,7 +182,6 @@ class UserProductServiceImplTest {
     @Test
     void getProductDetail_returnsMultipleSkus() {
         final UserProductQueryVO query = new UserProductQueryVO();
-        query.setUserId(740001L);
         query.setCityId(440100L);
         final PrdProduct product = product();
         final ProductDTO productDTO = new ProductDTO();
@@ -195,7 +194,7 @@ class UserProductServiceImplTest {
         when(commentMapper.selectCount(any())).thenReturn(2L);
         when(userConvert.toProductDTO(product)).thenReturn(productDTO);
 
-        final UserProductDetailDTO result = userProductService.getProductDetail(813001L, query);
+        final UserProductDetailDTO result = userProductService.getProductDetail(813001L, 740001L, query);
 
         assertEquals(1L, result.getFavoriteFlag());
         assertEquals(1, result.getSkus().size());
@@ -214,7 +213,7 @@ class UserProductServiceImplTest {
         when(orderItemMapper.sumRecentSoldQty(any(), any(), any(), any())).thenReturn(12L);
         when(orderItemMapper.countRecentRepurchaseUsers(any(), any(), any(), any())).thenReturn(3L);
 
-        final UserProductReviewStatsDTO result = userProductService.getReviewStats(813001L, query);
+        final UserProductReviewStatsDTO result = userProductService.getReviewStats(813001L, null, query);
 
         assertEquals(3L, result.getCommentCount());
         assertEquals(new BigDecimal("66.7"), result.getGoodRatePercent());
@@ -239,7 +238,8 @@ class UserProductServiceImplTest {
         when(orderItemMapper.countPurchaseRecords(813001L, 440100L, 720001L)).thenReturn(1L);
         when(orderItemMapper.listPurchaseRecords(813001L, 440100L, 720001L, 0L, 3L)).thenReturn(List.of(record));
 
-        final PageResult<UserProductPurchaseRecordDTO> result = userProductService.pagePurchaseRecords(813001L, query);
+        final PageResult<UserProductPurchaseRecordDTO> result =
+                userProductService.pagePurchaseRecords(813001L, null, query);
 
         assertEquals(1L, result.getTotal());
         assertEquals("张*丰", result.getList().get(0).getUserName());
@@ -252,7 +252,8 @@ class UserProductServiceImplTest {
     void getProductDetail_notFound_throwNotFound() {
         when(productMapper.selectById(999999L)).thenReturn(null);
 
-        assertThrows(BusinessException.class, () -> userProductService.getProductDetail(999999L, new UserProductQueryVO()));
+        assertThrows(BusinessException.class,
+                () -> userProductService.getProductDetail(999999L, null, new UserProductQueryVO()));
     }
 
     private SalePublishPeriod onlinePeriod() {

@@ -12,27 +12,25 @@
         </el-select>
         <template #actions>
           <el-button @click="reset">重置</el-button>
-          <el-button type="primary">查询</el-button>
+          <el-button type="primary" @click="query">查询</el-button>
         </template>
       </BFilterBar>
-      <div class="phead"><b>用户列表</b><span class="cnt">共 {{ rows.length }} 人</span></div>
-      <el-table :data="rows" style="width: 100%">
+      <div class="phead"><b>用户列表</b><span class="cnt">共 {{ total }} 人</span></div>
+      <el-table v-loading="loading" :data="rows" style="width: 100%">
         <el-table-column prop="nickname" label="昵称" width="110" />
         <el-table-column prop="mobile" label="手机号" width="130" />
-        <el-table-column prop="source" label="来源" width="90" />
-        <el-table-column label="订单/售后" width="100"><template #default="{ row }"><span class="mono">{{ row.orderCount }}/{{ row.afsCount }}</span></template></el-table-column>
-        <el-table-column prop="lastOrder" label="最近下单" width="100" />
-        <el-table-column label="风险标签" width="110"><template #default="{ row }"><BTag :text="userRiskMap[row.risk].text" :type="userRiskMap[row.risk].type" /></template></el-table-column>
-        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="userStatusMap[row.status].text" :type="userStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
+        <el-table-column prop="defaultCityId" label="城市ID" width="100"><template #default="{ row }">{{ row.defaultCityId || '-' }}</template></el-table-column>
+        <el-table-column prop="defaultStationId" label="自提点ID" width="110"><template #default="{ row }">{{ row.defaultStationId || '-' }}</template></el-table-column>
+        <el-table-column prop="memberLevel" label="会员等级" width="100"><template #default="{ row }">{{ row.memberLevel ?? '-' }}</template></el-table-column>
+        <el-table-column label="风险等级" width="110"><template #default="{ row }"><BTag :text="riskMeta(row.riskLevel).text" :type="riskMeta(row.riskLevel).type" /></template></el-table-column>
+        <el-table-column label="状态" width="100"><template #default="{ row }"><BTag :text="statusMeta(row.status).text" :type="statusMeta(row.status).type" /></template></el-table-column>
+        <el-table-column label="操作" width="100" fixed="right">
           <template #default="{ row }">
             <span class="lnk" @click="openDetail(row)">详情</span>
-            <span class="lnk" @click="mark(row)">风险标记</span>
-            <span v-if="row.status === 'active'" class="lnk lnk--danger" @click="toggle(row, '冻结')">冻结</span>
-            <span v-else class="lnk" @click="toggle(row, '解冻')">解冻</span>
           </template>
         </el-table-column>
       </el-table>
+      <el-pagination v-model:current-page="pageNum" :page-size="pageSize" :total="total" layout="total, prev, pager, next" @current-change="load" />
     </div>
 
     <el-drawer v-model="drawerVisible" :title="current?.nickname" size="500px">
@@ -40,11 +38,11 @@
         <dl class="kv">
           <div><dt>用户编号</dt><dd>{{ current.userNo }}</dd></div>
           <div><dt>手机号</dt><dd>{{ current.mobile }}</dd></div>
-          <div><dt>注册来源</dt><dd>{{ current.source }}</dd></div>
-          <div><dt>历史订单</dt><dd>{{ current.orderCount }} 单</dd></div>
-          <div><dt>售后次数</dt><dd>{{ current.afsCount }} 次</dd></div>
-          <div><dt>风险标签</dt><dd><BTag :text="userRiskMap[current.risk].text" :type="userRiskMap[current.risk].type" /></dd></div>
-          <div><dt>账号状态</dt><dd><BTag :text="userStatusMap[current.status].text" :type="userStatusMap[current.status].type" /></dd></div>
+          <div><dt>默认城市</dt><dd>{{ current.defaultCityId || '-' }}</dd></div>
+          <div><dt>默认自提点</dt><dd>{{ current.defaultStationId || '-' }}</dd></div>
+          <div><dt>会员等级</dt><dd>{{ current.memberLevel ?? '-' }}</dd></div>
+          <div><dt>风险等级</dt><dd><BTag :text="riskMeta(current.riskLevel).text" :type="riskMeta(current.riskLevel).type" /></dd></div>
+          <div><dt>账号状态</dt><dd><BTag :text="statusMeta(current.status).text" :type="statusMeta(current.status).type" /></dd></div>
         </dl>
         <p class="note"><BIcon name="Info" :size="13" /> 第一版不展示积分、优惠券等资产信息</p>
       </div>
@@ -53,26 +51,36 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
+import { onMounted, ref } from 'vue';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { users, userRiskMap, userStatusMap, type UserRow } from '@/mock/user';
+import { pageAdminUsers, type AdminUserDTO } from '@/api/management';
 
-const kw = ref(''); const risk = ref(''); const status = ref('');
-const drawerVisible = ref(false); const current = ref<UserRow>();
+const kw = ref(''); const risk = ref<number | ''>(''); const status = ref<number | ''>('');
+const drawerVisible = ref(false); const current = ref<AdminUserDTO>();
+const rows = ref<AdminUserDTO[]>([]); const total = ref(0); const loading = ref(false);
+const pageNum = ref(1); const pageSize = 20;
+const userRiskMap = { 0: { text: '正常', type: 'ok' }, 1: { text: '关注', type: 'warn' }, 2: { text: '高风险', type: 'danger' } } as const;
+const userStatusMap = { 1: { text: '正常', type: 'ok' }, 2: { text: '禁用', type: 'danger' }, 3: { text: '注销', type: 'pri' } } as const;
+function riskMeta(value: number) { return userRiskMap[value as keyof typeof userRiskMap] || { text: String(value), type: 'pri' as const }; }
+function statusMeta(value: number) { return userStatusMap[value as keyof typeof userStatusMap] || { text: String(value), type: 'pri' as const }; }
 
-const rows = computed(() => users.filter((u) =>
-    (!kw.value || u.nickname.includes(kw.value) || u.mobile.includes(kw.value)) &&
-    (!risk.value || u.risk === risk.value) &&
-    (!status.value || u.status === status.value)));
-
-function reset() { kw.value = risk.value = status.value = ''; }
-function openDetail(row: UserRow) { current.value = row; drawerVisible.value = true; }
-function mark(row: UserRow) { ElMessage.success(`已更新「${row.nickname}」风险标记（示例）`); }
-function toggle(row: UserRow, label: string) {
-    ElMessageBox.confirm(`确认${label}用户「${row.nickname}」？`, `${label}确认`, { type: 'warning' })
-        .then(() => ElMessage.success(`已${label}（示例）`)).catch(() => {});
+async function load() {
+    loading.value = true;
+    try {
+        const result = await pageAdminUsers({ pageNum: pageNum.value, pageSize, keyword: kw.value, riskLevel: risk.value, status: status.value });
+        rows.value = result.list;
+        total.value = result.total;
+    } catch {
+        rows.value = [];
+        total.value = 0;
+        ElMessage.error('用户列表加载失败');
+    } finally { loading.value = false; }
 }
+function query() { pageNum.value = 1; load(); }
+function reset() { kw.value = ''; risk.value = ''; status.value = ''; query(); }
+function openDetail(row: AdminUserDTO) { current.value = row; drawerVisible.value = true; }
+onMounted(load);
 </script>
 
 <style scoped lang="scss">

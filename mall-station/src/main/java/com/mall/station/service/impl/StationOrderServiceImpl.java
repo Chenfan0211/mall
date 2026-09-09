@@ -1,10 +1,9 @@
 package com.mall.station.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.mall.api.operation.command.OperationExceptionCommand;
 import com.mall.api.operation.dto.ExceptionRecordDTO;
 import com.mall.api.station.dto.StationWorkbenchDTO;
-import com.mall.api.station.vo.StationArrivalConfirmVO;
 import com.mall.api.station.vo.StationDeliveryQueryVO;
 import com.mall.api.station.vo.StationExceptionSubmitVO;
 import com.mall.api.station.vo.StationOrderQueryVO;
@@ -18,6 +17,8 @@ import com.mall.api.wms.dto.ReturnHandoverDTO;
 import com.mall.common.exception.BusinessException;
 import com.mall.common.page.PageResult;
 import com.mall.common.result.CommonErrorCode;
+import com.mall.common.security.CurrentUser;
+import com.mall.common.security.DataScopeContext;
 import com.mall.station.convert.StationConvert;
 import com.mall.station.entity.FinAccount;
 import com.mall.station.entity.FinCommissionDetail;
@@ -25,7 +26,6 @@ import com.mall.station.entity.MsgRecord;
 import com.mall.station.entity.OpExceptionRecord;
 import com.mall.station.entity.OrdOrder;
 import com.mall.station.entity.OrdOrderItem;
-import com.mall.station.entity.OrdOrderStatusLog;
 import com.mall.station.entity.UsrStationLeader;
 import com.mall.station.entity.WmsDeliveryOrder;
 import com.mall.station.entity.WmsDeliveryStation;
@@ -36,12 +36,14 @@ import com.mall.station.mapper.MsgRecordMapper;
 import com.mall.station.mapper.OpExceptionRecordMapper;
 import com.mall.station.mapper.OrdOrderItemMapper;
 import com.mall.station.mapper.OrdOrderMapper;
-import com.mall.station.mapper.OrdOrderStatusLogMapper;
 import com.mall.station.mapper.UsrStationLeaderMapper;
 import com.mall.station.mapper.WmsDeliveryOrderMapper;
 import com.mall.station.mapper.WmsDeliveryStationMapper;
 import com.mall.station.mapper.WmsReturnHandoverMapper;
 import com.mall.station.service.StationOrderService;
+import com.mall.station.service.TradeDeliveryConfirmationGateway;
+import com.mall.api.trade.vo.OrderDeliveryConfirmCommandVO;
+import com.mall.api.trade.dto.OrderDeliveryConfirmResultDTO;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -62,13 +64,9 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
     private static final Long DELIVERY_ARRIVED = 20L;
     private static final Long DELIVERY_COMPLETED = 30L;
     private static final Long DELIVERY_UNABLE = 40L;
-    private static final Long TRADE_COMPLETED = 50L;
-    private static final Long STATUS_LINE_FULFILL = 3L;
     private static final Long OPERATOR_ROLE_WORKBENCH = 5L;
     private static final Long EXCEPTION_WAIT = 10L;
     private static final Long EXCEPTION_DOING = 20L;
-    private static final Long EXCEPTION_TYPE_SHORTAGE = 10L;
-    private static final Long EXCEPTION_PRIORITY_NORMAL = 2L;
     private static final Long ACCOUNT_SUBJECT_STATION = 2L;
     private static final Long ACCOUNT_SUBJECT_LEADER = 3L;
     private static final Long COMMISSION_SUBJECT_STATION = 1L;
@@ -81,41 +79,44 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
 
     private final OrdOrderMapper orderMapper;
     private final OrdOrderItemMapper orderItemMapper;
+    private final TradeDeliveryConfirmationGateway deliveryConfirmationGateway;
     private final WmsDeliveryOrderMapper deliveryOrderMapper;
     private final WmsDeliveryStationMapper deliveryStationMapper;
     private final WmsReturnHandoverMapper returnHandoverMapper;
     private final OpExceptionRecordMapper exceptionRecordMapper;
+    private final OperationExceptionCommand operationExceptionCommand;
     private final FinAccountMapper accountMapper;
     private final FinCommissionDetailMapper commissionDetailMapper;
     private final MsgRecordMapper msgRecordMapper;
     private final UsrStationLeaderMapper stationLeaderMapper;
-    private final OrdOrderStatusLogMapper orderStatusLogMapper;
     private final StationConvert stationConvert;
 
     public StationOrderServiceImpl(
             final OrdOrderMapper orderMapper,
             final OrdOrderItemMapper orderItemMapper,
+            final TradeDeliveryConfirmationGateway deliveryConfirmationGateway,
             final WmsDeliveryOrderMapper deliveryOrderMapper,
             final WmsDeliveryStationMapper deliveryStationMapper,
             final WmsReturnHandoverMapper returnHandoverMapper,
             final OpExceptionRecordMapper exceptionRecordMapper,
+            final OperationExceptionCommand operationExceptionCommand,
             final FinAccountMapper accountMapper,
             final FinCommissionDetailMapper commissionDetailMapper,
             final MsgRecordMapper msgRecordMapper,
             final UsrStationLeaderMapper stationLeaderMapper,
-            final OrdOrderStatusLogMapper orderStatusLogMapper,
             final StationConvert stationConvert) {
         this.orderMapper = orderMapper;
         this.orderItemMapper = orderItemMapper;
+        this.deliveryConfirmationGateway = deliveryConfirmationGateway;
         this.deliveryOrderMapper = deliveryOrderMapper;
         this.deliveryStationMapper = deliveryStationMapper;
         this.returnHandoverMapper = returnHandoverMapper;
         this.exceptionRecordMapper = exceptionRecordMapper;
+        this.operationExceptionCommand = operationExceptionCommand;
         this.accountMapper = accountMapper;
         this.commissionDetailMapper = commissionDetailMapper;
         this.msgRecordMapper = msgRecordMapper;
         this.stationLeaderMapper = stationLeaderMapper;
-        this.orderStatusLogMapper = orderStatusLogMapper;
         this.stationConvert = stationConvert;
     }
 
@@ -187,58 +188,16 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
 
     @Override
     @Transactional
-    public OrderItemDTO confirmPickup(final Long id, final StationPickupConfirmVO request) {
-        if (id == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单商品ID不能为空");
-        }
-        final OrdOrderItem item = orderItemMapper.selectById(id);
-        if (item == null) {
-            throw new BusinessException(CommonErrorCode.NOT_FOUND, "订单商品不存在");
-        }
-        if (Objects.equals(item.getFulfillStatus(), FULFILL_PICKED)) {
-            return stationConvert.toOrderItemDTO(item);
-        }
-        ensureStationArrived(item);
-        if (!Objects.equals(item.getFulfillStatus(), FULFILL_WAIT_PICKUP)) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "只有待自提订单商品才能核销");
-        }
-        final Long maxPickableQty = safeQty(item.getQty()) - safeQty(item.getRefundedQty());
-        final Long beforePickedQty = safeQty(item.getPickedQty());
-        final Long requestPickedQty = resolvePickupQty(request, maxPickableQty, beforePickedQty);
-        final Long afterPickedQty = beforePickedQty + requestPickedQty;
-        if (afterPickedQty > maxPickableQty) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "核销数量不能超过可提货数量");
-        }
-        final LocalDateTime now = LocalDateTime.now();
-        final Long beforeStatus = item.getFulfillStatus();
-        item.setPickedQty(afterPickedQty);
-        if (afterPickedQty.equals(maxPickableQty)) {
-            item.setFulfillStatus(FULFILL_PICKED);
-        }
-        prepareUpdate(item, now);
-        orderItemMapper.updateById(item);
-        if (!Objects.equals(beforeStatus, item.getFulfillStatus())) {
-            insertStatusLog(item, beforeStatus, request == null ? null : request.getOperatorId(),
-                    request == null ? null : request.getRemark(), now);
-            syncOrderPickedIfComplete(item.getOrderId(), now, request == null ? null : request.getOperatorId());
-        }
-        return stationConvert.toOrderItemDTO(item);
-    }
-
-    @Override
-    @Transactional
     public OrderItemDTO confirmPickup(final Long orderId, final Long itemId, final StationPickupConfirmVO request) {
-        if (orderId == null || itemId == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单和商品ID不能为空");
-        }
-        final OrdOrderItem item = orderItemMapper.selectById(itemId);
-        if (item == null) {
-            throw new BusinessException(CommonErrorCode.NOT_FOUND, "订单商品不存在");
-        }
-        if (!Objects.equals(orderId, item.getOrderId())) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "订单商品不属于当前订单");
-        }
-        return confirmPickup(itemId, request);
+        if (itemId == null || request == null || request.getDeliveryStationId() == null || request.getPickedQty() == null
+                || !StringUtils.hasText(request.getIdempotentKey())) throw new BusinessException(CommonErrorCode.PARAM_ERROR, "订单商品、配送批次、核销数量和幂等键不能为空");
+        final OrderDeliveryConfirmCommandVO command = new OrderDeliveryConfirmCommandVO();
+        command.setOrderId(orderId); command.setOrderItemId(itemId); command.setDeliveryStationId(request.getDeliveryStationId()); command.setQty(request.getPickedQty());
+        command.setSourceType(OrderDeliveryConfirmCommandVO.SOURCE_STATION); command.setIdempotentKey(request.getIdempotentKey()); command.setRemark(request.getRemark());
+        final OrderDeliveryConfirmCommandVO.OperatorContext context = new OrderDeliveryConfirmCommandVO.OperatorContext(); context.setOperatorId(CurrentUser.requireAccountId()); context.setOperatorType(OPERATOR_ROLE_WORKBENCH);
+        final DataScopeContext.DataScope scope = DataScopeContext.get(); if (scope != null) { context.setStationIds(scope.getStationIds()); context.setAllPlatform(scope.isAllPlatform()); } command.setOperatorContext(context);
+        final OrderDeliveryConfirmResultDTO result = deliveryConfirmationGateway.confirm(command, context.getOperatorId());
+        final OrderItemDTO dto = new OrderItemDTO(); dto.setId(result.getOrderItemId()); dto.setOrderId(result.getOrderId()); dto.setPickedQty(result.getPickedQty()); dto.setFulfillStatus(result.getOrderItemFulfillStatus()); return dto;
     }
 
     @Override
@@ -280,34 +239,6 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
     }
 
     @Override
-    @Transactional
-    public DeliveryStationDTO confirmArrival(final Long id, final StationArrivalConfirmVO request) {
-        if (id == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "配送自提点ID不能为空");
-        }
-        final WmsDeliveryStation station = deliveryStationMapper.selectById(id);
-        if (station == null) {
-            throw new BusinessException(CommonErrorCode.NOT_FOUND, "配送自提点不存在");
-        }
-        if (Objects.equals(station.getStatus(), DELIVERY_COMPLETED)) {
-            return stationConvert.toDeliveryStationDTO(station);
-        }
-        if (!Objects.equals(station.getStatus(), DELIVERY_ARRIVED)) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "只有已到达自提点才能确认交接完成");
-        }
-        final LocalDateTime now = LocalDateTime.now();
-        station.setStatus(DELIVERY_COMPLETED);
-        station.setCompleteTime(now);
-        if (request != null && StringUtils.hasText(request.getRemark())) {
-            station.setRemark(request.getRemark());
-        }
-        prepareUpdate(station, now);
-        deliveryStationMapper.updateById(station);
-        syncDeliveryOrderCompleteIfAllStationsDone(station.getDeliveryId(), now);
-        return stationConvert.toDeliveryStationDTO(station);
-    }
-
-    @Override
     public PageResult<ReturnHandoverDTO> pageReturnHandovers(final StationDeliveryQueryVO query) {
         final StationDeliveryQueryVO safeQuery = query == null ? new StationDeliveryQueryVO() : query;
         final LambdaQueryWrapper<WmsReturnHandover> wrapper = new LambdaQueryWrapper<WmsReturnHandover>()
@@ -342,40 +273,8 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
     }
 
     @Override
-    @Transactional
     public ExceptionRecordDTO submitException(final StationExceptionSubmitVO request) {
-        if (request == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "异常提交参数不能为空");
-        }
-        if (request.getStationId() == null && request.getLeaderId() == null) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "自提点或团长不能为空");
-        }
-        if (CollectionUtils.isEmpty(request.getItems())) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "异常明细不能为空");
-        }
-        final List<StationExceptionSubmitVO.Item> validItems = request.getItems().stream()
-                .filter(item -> item != null && item.getQty() != null && item.getQty() > 0)
-                .toList();
-        if (validItems.isEmpty()) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "异常数量必须大于0");
-        }
-        final long totalQty = validItems.stream().mapToLong(StationExceptionSubmitVO.Item::getQty).sum();
-        final LocalDateTime now = LocalDateTime.now();
-        final OpExceptionRecord record = new OpExceptionRecord();
-        record.setExceptionNo("EX" + IdWorker.getIdStr());
-        record.setExceptionType(EXCEPTION_TYPE_SHORTAGE);
-        record.setPriority(EXCEPTION_PRIORITY_NORMAL);
-        record.setSourceModule("role-workbench-h5");
-        record.setSourceBizType("station:exception");
-        record.setSourceBizNo(resolveExceptionSourceBizNo(request, validItems));
-        record.setStationId(request.getStationId());
-        record.setOwnerAccountId(request.getLeaderId());
-        record.setStatus(EXCEPTION_WAIT);
-        record.setTitle(buildExceptionTitle(request, totalQty));
-        record.setDescription(buildExceptionDescription(request, validItems, totalQty));
-        prepareCreate(record, IdWorker.getId(), now);
-        exceptionRecordMapper.insert(record);
-        return stationConvert.toExceptionRecordDTO(record);
+        return operationExceptionCommand.reportStationException(request);
     }
 
     private Long countOrderItems(
@@ -499,152 +398,4 @@ public class StationOrderServiceImpl extends StationReadSupport implements Stati
                 .toList();
     }
 
-    private Long safeQty(final Long qty) {
-        return qty == null ? 0L : qty;
-    }
-
-    private String resolveExceptionSourceBizNo(
-            final StationExceptionSubmitVO request,
-            final List<StationExceptionSubmitVO.Item> validItems) {
-        if (request.getSkuId() != null) {
-            return "SKU#" + request.getSkuId();
-        }
-        if (request.getProductId() != null) {
-            return "PRODUCT#" + request.getProductId();
-        }
-        return validItems.get(0).getOrderNo() == null ? "ORDER_ITEM#" + validItems.get(0).getOrderItemId()
-                : validItems.get(0).getOrderNo();
-    }
-
-    private String buildExceptionTitle(final StationExceptionSubmitVO request, final long totalQty) {
-        final String productName = StringUtils.hasText(request.getProductName()) ? request.getProductName() : "配送商品";
-        final String skuName = StringUtils.hasText(request.getSkuName()) ? request.getSkuName() : "";
-        final String spec = StringUtils.hasText(skuName) ? " · " + skuName : "";
-        final String type = StringUtils.hasText(request.getExceptionType()) ? request.getExceptionType() : "少件";
-        return productName + spec + " " + type + totalQty + "件";
-    }
-
-    private String buildExceptionDescription(
-            final StationExceptionSubmitVO request,
-            final List<StationExceptionSubmitVO.Item> validItems,
-            final long totalQty) {
-        final String detail = validItems.stream()
-                .map(item -> {
-                    final String orderNo = StringUtils.hasText(item.getOrderNo()) ? item.getOrderNo()
-                            : "订单商品#" + item.getOrderItemId();
-                    return orderNo + "：" + item.getQty() + "件";
-                })
-                .collect(Collectors.joining("；"));
-        final String type = StringUtils.hasText(request.getExceptionType()) ? request.getExceptionType() : "少件";
-        return "角色工作台上报" + type + "，合计" + totalQty + "件。明细：" + detail;
-    }
-
-    private Long resolvePickupQty(
-            final StationPickupConfirmVO request,
-            final Long maxPickableQty,
-            final Long beforePickedQty) {
-        final Long remainQty = maxPickableQty - beforePickedQty;
-        if (remainQty <= 0L) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "订单商品已无可核销数量");
-        }
-        if (request == null || request.getPickedQty() == null) {
-            return remainQty;
-        }
-        if (request.getPickedQty() <= 0L) {
-            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "核销数量必须大于0");
-        }
-        return request.getPickedQty();
-    }
-
-    private void ensureStationArrived(final OrdOrderItem item) {
-        if (item.getStationId() == null) {
-            return;
-        }
-        final long arrived = deliveryStationMapper.selectCount(new LambdaQueryWrapper<WmsDeliveryStation>()
-                .eq(WmsDeliveryStation::getStationId, item.getStationId())
-                .in(WmsDeliveryStation::getStatus, List.of(DELIVERY_ARRIVED, DELIVERY_COMPLETED)));
-        if (arrived <= 0L) {
-            throw new BusinessException(CommonErrorCode.CONFLICT, "配送尚未到达自提点，不能核销");
-        }
-    }
-
-    private void insertStatusLog(
-            final OrdOrderItem item,
-            final Long beforeStatus,
-            final Long operatorId,
-            final String remark,
-            final LocalDateTime now) {
-        final OrdOrderStatusLog log = new OrdOrderStatusLog();
-        prepareCreate(log, IdWorker.getId(), now);
-        log.setOrderId(item.getOrderId());
-        log.setOrderItemId(item.getId());
-        log.setStatusLine(STATUS_LINE_FULFILL);
-        log.setBeforeStatus(beforeStatus);
-        log.setAfterStatus(item.getFulfillStatus());
-        log.setChangeReason(StringUtils.hasText(remark) ? remark : "角色工作台自提核销");
-        log.setOperatorType(OPERATOR_ROLE_WORKBENCH);
-        log.setOperatorId(operatorId);
-        orderStatusLogMapper.insert(log);
-    }
-
-    private void syncOrderPickedIfComplete(final Long orderId, final LocalDateTime now, final Long operatorId) {
-        if (orderId == null) {
-            return;
-        }
-        final List<OrdOrderItem> items = orderItemMapper.selectList(new LambdaQueryWrapper<OrdOrderItem>()
-                .eq(OrdOrderItem::getOrderId, orderId));
-        if (items.isEmpty() || items.stream().anyMatch(item -> !Objects.equals(item.getFulfillStatus(),
-                FULFILL_PICKED))) {
-            return;
-        }
-        final OrdOrder order = orderMapper.selectById(orderId);
-        if (order == null || Objects.equals(order.getFulfillStatus(), FULFILL_PICKED)) {
-            return;
-        }
-        final Long beforeStatus = order.getFulfillStatus();
-        order.setFulfillStatus(FULFILL_PICKED);
-        order.setTradeStatus(TRADE_COMPLETED);
-        order.setCompleteTime(now);
-        prepareUpdate(order, now);
-        orderMapper.updateById(order);
-        insertOrderStatusLog(order, beforeStatus, operatorId, now);
-    }
-
-    private void insertOrderStatusLog(
-            final OrdOrder order,
-            final Long beforeStatus,
-            final Long operatorId,
-            final LocalDateTime now) {
-        final OrdOrderStatusLog log = new OrdOrderStatusLog();
-        prepareCreate(log, IdWorker.getId(), now);
-        log.setOrderId(order.getId());
-        log.setOrderItemId(null);
-        log.setStatusLine(STATUS_LINE_FULFILL);
-        log.setBeforeStatus(beforeStatus);
-        log.setAfterStatus(order.getFulfillStatus());
-        log.setChangeReason("角色工作台订单全部核销完成");
-        log.setOperatorType(OPERATOR_ROLE_WORKBENCH);
-        log.setOperatorId(operatorId);
-        orderStatusLogMapper.insert(log);
-    }
-
-    private void syncDeliveryOrderCompleteIfAllStationsDone(final Long deliveryId, final LocalDateTime now) {
-        if (deliveryId == null) {
-            return;
-        }
-        final List<WmsDeliveryStation> stations = deliveryStationMapper.selectList(
-                new LambdaQueryWrapper<WmsDeliveryStation>().eq(WmsDeliveryStation::getDeliveryId, deliveryId));
-        if (stations.isEmpty() || stations.stream().anyMatch(station -> !Objects.equals(station.getStatus(),
-                DELIVERY_COMPLETED) && !Objects.equals(station.getStatus(), DELIVERY_UNABLE))) {
-            return;
-        }
-        final WmsDeliveryOrder order = deliveryOrderMapper.selectById(deliveryId);
-        if (order == null || Objects.equals(order.getStatus(), DELIVERY_COMPLETED)) {
-            return;
-        }
-        order.setStatus(DELIVERY_COMPLETED);
-        order.setCompleteTime(now);
-        prepareUpdate(order, now);
-        deliveryOrderMapper.updateById(order);
-    }
 }

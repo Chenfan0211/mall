@@ -2,26 +2,26 @@
   <view class="service-page shop-page" data-m-page="receivers">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>提货人信息</b>
-        <span>{{ receivers.length }}条</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">提货人信息</b>
+        <span class="uni-inline-text">{{ receivers.length }}条</span>
       </view>
     </view>
 
     <view class="service-list">
       <view class="receiver-add-card">
         <view>
-          <b>新增提货人</b>
-          <span>填写姓名和手机号。</span>
+          <b class="uni-inline-bold">新增提货人</b>
+          <span class="uni-inline-text">填写姓名和手机号。</span>
         </view>
-        <button class="service-action" @click="formVisible = !formVisible">{{ formVisible ? '收起' : '新增' }}</button>
+        <button class="uni-inline-bold service-action" @click="formVisible = !formVisible">{{ formVisible ? '收起' : '新增' }}</button>
       </view>
 
       <view v-if="formVisible" class="service-form-card service-card">
-        <h3>{{ editingId ? '编辑提货人' : '新增提货人' }}</h3>
+        <h3 class="uni-heading-3">{{ editingId ? '编辑提货人' : '新增提货人' }}</h3>
         <input v-model="name" placeholder="提货人姓名" />
         <input v-model="mobile" placeholder="手机号" />
-        <button class="primary" @click="saveReceiver">{{ editingId ? '保存修改' : '保存提货人' }}</button>
+        <button class="uni-inline-bold primary" @click="saveReceiver">{{ editingId ? '保存修改' : '保存提货人' }}</button>
       </view>
 
       <view
@@ -31,18 +31,18 @@
         :class="{ default: item.defaultFlag === 1 }"
       >
         <view>
-          <b>{{ item.pickupName }} {{ item.pickupMobile }}</b>
-          <span>手机号 {{ item.pickupMobile }}<br />{{ item.defaultFlag === 1 ? '结算页默认使用' : '备用提货人' }}</span>
+          <b class="uni-inline-bold">{{ item.pickupName }} {{ item.pickupMobile }}</b>
+          <span class="uni-inline-text">手机号 {{ item.pickupMobile }}<br />{{ item.defaultFlag === 1 ? '结算页默认使用' : '备用提货人' }}</span>
           <view class="receiver-tags">
-            <em v-if="item.defaultFlag === 1">默认</em>
+            <em class="uni-inline-emphasis" v-if="item.defaultFlag === 1">默认</em>
           </view>
         </view>
         <view class="receiver-actions">
-          <button class="service-action" :class="{ used: item.defaultFlag === 1 }" @click="makeDefault(item.id)">
+          <button class="uni-inline-bold service-action" :class="{ used: item.defaultFlag === 1 }" @click="makeDefault(item.id)">
             {{ item.defaultFlag === 1 ? '默认' : '设默认' }}
           </button>
-          <button class="service-action" @click="editReceiver(item)">编辑</button>
-          <button class="service-action danger" @click="askRemove(item.id)">删除</button>
+          <button class="uni-inline-bold service-action" @click="editReceiver(item)">编辑</button>
+          <button class="uni-inline-bold service-action danger" @click="askRemove(item.id)">删除</button>
         </view>
       </view>
 
@@ -103,7 +103,7 @@ const sortedReceivers = computed(() => [...receivers.value].sort((left, right) =
 async function loadData() {
     loading.value = true;
     try {
-        const page = await pageReceivers({ pageNum: 1, pageSize: 50, userId: state.user.id, status: 1 }, { silent: true });
+        const page = await pageReceivers({ pageNum: 1, pageSize: 50, status: 1 }, { silent: true });
         receivers.value = page?.list || [];
         state.receivers = receivers.value.map((item) => ({
             id: item.id,
@@ -125,7 +125,6 @@ async function saveReceiver() {
         return;
     }
     const payload = {
-        userId: state.user.id,
         pickupName: name.value.trim(),
         pickupMobile: mobile.value.trim(),
         defaultFlag: receivers.value.length === 0 ? 1 : 0
@@ -151,7 +150,7 @@ async function saveReceiver() {
 
 async function makeDefault(id: number) {
     try {
-        await setDefaultReceiverApi(id, { userId: state.user.id });
+        await setDefaultReceiverApi(id, {});
         showUserToast('默认提货人已更新');
         await loadData();
     } catch (error) {
@@ -174,7 +173,7 @@ function askRemove(id: number) {
 
 async function removeCurrent() {
     try {
-        await deleteReceiverApi(removeDialog.id, { userId: state.user.id });
+        await deleteReceiverApi(removeDialog.id, {});
         showUserToast('提货人已删除');
         await loadData();
     } catch (error) {

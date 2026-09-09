@@ -254,16 +254,24 @@ const filteredDriverOrders = computed(() => {
 
 async function loadData() {
     const role = getCurrentRole();
-    const dashboard = await loadWarehouseDashboard(role);
-    profile.value = dashboard.profile;
+    operations.value = [];
+    driverOrders.value = [];
+    tasks.value = [];
+    stats.value = [];
     if ((recordMode.value === 'receive' && role !== 'receiver') || (recordMode.value === 'pick' && role !== 'picker')) {
         recordMode.value = 'profile';
     }
     uni.setNavigationBarTitle({ title: role === 'driver' ? '作业统计' : pageTitle.value });
-    operations.value = dashboard.operations.slice(0, 6);
-    driverOrders.value = dashboard.driverOrders;
-    tasks.value = dashboard.tasks;
-    stats.value = role === 'driver' ? buildDriverStats(dashboard) : buildRoleStats(dashboard);
+    try {
+        const dashboard = await loadWarehouseDashboard(role);
+        profile.value = dashboard.profile;
+        operations.value = dashboard.operations.slice(0, 6);
+        driverOrders.value = dashboard.driverOrders;
+        tasks.value = dashboard.tasks;
+        stats.value = role === 'driver' ? buildDriverStats(dashboard) : buildRoleStats(dashboard);
+    } catch (error) {
+        console.error('[warehouse-h5] 我的页面加载失败', error);
+    }
 }
 
 function buildRoleStats(dashboard: WarehouseDashboard): WorkMetric[] {

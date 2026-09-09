@@ -6,7 +6,15 @@ import java.util.List;
 
 public class LoginTokenDTO implements Serializable {
 
+    private String tokenUse;
+    private String jti;
+    private String sessionId;
+    private String environmentMode;
+    private Long iat;
+    private Long exp;
     private Long accountId;
+    private Long subjectType;
+    private Long subjectId;
     private String username;
     private String portalCode;
     private List<String> authorities = new ArrayList<>();
@@ -18,9 +26,52 @@ public class LoginTokenDTO implements Serializable {
     private List<Long> driverIds = new ArrayList<>();
     private List<Long> leaderIds = new ArrayList<>();
 
+    public String getTokenUse() {
+        return tokenUse;
+    }
+
+    public void setTokenUse(final String tokenUse) {
+        this.tokenUse = tokenUse;
+    }
+
+    public String getJti() {
+        return jti;
+    }
+
+    public void setJti(final String jti) {
+        this.jti = jti;
+    }
+
+    public String getSessionId() { return sessionId; }
+    public void setSessionId(final String sessionId) { this.sessionId = sessionId; }
+
+    public String getEnvironmentMode() { return environmentMode; }
+    public void setEnvironmentMode(final String environmentMode) { this.environmentMode = environmentMode; }
+
+    public Long getIat() {
+        return iat;
+    }
+
+    public void setIat(final Long iat) {
+        this.iat = iat;
+    }
+
+    public Long getExp() {
+        return exp;
+    }
+
+    public void setExp(final Long exp) {
+        this.exp = exp;
+    }
+
     public Long getAccountId() {
         return accountId;
     }
+
+    public Long getSubjectType() { return subjectType; }
+    public void setSubjectType(final Long subjectType) { this.subjectType = subjectType; }
+    public Long getSubjectId() { return subjectId; }
+    public void setSubjectId(final Long subjectId) { this.subjectId = subjectId; }
 
     public void setAccountId(final Long accountId) {
         this.accountId = accountId;

@@ -26,13 +26,6 @@
         </el-table-column>
         <el-table-column prop="receiveTime" label="收货时间" width="130" />
         <el-table-column label="状态" width="120"><template #default="{ row }"><BTag :text="inboundStatusMap[row.status].text" :type="inboundStatusMap[row.status].type" /></template></el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <span v-if="row.status === 'wait_receive' || row.status === 'receiving'" class="lnk" @click="receive(row)">收货回执</span>
-            <span v-if="row.status === 'diff'" class="lnk lnk--danger" @click="confirmDiff(row)">确认差异</span>
-            <span class="lnk" @click="msg('明细 ' + row.inboundNo)">明细</span>
-          </template>
-        </el-table-column>
       </el-table>
     </div>
   </section>
@@ -40,9 +33,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { inboundRows, inboundStatusMap, type InboundRow } from '@/mock/wms';
+import { inboundRows, inboundStatusMap } from '@/data/wms';
 
 const kw = ref(''); const status = ref('');
 const rows = computed(() => inboundRows.filter((r) =>
@@ -50,20 +42,6 @@ const rows = computed(() => inboundRows.filter((r) =>
     (!status.value || r.status === status.value)));
 
 function reset() { kw.value = status.value = ''; }
-function receive(row: InboundRow) {
-    ElMessageBox.prompt(`录入「${row.skuName}」实收数量（应收 ${row.planQty}）`, '收货回执', {
-        inputValue: String(row.planQty), inputPattern: /^\d+$/, inputErrorMessage: '请输入数字'
-    }).then(({ value }) => {
-        const n = Number(value);
-        if (n === row.planQty) ElMessage.success('收货完成，已入库（示例）');
-        else ElMessage.warning(`实收 ${n} 与应收 ${row.planQty} 不一致，转差异待确认（示例）`);
-    }).catch(() => {});
-}
-function confirmDiff(row: InboundRow) {
-    ElMessageBox.confirm(`「${row.inboundNo}」实收 ${row.receiveQty} / 应收 ${row.planQty}，差异 ${row.planQty - row.receiveQty}。确认按实收入库并记差异？差异将同步供应商送货单核对。`, '确认差异收货', { type: 'warning' })
-        .then(() => ElMessage.success('已确认差异并按实收入库（示例）')).catch(() => {});
-}
-function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 </script>
 
 <style scoped lang="scss">
@@ -72,5 +50,7 @@ function msg(label: string) { ElMessage.info(`${label}（示例）`); }
 .diff { color: var(--b1-danger); font-weight: 650; }
 .lnk { margin-right: 12px; font-size: 13px; font-weight: 500; color: var(--b1-pri); cursor: pointer; }
 .lnk--danger { color: var(--b1-danger); }
+.muted { margin-right: 12px; font-size: 13px; color: var(--b1-muted); }
+.danger-muted { color: var(--b1-danger); }
 .lnk:hover { text-decoration: underline; }
 </style>

@@ -2,6 +2,8 @@ package com.mall.station.controller;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,7 +19,9 @@ import com.mall.api.wms.dto.DeliveryStationDTO;
 import com.mall.common.page.PageResult;
 import com.mall.common.web.GlobalExceptionHandler;
 import com.mall.station.service.StationOrderService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,14 +31,20 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.mockito.ArgumentCaptor;
 
 @WebMvcTest(StationOrderController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
+@ActiveProfiles("sandbox")
 class StationOrderControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @MockBean
     private StationOrderService stationOrderService;
@@ -80,43 +90,59 @@ class StationOrderControllerTest {
     }
 
     @Test
-    void confirmPickup_success() throws Exception {
+    void confirmPickupByOrder_ignoresClientSuppliedOperatorId() throws Exception {
         final OrderItemDTO itemDTO = new OrderItemDTO();
         itemDTO.setId(762005L);
         itemDTO.setFulfillStatus(70L);
-        when(stationOrderService.confirmPickup(eq(762005L), any())).thenReturn(itemDTO);
+        when(stationOrderService.confirmPickup(eq(761005L), eq(762005L), any())).thenReturn(itemDTO);
 
-        mockMvc.perform(post("/api/station/workbench/order-items/762005/pickup-confirm")
+        mockMvc.perform(post("/api/station/orders/761005/items/762005/pickup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"pickedQty\":1,\"operatorId\":700012}")
-                        .with(user("tester").authorities(() -> "station:order:pickup-confirm")))
+                        .content("{\"pickedQty\":1,\"operatorId\":999999,\"deliveryStationId\":786102,\"idempotentKey\":\"PICKUP-762005\"}")
+                        .with(user("tester").authorities(() -> "station:order:pickup")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.fulfillStatus").value("70"));
+
+        final ArgumentCaptor<com.mall.api.station.vo.StationPickupConfirmVO> request =
+                ArgumentCaptor.forClass(com.mall.api.station.vo.StationPickupConfirmVO.class);
+        verify(stationOrderService).confirmPickup(eq(761005L), eq(762005L), request.capture());
+        final Map<?, ?> boundFields = objectMapper.convertValue(request.getValue(), Map.class);
+        assertFalse(boundFields.containsKey("operatorId"), "公开核销请求不得暴露客户端 operatorId");
     }
 
     @Test
-    void confirmArrival_success() throws Exception {
-        final DeliveryStationDTO stationDTO = new DeliveryStationDTO();
-        stationDTO.setId(786102L);
-        stationDTO.setStatus(30L);
-        when(stationOrderService.confirmArrival(eq(786102L), any())).thenReturn(stationDTO);
-
-        mockMvc.perform(post("/api/station/workbench/delivery-stations/786102/arrival-confirm")
+    void legacyPickupRoute_isNotRegisteredInSandbox() throws Exception {
+        mockMvc.perform(post("/api/station/workbench/order-items/762005/pickup-confirm")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"operatorId\":700012,\"remark\":\"交接完成\"}")
-                        .with(user("tester").authorities(() -> "station:arrival:confirm")))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("0"))
-                .andExpect(jsonPath("$.data.status").value("30"));
+                        .content("{\"pickedQty\":1,\"deliveryStationId\":786102,\"idempotentKey\":\"PICKUP-762005\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void workbenchPickupRoute_isNotRegisteredInSandbox() throws Exception {
+        mockMvc.perform(post("/api/station/workbench/orders/761005/items/762005/pickup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pickedQty\":1,\"deliveryStationId\":786102,\"idempotentKey\":\"PICKUP-762005\"}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
     void confirmPickup_invalidQty_returnParamError() throws Exception {
-        mockMvc.perform(post("/api/station/workbench/order-items/762005/pickup-confirm")
+        mockMvc.perform(post("/api/station/orders/761005/items/762005/pickup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"pickedQty\":0}")
-                        .with(user("tester").authorities(() -> "station:order:pickup-confirm")))
+                        .content("{\"pickedQty\":0,\"deliveryStationId\":786102,\"idempotentKey\":\"PICKUP-762005\"}")
+                        .with(user("tester").authorities(() -> "station:order:pickup")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("400"));
+    }
+
+    @Test
+    void confirmPickupByOrder_requiresDeliveryStationId() throws Exception {
+        mockMvc.perform(post("/api/station/orders/761005/items/762005/pickup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pickedQty\":1,\"operatorId\":700012,\"idempotentKey\":\"PICKUP-762005\"}")
+                        .with(user("tester").authorities(() -> "station:order:pickup")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"));
     }
@@ -132,15 +158,14 @@ class StationOrderControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "stationId":720001,
-                                  "productName":"页面覆盖赣南鲜橙",
-                                  "skuName":"鲜橙3kg装",
-                                  "exceptionType":"少件",
-                                  "totalQty":1,
-                                  "items":[{"orderItemId":762005,"orderId":761005,"orderNo":"ORD_TEST","qty":1}]
+                                  "orderItemId":762005,
+                                  "qty":1,
+                                  "exceptionType":"SHORTAGE",
+                                  "reason":"到货少件",
+                                  "idempotentKey":"EX-762005-1"
                                 }
                                 """)
-                        .with(user("tester").authorities(() -> "station:exception:create")))
+                        .with(user("tester").authorities(() -> "station:exception:report")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("0"))
                 .andExpect(jsonPath("$.data.exceptionNo").value("EX_TEST"));

@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -110,5 +111,18 @@ class CommissionControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("400"))
                 .andExpect(jsonPath("$.message").value("pageSize:每页数量不能超过200"));
+    }
+
+    @Test
+    void internalSplitRecoveryUsesFinanceStateMachine() throws Exception {
+        when(commissionService.retryFailedSplits("JOB-SPLIT-1")).thenReturn(2);
+
+        mockMvc.perform(post("/api/finance/commissions/splits/internal/recover")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"idempotentKey\":\"JOB-SPLIT-1\"}")
+                        .with(user("mall-job").authorities(() -> "finance:split:recover-internal")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("0"))
+                .andExpect(jsonPath("$.data").value(2));
     }
 }

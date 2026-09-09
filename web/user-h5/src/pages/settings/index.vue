@@ -1,38 +1,38 @@
-﻿<template>
+<template>
   <view class="service-page shop-page settings-page" data-m-page="settings">
     <view class="service-head">
       <view class="order-nav">
-        <button class="order-back" @click="goMine">‹</button>
-        <b>设置</b>
-        <span>账号安全</span>
+        <button class="uni-inline-bold order-back" @click="goMine">‹</button>
+        <b class="uni-inline-bold">设置</b>
+        <span class="uni-inline-text">账号安全</span>
       </view>
     </view>
 
     <view class="service-list">
       <view class="settings-card">
         <view>
-          <b>账号信息</b>
-          <span>微信昵称 {{ security?.nickname || state.user.nickname }}<br />手机号 {{ security?.mobile || state.user.mobile }}</span>
+          <b class="uni-inline-bold">账号信息</b>
+          <span class="uni-inline-text">微信昵称 {{ security?.nickname || state.user.nickname }}<br />手机号 {{ security?.mobile || state.user.mobile }}</span>
         </view>
-        <button class="service-action used" @click="goMine">返回</button>
+        <button class="uni-inline-bold service-action used" @click="goMine">返回</button>
       </view>
 
       <view class="settings-card">
         <view>
-          <b>协议与隐私</b>
-          <span>查看用户协议和隐私协议。</span>
+          <b class="uni-inline-bold">协议与隐私</b>
+          <span class="uni-inline-text">查看用户协议和隐私协议。</span>
         </view>
       </view>
 
       <view class="account-cancel-card account-cancel-risk">
         <view>
-          <b>注销账号</b>
-          <span>注销后当前账号将不能继续下单。</span>
+          <b class="uni-inline-bold">注销账号</b>
+          <span class="uni-inline-text">注销后当前账号将不能继续下单。</span>
         </view>
         <view v-if="security && !security.canCancel" class="account-cancel-limit">
-          <b>暂不可注销</b>
-          <span>{{ security.blockReason || '存在未完成订单或处理中售后。' }}</span>
-          <span>未完成订单 {{ security.uncompletedOrderCount }} 单；处理中售后 {{ security.processingAfterSaleCount }} 单。</span>
+          <b class="uni-inline-bold">暂不可注销</b>
+          <span class="uni-inline-text">{{ security.blockReason || '存在未完成订单或处理中售后。' }}</span>
+          <span class="uni-inline-text">未完成订单 {{ security.uncompletedOrderCount }} 单；处理中售后 {{ security.processingAfterSaleCount }} 单。</span>
         </view>
         <button @click="openCancelPanel">申请注销账号</button>
       </view>
@@ -40,16 +40,16 @@
 
     <view v-if="cancelPanelVisible" class="account-cancel-mask" @click="cancelPanelVisible = false">
       <view class="account-cancel-panel" @click.stop>
-        <h3>确认注销账号</h3>
-        <p>当前账号注销后不能继续下单。</p>
+        <h3 class="uni-heading-3">确认注销账号</h3>
+        <p class="uni-paragraph">当前账号注销后不能继续下单。</p>
         <view v-if="security && !security.canCancel" class="account-cancel-limit">
-          <b>暂不可注销</b>
-          <span>{{ security.blockReason || '请先处理未完成订单和售后。' }}</span>
-          <span>未完成订单：{{ security.uncompletedOrderCount }}；处理中售后：{{ security.processingAfterSaleCount }}</span>
+          <b class="uni-inline-bold">暂不可注销</b>
+          <span class="uni-inline-text">{{ security.blockReason || '请先处理未完成订单和售后。' }}</span>
+          <span class="uni-inline-text">未完成订单：{{ security.uncompletedOrderCount }}；处理中售后：{{ security.processingAfterSaleCount }}</span>
         </view>
         <view class="clear-confirm-actions">
           <button @click="cancelPanelVisible = false">再想想</button>
-          <button class="danger" @click="confirmCancelAccount">仍要注销</button>
+          <button class="uni-inline-bold danger" @click="confirmCancelAccount">仍要注销</button>
         </view>
       </view>
     </view>
@@ -72,7 +72,7 @@ const security = ref<UserAccountSecurityDTO | null>(null);
 
 async function loadSecurity() {
     try {
-        security.value = await getAccountSecuritySummary({ userId: state.user.id }, { silent: true });
+        security.value = await getAccountSecuritySummary({}, { silent: true });
     } catch (error) {
         security.value = null;
         console.info('账号安全接口加载失败，页面仅展示当前登录态信息', error);
@@ -85,7 +85,7 @@ function openCancelPanel() {
 
 async function confirmCancelAccount() {
     try {
-        await cancelAccount({ userId: state.user.id });
+        await cancelAccount({});
         cancelPanelVisible.value = false;
         showUserToast('账号已注销');
         logoutUser();
@@ -116,18 +116,18 @@ onMounted(() => {
   box-shadow: 0 16rpx 36rpx rgba(126, 76, 49, 0.08);
 }
 
-.account-cancel-card > view:first-child b,
-.account-cancel-card > view:first-child span {
+.account-cancel-card > view:first-child .uni-inline-bold,
+.account-cancel-card > view:first-child .uni-inline-text {
   display: block;
 }
 
-.account-cancel-card > view:first-child b {
+.account-cancel-card > view:first-child .uni-inline-bold {
   color: #172033;
   font-size: 28rpx;
   font-weight: 900;
 }
 
-.account-cancel-card > view:first-child span {
+.account-cancel-card > view:first-child .uni-inline-text {
   margin-top: 8rpx;
   color: #8c6a58;
   font-size: 26rpx;
@@ -154,12 +154,12 @@ onMounted(() => {
   border-radius: 18rpx;
 }
 
-.account-cancel-limit b {
+.account-cancel-limit .uni-inline-bold {
   color: #b42318;
   font-size: 26rpx;
 }
 
-.account-cancel-limit span {
+.account-cancel-limit .uni-inline-text {
   margin-top: 0;
   color: #9a4636;
   font-size: 26rpx;
@@ -184,18 +184,18 @@ onMounted(() => {
   box-shadow: 0 -24rpx 56rpx rgba(15, 23, 42, 0.24);
 }
 
-.account-cancel-panel h3,
-.account-cancel-panel p {
+.account-cancel-panel .uni-heading-3,
+.account-cancel-panel .uni-paragraph {
   margin: 0;
 }
 
-.account-cancel-panel h3 {
+.account-cancel-panel .uni-heading-3 {
   color: #172033;
   font-size: 34rpx;
   font-weight: 900;
 }
 
-.account-cancel-panel p {
+.account-cancel-panel .uni-paragraph {
   margin-top: 12rpx;
   color: #8c6a58;
   font-size: 26rpx;

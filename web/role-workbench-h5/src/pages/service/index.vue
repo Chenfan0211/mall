@@ -124,7 +124,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { onShow } from '@dcloudio/uni-app';
-import { pageSupplierPurchaseItems, type SupplierPurchaseItemDTO } from '@/api/station';
+import {
+    getStationCapabilities,
+    pageSupplierPurchaseItems,
+    type StationCapabilitiesDTO,
+    type SupplierPurchaseItemDTO
+} from '@/api/station';
 import { currentProfile, currentRole, getRequiredRoleQuery, goPage, type RoleItem } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
@@ -149,9 +154,16 @@ interface ProductRow {
 
 const profile = computed(() => currentProfile.value);
 const roleType = computed(() => currentRole.value);
+const capabilities = ref<StationCapabilitiesDTO>({
+    leaveEnabled: false,
+    withdrawEnabled: false,
+    exceptionEnabled: false,
+    pickupEnabled: false,
+    arrivalConfirmEnabled: false
+});
 const services = computed<RoleItem[]>(() => [
     { title: '收退货协同', page: '/pages/store/index' },
-    { title: '休假设置', page: '/pages/leave/apply' },
+    ...(capabilities.value.leaveEnabled ? [{ title: '休假设置', page: '/pages/leave/apply' }] : []),
     { title: '客户联络', page: '/pages/orders/index' },
     { title: '团点公告', page: '/pages/store/notify-preview' }
 ]);
@@ -247,8 +259,18 @@ const productStats = computed(() => {
 onShow(() => {
     if (roleType.value === 'supplier') {
         loadSupplierProducts();
+    } else {
+        loadStationCapabilities();
     }
 });
+
+async function loadStationCapabilities() {
+    try {
+        capabilities.value = await getStationCapabilities();
+    } catch {
+        capabilities.value.leaveEnabled = false;
+    }
+}
 
 async function loadSupplierProducts() {
     loading.value = true;

@@ -5,9 +5,6 @@ import jakarta.validation.constraints.NotNull;
 
 public class UserPickupPersonVO {
 
-    @NotNull(message = "用户ID不能为空")
-    private Long userId;
-
     @NotBlank(message = "提货人姓名不能为空")
     private String pickupName;
 
@@ -15,14 +12,6 @@ public class UserPickupPersonVO {
     private String pickupMobile;
 
     private Long defaultFlag;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public String getPickupName() {
         return pickupName;

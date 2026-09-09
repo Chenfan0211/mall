@@ -31,7 +31,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { stockFlowRows } from '@/mock/wms';
+import { stockFlowRows } from '@/data/wms';
 
 const kw = ref(''); const type = ref('');
 const typeList = [...new Set(stockFlowRows.map((r) => r.changeType))];

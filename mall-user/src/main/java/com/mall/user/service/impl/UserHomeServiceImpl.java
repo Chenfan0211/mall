@@ -84,14 +84,14 @@ public class UserHomeServiceImpl implements UserHomeService {
     }
 
     @Override
-    public UserHomeDTO getHome(final UserHomeQueryVO query) {
-        if (query == null || query.getUserId() == null) {
+    public UserHomeDTO getHome(final Long userId, final UserHomeQueryVO query) {
+        if (query == null || userId == null) {
             throw new BusinessException(CommonErrorCode.PARAM_ERROR, "用户ID不能为空");
         }
-        final UsrUser user = userMapper.selectById(query.getUserId());
+        final UsrUser user = userMapper.selectById(userId);
         if (user == null) {
             final UserHomeDTO result = new UserHomeDTO();
-            result.setUserId(query.getUserId());
+            result.setUserId(userId);
             result.setCityId(query.getCityId());
             result.setStationId(query.getStationId());
             result.setOnlineProductCount(countOnlineProducts(query.getCityId()));

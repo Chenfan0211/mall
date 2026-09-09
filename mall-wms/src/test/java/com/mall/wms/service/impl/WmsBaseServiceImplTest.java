@@ -48,6 +48,9 @@ class WmsBaseServiceImplTest {
     @Mock
     private WmsConvert wmsConvert;
 
+    @Mock
+    private WmsSnapshotReadService snapshotReadService;
+
     @InjectMocks
     private WmsBaseServiceImpl wmsBaseService;
 
@@ -64,6 +67,8 @@ class WmsBaseServiceImplTest {
         page.setRecords(List.of(warehouse));
         when(warehouseMapper.selectPage(any(), any())).thenReturn(page);
         when(wmsConvert.toWarehouseDTO(warehouse)).thenReturn(warehouseDTO);
+        when(snapshotReadService.attach(any(), any(PageResult.class)))
+                .thenAnswer(invocation -> invocation.getArgument(1));
 
         final PageResult<WarehouseDTO> result = wmsBaseService.pageWarehouses(null);
 

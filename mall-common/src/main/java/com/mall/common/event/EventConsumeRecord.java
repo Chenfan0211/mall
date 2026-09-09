@@ -15,9 +15,12 @@ public class EventConsumeRecord {
     private String bizKey;
     private Integer eventVersion;
     private String msgId;
+    private String payloadJson;
     private String status;
     private Integer retryCount;
     private String lastError;
+    private String leaseOwner;
+    private LocalDateTime leaseUntil;
     private LocalDateTime consumedAt;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
@@ -34,12 +37,18 @@ public class EventConsumeRecord {
     public void setEventVersion(final Integer value) { this.eventVersion = value; }
     public String getMsgId() { return msgId; }
     public void setMsgId(final String value) { this.msgId = value; }
+    public String getPayloadJson() { return payloadJson; }
+    public void setPayloadJson(final String value) { this.payloadJson = value; }
     public String getStatus() { return status; }
     public void setStatus(final String value) { this.status = value; }
     public Integer getRetryCount() { return retryCount; }
     public void setRetryCount(final Integer value) { this.retryCount = value; }
     public String getLastError() { return lastError; }
     public void setLastError(final String value) { this.lastError = value; }
+    public String getLeaseOwner() { return leaseOwner; }
+    public void setLeaseOwner(final String value) { this.leaseOwner = value; }
+    public LocalDateTime getLeaseUntil() { return leaseUntil; }
+    public void setLeaseUntil(final LocalDateTime value) { this.leaseUntil = value; }
     public LocalDateTime getConsumedAt() { return consumedAt; }
     public void setConsumedAt(final LocalDateTime value) { this.consumedAt = value; }
     public LocalDateTime getCreateTime() { return createTime; }

@@ -60,4 +60,29 @@ public class PaymentTradeServiceImpl implements PaymentTradeService {
         }
         return paymentConvert.toPaymentTradeDTO(trade);
     }
+
+    @Override
+    public PaymentTradeDTO getTradeByPayNo(final String payNo) {
+        if (!StringUtils.hasText(payNo)) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "支付单号不能为空");
+        }
+        final PayTrade trade = payTradeMapper.selectOne(new LambdaQueryWrapper<PayTrade>()
+                .eq(PayTrade::getPayNo, payNo));
+        if (trade == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在");
+        }
+        return paymentConvert.toPaymentTradeDTO(trade);
+    }
+
+    @Override
+    public PaymentTradeDTO getTradeByPayNoForUser(final String payNo, final Long userId) {
+        if (!StringUtils.hasText(payNo) || userId == null) {
+            throw new BusinessException(CommonErrorCode.UNAUTHORIZED, "支付单查询主体无效");
+        }
+        final PayTrade trade = payTradeMapper.selectByPayNoAndUserId(payNo, userId);
+        if (trade == null) {
+            throw new BusinessException(CommonErrorCode.NOT_FOUND, "支付单不存在");
+        }
+        return paymentConvert.toPaymentTradeDTO(trade);
+    }
 }

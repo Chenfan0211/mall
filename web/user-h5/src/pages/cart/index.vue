@@ -7,8 +7,8 @@
       </view>
       <view class="cart-title-row">
         <view>
-          <b>购物车</b>
-          <span>{{ hasUserContext ? '确认本次团期商品' : '登录后查看购物车' }}</span>
+          <b class="uni-inline-bold">购物车</b>
+          <span class="uni-inline-text">{{ hasUserContext ? '确认本次团期商品' : '登录后查看购物车' }}</span>
         </view>
         <view class="mini-pill">••• ◎</view>
       </view>
@@ -16,8 +16,8 @@
 
     <view v-if="!hasUserContext" class="cart-login-guard">
       <view class="empty-action-card" data-empty-icon="车">
-        <b>登录后查看购物车</b>
-        <span>购物车和结算需要先登录。</span>
+        <b class="uni-inline-bold">登录后查看购物车</b>
+        <span class="uni-inline-text">购物车和结算需要先登录。</span>
         <button @click="goLogin">去登录</button>
       </view>
     </view>
@@ -25,14 +25,14 @@
     <view class="cart-page-list" :class="{ preview: !hasUserContext }">
       <view class="cart-summary-card cart-station-card">
         <view class="cart-station-main">
-          <b>自提点 {{ state.station.name }}</b>
-          <span>当前自提点商品</span>
+          <b class="uni-inline-bold">自提点 {{ state.station.name }}</b>
+          <span class="uni-inline-text">当前自提点商品</span>
         </view>
-        <button class="cart-station-switch" type="button" @click="goStation">切换自提点</button>
+        <button class="uni-inline-bold cart-station-switch" type="button" @click="goStation">切换自提点</button>
       </view>
 
         <view v-if="validCartItems.length > 0" class="cart-bulk-actions">
-          <span>删除当前可选商品。</span>
+          <span class="uni-inline-text">删除当前可选商品。</span>
           <button type="button" @click="askClearValid">清空购物车</button>
         </view>
 
@@ -46,32 +46,32 @@
           @mousedown="startSwipe"
           @mouseup="endSwipe($event, item.id)"
         >
-          <button class="cart-swipe-delete" @click="askDelete(item.id)">删除</button>
+          <button class="uni-inline-bold cart-swipe-delete" @click="askDelete(item.id)">删除</button>
           <view class="cart-item" :class="{ invalid: !item.valid }">
-            <button class="cart-inline-delete" @click="askDelete(item.id)">删除</button>
+            <button class="uni-inline-bold cart-inline-delete" @click="askDelete(item.id)">删除</button>
             <view class="check-dot" :class="{ off: !item.selected || !item.valid }" @click="toggleItem(item.id)">
               {{ item.selected && item.valid ? '✓' : '' }}
             </view>
             <view class="cart-img" :style="backgroundImageStyle(item.image || fallbackProductImages[0])" @click="openProduct(item.productId)" />
             <view class="cart-item-info">
-              <b @click="openProduct(item.productId)">{{ item.title }}</b>
+              <b class="uni-inline-bold" @click="openProduct(item.productId)">{{ item.title }}</b>
               <view class="shop-product-spec cart-product-spec">{{ item.spec || '默认规格' }}</view>
               <view class="shop-product-tag-row">
-                <span class="shop-product-date">提货日期 {{ pickupDateText(item.pickupDate) }}</span>
+                <span class="uni-inline-text shop-product-date">提货日期 {{ pickupDateText(item.pickupDate) }}</span>
               </view>
               <view class="shop-sale-meta">
-                <span>{{ item.valid ? '可结算' : item.invalidReason || '已失效' }}</span>
-                <span>{{ pickupDateText(item.pickupDate) }}</span>
+                <span class="uni-inline-text">{{ item.valid ? '可结算' : item.invalidReason || '已失效' }}</span>
+                <span class="uni-inline-text">{{ pickupDateText(item.pickupDate) }}</span>
               </view>
               <view class="price-row">
-                <span class="shop-price">¥{{ item.price }}</span>
-                <span v-if="item.priceChanged" class="cart-price-change-note">价格已更新</span>
+                <span class="uni-inline-text shop-price">¥{{ item.price }}</span>
+                <span v-if="item.priceChanged" class="uni-inline-text cart-price-change-note">价格已更新</span>
               </view>
             </view>
             <view class="cart-actions">
               <view class="qty">
                 <button :disabled="!item.valid" @click="changeQty(item.id, item.qty - 1)">−</button>
-                <span>{{ item.qty }}</span>
+                <span class="uni-inline-text">{{ item.qty }}</span>
                 <button :disabled="!item.valid" @click="changeQty(item.id, item.qty + 1)">+</button>
               </view>
             </view>
@@ -82,8 +82,8 @@
         <view v-if="invalidItems.length > 0" class="cart-invalid-group" data-cart-invalid-group>
           <view class="cart-invalid-group-head">
             <view>
-              <b>失效商品</b>
-              <span>以下商品暂不可结算。</span>
+              <b class="uni-inline-bold">失效商品</b>
+              <span class="uni-inline-text">以下商品暂不可结算。</span>
             </view>
             <button type="button" @click="clearInvalid">清理失效商品</button>
           </view>
@@ -95,16 +95,16 @@
             <view class="cart-item invalid">
               <view class="cart-img" :style="backgroundImageStyle(item.image || fallbackProductImages[0])" @click="openProduct(item.productId)" />
               <view class="cart-item-info">
-                <b @click="openProduct(item.productId)">{{ item.title }}</b>
+                <b class="uni-inline-bold" @click="openProduct(item.productId)">{{ item.title }}</b>
                 <view class="shop-product-spec cart-product-spec">{{ item.spec || '默认规格' }}</view>
                 <view class="price-row">
-                  <span class="shop-price">¥{{ item.price }}</span>
+                  <span class="uni-inline-text shop-price">¥{{ item.price }}</span>
                 </view>
               </view>
               <view class="cart-actions">
                 <view class="qty">
                   <button disabled>−</button>
-                  <span>{{ item.qty }}</span>
+                  <span class="uni-inline-text">{{ item.qty }}</span>
                   <button disabled>+</button>
                 </view>
               </view>
@@ -114,7 +114,7 @@
         </view>
 
         <view v-if="recommendProducts.length > 0" class="recommend-section">
-          <h3>购物车推荐<span>凑单热卖</span></h3>
+          <h3 class="uni-heading-3">购物车推荐<span class="uni-inline-text">凑单热卖</span></h3>
           <view class="recommend-grid">
             <view
               v-for="item in recommendProducts"
@@ -123,11 +123,11 @@
               @click="openProduct(item.productId)"
             >
               <view class="recommend-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
-              <b>{{ item.productName }}</b>
-              <p>{{ productSpecText(item) }}</p>
+              <b class="uni-inline-bold">{{ item.productName }}</b>
+              <p class="uni-paragraph">{{ productSpecText(item) }}</p>
               <view class="recommend-bottom">
                 <view class="recommend-price-stack">
-                  <span>¥{{ item.salePrice }}</span>
+                  <span class="uni-inline-text">¥{{ item.salePrice }}</span>
                 </view>
                 <button type="button" aria-label="加入购物车" @click.stop="addRecommend(item)">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -154,13 +154,13 @@
     </view>
 
     <view class="cart-settle" :class="{ preview: !hasUserContext }">
-      <button class="settle-btn select-all" data-cart-select-all @click="toggleAll">全选</button>
+      <button class="uni-inline-bold settle-btn select-all" data-cart-select-all @click="toggleAll">全选</button>
       <view class="cart-total-box">
-        <span class="cart-total-label">合计金额</span>
-        <b><span class="price">¥{{ totalAmount }}</span></b>
-        <em>已选数量：{{ selectedItems.length }}</em>
+        <span class="uni-inline-text cart-total-label">合计金额</span>
+        <b class="uni-inline-bold"><span class="uni-inline-text price">¥{{ totalAmount }}</span></b>
+        <em class="uni-inline-emphasis">已选数量：{{ selectedItems.length }}</em>
       </view>
-      <button class="settle-btn" data-cart-checkout :disabled="selectedItems.length === 0" @click="checkout">去结算</button>
+      <button class="uni-inline-bold settle-btn" data-cart-checkout :disabled="selectedItems.length === 0" @click="checkout">去结算</button>
     </view>
 
     <ConfirmDialog
@@ -271,7 +271,6 @@ async function loadData() {
             {
                 pageNum: 1,
                 pageSize: 20,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id
             },
@@ -287,7 +286,6 @@ async function loadData() {
             {
                 pageNum: 1,
                 pageSize: 4,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
                 mergeSku: true
@@ -323,7 +321,7 @@ async function toggleItem(id: number) {
     const nextSelected = !item.selected;
     toggleCartItem(state, id);
     try {
-        const updated = await updateCartItem(id, { userId: state.user.id, selectedFlag: nextSelected ? 1 : 0 });
+        const updated = await updateCartItem(id, { selectedFlag: nextSelected ? 1 : 0 });
         const index = state.cartItems.findIndex((row) => row.id === id);
         if (index >= 0) {
             state.cartItems.splice(index, 1, mapCartItem(updated));
@@ -342,7 +340,6 @@ async function toggleAll() {
     toggleSelectAllCartItems(state, nextSelected);
     try {
         await selectCartItems({
-            userId: state.user.id,
             cityId: state.city.id,
             stationId: state.station.id,
             selectedFlag: nextSelected ? 1 : 0
@@ -363,7 +360,7 @@ async function changeQty(id: number, qty: number) {
         return;
     }
     try {
-        const updated = await updateCartItem(id, { userId: state.user.id, qty });
+        const updated = await updateCartItem(id, { qty });
         const index = state.cartItems.findIndex((item) => item.id === id);
         if (index >= 0) {
             state.cartItems.splice(index, 1, mapCartItem(updated));
@@ -406,7 +403,7 @@ async function confirmDelete() {
     const id = deleteDialog.id;
     deleteDialog.visible = false;
     try {
-        await deleteCartItem(id, { userId: state.user.id });
+        await deleteCartItem(id, {});
         removeCartItem(state, id);
         swipedItemId.value = 0;
         showUserToast('商品已删除');
@@ -430,7 +427,7 @@ async function confirmClearValid() {
     const ids = validCartItems.value.map((item) => item.id);
     clearDialogVisible.value = false;
     try {
-        await Promise.all(ids.map((id) => deleteCartItem(id, { userId: state.user.id })));
+        await Promise.all(ids.map((id) => deleteCartItem(id, {})));
         state.cartItems = state.cartItems.filter((item) => !ids.includes(item.id));
         showUserToast('已清空可选商品');
     } catch {
@@ -481,11 +478,8 @@ async function addRecommend(item: UserProductCardDTO) {
     }
     try {
         const apiItem = await addCartItem({
-            userId: state.user.id,
-            cityId: state.city.id,
             stationId: state.station.id,
             periodId: item.periodId,
-            productId: item.productId,
             skuId: item.skuId,
             qty: 1
         });
@@ -542,8 +536,8 @@ onMounted(() => {
   margin-top: 12rpx;
 }
 
-.cart-title-row b,
-.cart-title-row span {
+.cart-title-row .uni-inline-bold,
+.cart-title-row .uni-inline-text {
   display: block;
 }
 
@@ -552,14 +546,14 @@ onMounted(() => {
   text-align: left;
 }
 
-.cart-title-row b {
+.cart-title-row .uni-inline-bold {
   color: $c-text;
   font-size: 44rpx;
   font-weight: 900;
   line-height: 1.2;
 }
 
-.cart-title-row span {
+.cart-title-row .uni-inline-text {
   display: block;
   margin-top: 6rpx;
   color: $c-muted;
@@ -596,12 +590,12 @@ onMounted(() => {
   box-shadow: 0 12rpx 24rpx rgba(23, 32, 51, 0.08);
 }
 
-.cart-login-guard b {
+.cart-login-guard .uni-inline-bold {
   color: $c-text;
   font-size: 34rpx;
 }
 
-.cart-login-guard span {
+.cart-login-guard .uni-inline-text {
   color: $c-muted;
   font-size: 26rpx;
 }
@@ -641,21 +635,21 @@ onMounted(() => {
   min-width: 0;
 }
 
-.cart-station-main b,
-.cart-station-main span {
+.cart-station-main .uni-inline-bold,
+.cart-station-main .uni-inline-text {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cart-station-main b {
+.cart-station-main .uni-inline-bold {
   color: $c-text;
   font-size: 28rpx;
   font-weight: 950;
 }
 
-.cart-station-main span {
+.cart-station-main .uni-inline-text {
   color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
@@ -683,7 +677,7 @@ onMounted(() => {
   margin: 0 20rpx 12rpx;
 }
 
-.cart-bulk-actions span {
+.cart-bulk-actions .uni-inline-text {
   display: none;
 }
 
@@ -816,7 +810,7 @@ onMounted(() => {
   padding-right: 10rpx;
 }
 
-.cart-item-info b {
+.cart-item-info .uni-inline-bold {
   display: -webkit-box;
   margin-bottom: 4rpx;
   overflow: hidden;
@@ -844,7 +838,7 @@ onMounted(() => {
   margin-top: 8rpx;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   display: inline-flex;
   align-items: center;
   min-height: 40rpx;
@@ -943,18 +937,18 @@ onMounted(() => {
   padding: 0 20rpx 8rpx;
 }
 
-.cart-invalid-group-head b,
-.cart-invalid-group-head span {
+.cart-invalid-group-head .uni-inline-bold,
+.cart-invalid-group-head .uni-inline-text {
   display: block;
 }
 
-.cart-invalid-group-head b {
+.cart-invalid-group-head .uni-inline-bold {
   color: #7b5b4c;
   font-size: 26rpx;
   font-weight: 950;
 }
 
-.cart-invalid-group-head span {
+.cart-invalid-group-head .uni-inline-text {
   margin-top: 4rpx;
   color: #9b7c6d;
   font-size: 26rpx;
@@ -999,7 +993,7 @@ onMounted(() => {
   box-shadow: 0 14rpx 32rpx rgba(126, 76, 49, 0.07);
 }
 
-.recommend-section h3 {
+.recommend-section .uni-heading-3 {
   margin: 0 0 18rpx;
   color: $c-text;
   font-size: 32rpx;
@@ -1007,7 +1001,7 @@ onMounted(() => {
   line-height: 1.2;
 }
 
-.recommend-section h3 span {
+.recommend-section .uni-heading-3 .uni-inline-text {
   margin-left: 12rpx;
   color: $c-muted;
   font-size: 26rpx;
@@ -1037,7 +1031,7 @@ onMounted(() => {
   border-radius: 16rpx;
 }
 
-.recommend-card b {
+.recommend-card .uni-inline-bold {
   display: -webkit-box;
   margin: 14rpx 0 6rpx;
   overflow: hidden;
@@ -1049,7 +1043,7 @@ onMounted(() => {
   -webkit-line-clamp: 2;
 }
 
-.recommend-card p {
+.recommend-card .uni-paragraph {
   margin: 0 0 12rpx;
   overflow: hidden;
   color: $c-muted;
@@ -1067,7 +1061,7 @@ onMounted(() => {
   gap: 12rpx;
 }
 
-.recommend-price-stack span {
+.recommend-price-stack .uni-inline-text {
   color: $c-price;
   font-size: 34rpx;
   font-weight: 950;
@@ -1160,7 +1154,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.cart-total-box em {
+.cart-total-box .uni-inline-emphasis {
   grid-area: count;
   display: block;
   overflow: hidden;
@@ -1172,7 +1166,7 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.cart-total-box b {
+.cart-total-box .uni-inline-bold {
   grid-area: amount;
   display: block;
   min-width: 0;
@@ -1218,7 +1212,7 @@ onMounted(() => {
   padding-right: 0;
 }
 
-.cart-item-info b {
+.cart-item-info .uni-inline-bold {
   margin-bottom: 2rpx;
   font-size: 28rpx;
   line-height: 1.18;
@@ -1246,7 +1240,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   min-height: 38rpx;
   max-width: 190rpx;
   padding: 4rpx 10rpx;

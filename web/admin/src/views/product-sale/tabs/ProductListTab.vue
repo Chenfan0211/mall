@@ -31,9 +31,6 @@
       <el-table-column label="销售" width="100"><template #default="{ row }"><BTag :text="row.saleStatus === 1 ? '启用' : '停用'" :type="row.saleStatus === 1 ? 'ok' : 'pri'" /></template></el-table-column>
       <el-table-column label="操作" width="170" fixed="right">
         <template #default="{ row }">
-          <span class="lnk" @click="openSpec(row)">规格</span>
-          <span v-if="row.auditStatus === 10" v-perm="'product:audit'" class="lnk" @click="audit1(row, '通过')">通过</span>
-          <span v-if="row.auditStatus === 10" v-perm="'product:audit'" class="lnk lnk--danger" @click="audit1(row, '驳回')">驳回</span>
         </template>
       </el-table-column>
     </el-table>
@@ -51,8 +48,8 @@
 </template>
 
 <script setup lang="ts">
+import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
-import { ElMessage } from 'element-plus';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
 import { pageOperationProducts, pageCategories, type ProductDTO, type CategoryDTO } from '@/api/dashboard';
 
@@ -94,9 +91,6 @@ async function load() {
 }
 function onPage(p: number) { query.pageNum = p; load(); }
 function reset() { filter.keyword = undefined; filter.auditStatus = filter.saleStatus = undefined; query.pageNum = 1; load(); }
-function openSpec(row: ProductDTO) { ElMessage.info(`规格维护：${row.productName}（待接 SKU/规格接口）`); }
-function audit1(row: ProductDTO, label: string) { ElMessage.info(`${label}：${row.productName}（待接商品审核接口）`); }
-
 onMounted(async () => {
     try {
         const cats = await pageCategories({ categoryType: 1 });

@@ -1,5 +1,5 @@
 param(
-    [string]$HostUrl = "http://192.168.28.242",
+    [string]$HostUrl = $(if ($env:WAREHOUSE_H5_HOST_URL) { $env:WAREHOUSE_H5_HOST_URL } else { "" }),
     [string]$Username = "test_wms_receiver",
     [string]$Password = "Test@123456",
     [string]$PortalCode = "warehouse-h5",
@@ -19,6 +19,7 @@ function Assert-True {
 }
 
 $base = $HostUrl.TrimEnd("/")
+Assert-True (-not [string]::IsNullOrWhiteSpace($base)) "WAREHOUSE_H5_HOST_URL is required."
 
 $roleAccounts = @(
     @{ Role = "receiver"; Username = "test_wms_receiver"; PortalCode = "warehouse-h5" },
@@ -125,14 +126,13 @@ Assert-True ($bundleText.Contains("/auth/password-login")) "Warehouse H5 bundle 
 Assert-True ($bundleText.Contains("mall_warehouse_h5_session")) "Warehouse H5 bundle is old: missing session storage logic."
 Assert-True ($bundleText.Contains("mall_warehouse_h5_driver_tab")) "Warehouse H5 bundle is old: missing driver task tab logic."
 Assert-True ($bundleText.Contains("driver-map-mode")) "Warehouse H5 bundle is old: missing driver map mode."
-Assert-True ($bundleText.Contains("data-source-chip")) "Warehouse H5 bundle is old: missing data source chip."
 Assert-True ($bundleText.Contains("driver-stats-summary")) "Warehouse H5 bundle is old: missing driver stats page."
 Assert-True ($bundleText.Contains("warehouse-receive-record-card")) "Warehouse H5 bundle is old: missing receiver receive record page."
 Assert-True ($bundleText.Contains("warehouse-pick-record-card")) "Warehouse H5 bundle is old: missing picker pick record page."
-Assert-True ($bundleText.Contains("purchase-qty-stepper")) "Warehouse H5 bundle is old: missing buyer purchase quantity editor."
-Assert-True ($bundleText.Contains("receipt-gallery")) "Warehouse H5 bundle is old: missing purchase receipt gallery."
 Assert-True ($bundleText.Contains("receipt-stamp")) "Warehouse H5 bundle is old: missing loading receipt stamp."
 Assert-True ($bundleText.Contains("warehouse-bottom")) "Warehouse H5 bundle is old: missing custom bottom navigation."
+Assert-True (-not $bundleText.Contains("test_wms_receiver")) "Warehouse H5 bundle still contains a fixed test account."
+Assert-True (-not $bundleText.Contains("Test@123456")) "Warehouse H5 bundle still contains a fixed test password."
 Write-Host "Bundle check passed."
 
 Write-Host "Checking unauthenticated WMS access should be rejected."

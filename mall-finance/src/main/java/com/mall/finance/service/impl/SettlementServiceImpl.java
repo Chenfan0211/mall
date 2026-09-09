@@ -18,6 +18,12 @@ import com.mall.finance.service.SettlementService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
 
 @Service
 @Transactional(readOnly = true)
@@ -100,5 +106,46 @@ public class SettlementServiceImpl implements SettlementService {
             throw new BusinessException(CommonErrorCode.NOT_FOUND, "对账批次不存在");
         }
         return financeConvert.toReconciliationBatchDTO(batch);
+    }
+
+    @Override
+    @Transactional
+    public int createDailyReconciliationBatches(final String idempotentKey) {
+        if (!StringUtils.hasText(idempotentKey)) {
+            throw new BusinessException(CommonErrorCode.PARAM_ERROR, "对账批次幂等键不能为空");
+        }
+        final LocalDate date = LocalDate.now();
+        final LocalDateTime now = LocalDateTime.now();
+        int created = 0;
+        for (final Long channelType : List.of(1L, 2L, 3L, 4L)) {
+            final String reconcileNo = "REC_" + date.toString().replace("-", "") + "_" + channelType;
+            final FinReconciliationBatch existing = reconciliationBatchMapper.selectOne(
+                    new LambdaQueryWrapper<FinReconciliationBatch>()
+                            .eq(FinReconciliationBatch::getReconcileNo, reconcileNo));
+            if (existing != null) {
+                continue;
+            }
+            final FinReconciliationBatch batch = new FinReconciliationBatch();
+            batch.setId(IdWorker.getId());
+            batch.setReconcileNo(reconcileNo);
+            batch.setChannelType(channelType);
+            batch.setReconcileDate(date);
+            batch.setTotalCount(0L);
+            batch.setSuccessCount(0L);
+            batch.setDiffCount(0L);
+            batch.setTotalAmount(BigDecimal.ZERO.setScale(4));
+            batch.setDiffAmount(BigDecimal.ZERO.setScale(4));
+            batch.setStatus(10L);
+            batch.setCreateTime(now);
+            batch.setUpdateTime(now);
+            batch.setDeleted(0L);
+            try {
+                reconciliationBatchMapper.insert(batch);
+                created++;
+            } catch (DuplicateKeyException ignored) {
+                // reconcile_no is the daily business idempotency key.
+            }
+        }
+        return created;
     }
 }

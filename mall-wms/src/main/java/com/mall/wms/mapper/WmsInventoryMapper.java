@@ -23,7 +23,9 @@ public interface WmsInventoryMapper extends BaseMapper<WmsInventory> {
             + "WHERE id = #{inventoryId} AND is_deleted = 0 AND locked_qty >= #{quantity}")
     int releaseLocked(@Param("inventoryId") Long inventoryId, @Param("quantity") Long quantity);
 
-    @Update("UPDATE wms_inventory SET locked_qty = locked_qty - #{quantity}, version = version + 1, update_time = NOW() "
-            + "WHERE id = #{inventoryId} AND is_deleted = 0 AND locked_qty >= #{quantity}")
+    @Update("UPDATE wms_inventory SET in_stock_qty = in_stock_qty - #{quantity}, "
+            + "locked_qty = locked_qty - #{quantity}, version = version + 1, update_time = NOW() "
+            + "WHERE id = #{inventoryId} AND is_deleted = 0 AND in_stock_qty >= #{quantity} "
+            + "AND locked_qty >= #{quantity}")
     int confirmSold(@Param("inventoryId") Long inventoryId, @Param("quantity") Long quantity);
 }

@@ -96,10 +96,18 @@
 import { computed, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { pageStationOrderItems, pageStationOrders, type StationOrderDTO, type StationOrderItemDTO } from '@/api/station';
+import { STATUS_CODES } from '@/generated/status-contracts';
 import { getRequiredRoleQuery, goPage } from '@/stores/role';
 import { friendlyErrorMessage } from '@/utils/request';
 import RoleBottomNav from '@/components/RoleBottomNav.vue';
 import RoleProductThumb from '@/components/RoleProductThumb.vue';
+
+const orderFulfillment = STATUS_CODES.ORDER_FULFILLMENT;
+const arrivedFulfillmentStatuses: number[] = [
+    orderFulfillment.WAIT_DELIVERY,
+    orderFulfillment.WAIT_PICKUP,
+    orderFulfillment.PICKED
+];
 
 interface DeliveryUserRow extends StationOrderItemDTO {
     pickupName: string;
@@ -196,7 +204,7 @@ function productKey(item: StationOrderItemDTO) {
 function actualQty(item: StationOrderItemDTO) {
     const pickedQty = Number(item.pickedQty || 0);
     if (pickedQty > 0) return pickedQty;
-    if (Number(item.fulfillStatus || 0) >= 50) return Number(item.qty || 0);
+    if (arrivedFulfillmentStatuses.includes(Number(item.fulfillStatus))) return Number(item.qty || 0);
     return 0;
 }
 

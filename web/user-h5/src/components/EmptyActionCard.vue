@@ -3,7 +3,7 @@
     <view class="empty-icon">{{ icon }}</view>
     <text class="empty-title">{{ title }}</text>
     <text class="empty-sub">{{ sub }}</text>
-    <button v-if="buttonText" class="plain small" @click="$emit('action')">{{ buttonText }}</button>
+    <button v-if="buttonText" class="uni-inline-bold plain small" @click="$emit('action')">{{ buttonText }}</button>
   </view>
 </template>
 

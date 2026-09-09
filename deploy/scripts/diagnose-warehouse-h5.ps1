@@ -1,5 +1,5 @@
 param(
-    [string]$HostUrl = "http://192.168.28.242",
+    [string]$HostUrl = $(if ($env:WAREHOUSE_H5_HOST_URL) { $env:WAREHOUSE_H5_HOST_URL } else { "" }),
     [string]$DeployUser = "root",
     [int]$SshPort = 22,
     [string]$Password = "Test@123456"
@@ -9,6 +9,7 @@ $ErrorActionPreference = "Continue"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $base = $HostUrl.TrimEnd("/")
+if ([string]::IsNullOrWhiteSpace($base)) { throw "WAREHOUSE_H5_HOST_URL is required." }
 $summary = New-Object System.Collections.Generic.List[string]
 $rows = New-Object System.Collections.Generic.List[object]
 
@@ -105,14 +106,13 @@ if ($indexResponse -is [System.Management.Automation.ErrorRecord]) {
     Add-Row "warehouse" "password-login bundle" ($bundleText.Contains("/auth/password-login")) "requires latest H5 bundle"
     Add-Row "warehouse" "session bundle" ($bundleText.Contains("mall_warehouse_h5_session")) "requires latest H5 bundle"
     Add-Row "warehouse" "driver map bundle" ($bundleText.Contains("driver-map-mode")) "requires latest H5 bundle"
-    Add-Row "warehouse" "data source chip bundle" ($bundleText.Contains("data-source-chip")) "requires latest H5 bundle"
     Add-Row "warehouse" "driver stats bundle" ($bundleText.Contains("driver-stats-summary")) "requires latest H5 bundle"
     Add-Row "warehouse" "receive record bundle" ($bundleText.Contains("warehouse-receive-record-card")) "requires latest H5 bundle"
     Add-Row "warehouse" "pick record bundle" ($bundleText.Contains("warehouse-pick-record-card")) "requires latest H5 bundle"
-    Add-Row "warehouse" "purchase editor bundle" ($bundleText.Contains("purchase-qty-stepper")) "requires latest H5 bundle"
-    Add-Row "warehouse" "purchase receipt bundle" ($bundleText.Contains("receipt-gallery")) "requires latest H5 bundle"
     Add-Row "warehouse" "loading receipt bundle" ($bundleText.Contains("receipt-stamp")) "requires latest H5 bundle"
     Add-Row "warehouse" "bottom nav bundle" ($bundleText.Contains("warehouse-bottom")) "requires latest H5 bundle"
+    Add-Row "warehouse" "no fixed test account" (-not $bundleText.Contains("test_wms_receiver")) "fixed test account must not be bundled"
+    Add-Row "warehouse" "no fixed test password" (-not $bundleText.Contains("Test@123456")) "fixed test password must not be bundled"
 }
 
 $roleAccounts = @(

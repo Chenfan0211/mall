@@ -34,7 +34,7 @@
               <span v-perm="'finance:withdraw:approve'" class="lnk" @click="audit(row, '通过')">通过</span>
               <span v-perm="'finance:withdraw:approve'" class="lnk lnk--danger" @click="audit(row, '驳回')">驳回</span>
             </template>
-            <span v-if="row.auditStatus === 20 && row.payStatus !== 30 && row.payStatus !== 20" v-perm="'finance:withdraw:pay'" class="lnk" @click="pay(row)">转账</span>
+            <span v-if="payoutEnabled && row.auditStatus === 20 && row.payStatus !== 30 && row.payStatus !== 20" v-perm="'finance:withdraw:pay'" class="lnk" @click="pay(row)">转账</span>
             <span v-if="row.auditRemark" class="lnk lnk--muted" @click="showRemark(row)">备注</span>
           </template>
         </el-table-column>
@@ -51,13 +51,14 @@ import { ElMessage } from 'element-plus/es/components/message/index.mjs';
 import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs';
 import { onMounted, reactive, ref } from 'vue';
 import { BFilterBar, BTag, BIcon } from '@/components/common';
-import { auditWithdraw, executeWithdraw, pageWithdraws, type WithdrawApplyDTO } from '@/api/dashboard';
+import { auditWithdraw, executeWithdraw, getFinanceCapabilities, pageWithdraws, type WithdrawApplyDTO } from '@/api/dashboard';
 
 const loading = ref(false);
 const rows = ref<WithdrawApplyDTO[]>([]);
 const total = ref(0);
 const filter = reactive<{ keyword?: string; subjectType?: number; auditStatus?: number }>({});
 const query = reactive({ pageNum: 1, pageSize: 10 });
+const payoutEnabled = ref(false);
 
 // fin_withdraw_apply.subject_type 1供应商 2自提点 3团长 4平台
 const subjectMap: Record<number, string> = { 1: '供应商', 2: '自提点', 3: '团长', 4: '平台' };
@@ -81,9 +82,13 @@ function fmtAmt(a?: string | number) { return a === undefined || a === null ? '0
 async function load() {
     loading.value = true;
     try {
-        const res = await pageWithdraws({ ...query, keyword: filter.keyword, subjectType: filter.subjectType, auditStatus: filter.auditStatus });
+        const [res, capabilities] = await Promise.all([
+            pageWithdraws({ ...query, keyword: filter.keyword, subjectType: filter.subjectType, auditStatus: filter.auditStatus }),
+            getFinanceCapabilities()
+        ]);
         rows.value = res.list;
         total.value = res.total;
+        payoutEnabled.value = Boolean(capabilities.payoutEnabled);
     } catch {
         ElMessage.error('提现申请加载失败');
     } finally {

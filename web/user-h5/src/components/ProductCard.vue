@@ -1,6 +1,6 @@
 <template>
   <view class="product-card" :class="{ soldout }" @click="$emit('open')">
-    <button class="product-fav" :class="{ active: favorite }" @click.stop="$emit('favorite')">
+    <button class="uni-inline-bold product-fav" :class="{ active: favorite }" @click.stop="$emit('favorite')">
       {{ favorite ? '已藏' : '收藏' }}
     </button>
     <view class="product-media">
@@ -18,8 +18,8 @@
         <view>
           <text class="product-price">¥{{ product.salePrice }}</text>
         </view>
-        <button v-if="soldout" class="plain add-btn" @click.stop="$emit('notice')">到货提醒</button>
-        <button v-else class="add-btn" @click.stop="$emit('add')">+</button>
+        <button v-if="soldout" class="uni-inline-bold plain add-btn" @click.stop="$emit('notice')">到货提醒</button>
+        <button v-else class="uni-inline-bold add-btn" @click.stop="$emit('add')">+</button>
       </view>
     </view>
   </view>

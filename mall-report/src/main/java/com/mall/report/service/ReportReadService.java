@@ -1,0 +1,2 @@
+package com.mall.report.service;import com.mall.common.page.PageResult;import com.mall.report.dto.ReportExportTaskDTO;import com.mall.report.dto.ReportSnapshotDTO;import java.time.LocalDate;
+public interface ReportReadService {PageResult<ReportSnapshotDTO> snapshots(long pageNum,long pageSize,Long reportType,LocalDate startDate,LocalDate endDate,Long cityId,Long supplierId,Long stationId,Long warehouseId,Long status);PageResult<ReportExportTaskDTO> exports(long pageNum,long pageSize,Long reportType,Long accountId,Long status);}

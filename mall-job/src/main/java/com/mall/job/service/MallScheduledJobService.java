@@ -4,6 +4,10 @@ public interface MallScheduledJobService {
 
     long closeTimeoutOrders();
 
+    long reconcilePendingPayments();
+
+    long reconcileInventoryLockCompensations();
+
     long createPayReminderMessages();
 
     long closeDuePublishedPeriods();

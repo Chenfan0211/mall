@@ -6,8 +6,8 @@ spring:
     name: mall-gateway
   config:
     import:
-      - optional:nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
-      - optional:nacos:mall-gateway.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-common.yaml?group=${NACOS_GROUP:MALL_GROUP}
+      - nacos:mall-gateway.yaml?group=${NACOS_GROUP:MALL_GROUP}
   cloud:
     nacos:
       server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
@@ -24,14 +24,24 @@ spring:
       globalcors:
         cors-configurations:
           '[/**]':
-            allowed-origin-patterns: "*"
+            allowed-origin-patterns: ${MALL_CORS_ALLOWED_ORIGINS:http://localhost:5173}
             allowed-methods:
               - GET
               - POST
               - PUT
               - DELETE
               - OPTIONS
-            allowed-headers: "*"
+            # Credentialed browser requests must use an explicit header allow-list.
+            # Keeping this bounded also prevents clients from smuggling relay/internal
+            # identity headers through the public gateway.
+            allowed-headers:
+              - Authorization
+              - Content-Type
+              - Accept
+              - X-Requested-With
+              - X-Idempotent-Key
+              - X-Trace-Id
+              - X-Request-Id
             allow-credentials: true
       routes:
         - id: mall-auth
@@ -39,7 +49,7 @@ spring:
           predicates:
             - Path=/api/auth/**
         - id: mall-system
-          uri: ${MALL_ROUTE_SYSTEM_URI:http://127.0.0.1:18081}
+          uri: ${MALL_ROUTE_SYSTEM_URI:http://127.0.0.1:18080}
           predicates:
             - Path=/api/system/**
         - id: mall-operation
@@ -51,7 +61,7 @@ spring:
           predicates:
             - Path=/api/product/**
         - id: mall-sale
-          uri: ${MALL_ROUTE_SALE_URI:http://127.0.0.1:18084}
+          uri: ${MALL_ROUTE_SALE_URI:http://127.0.0.1:18083}
           predicates:
             - Path=/api/sale/**
         - id: mall-trade
@@ -63,7 +73,7 @@ spring:
           predicates:
             - Path=/api/payment/**
         - id: mall-aftersale
-          uri: ${MALL_ROUTE_AFTERSALE_URI:http://127.0.0.1:18087}
+          uri: ${MALL_ROUTE_AFTERSALE_URI:http://127.0.0.1:18086}
           predicates:
             - Path=/api/aftersale/**
         - id: mall-supplier
@@ -71,7 +81,7 @@ spring:
           predicates:
             - Path=/api/supplier/**
         - id: mall-finance
-          uri: ${MALL_ROUTE_FINANCE_URI:http://127.0.0.1:18089}
+          uri: ${MALL_ROUTE_FINANCE_URI:http://127.0.0.1:18086}
           predicates:
             - Path=/api/finance/**
         - id: mall-wms
@@ -82,11 +92,37 @@ spring:
           uri: ${MALL_ROUTE_STATION_URI:http://127.0.0.1:18091}
           predicates:
             - Path=/api/station/**
+        - id: mall-user-payment
+          uri: ${MALL_ROUTE_PAYMENT_URI:http://127.0.0.1:18086}
+          predicates:
+            - Path=/api/user/orders/*/payments/**
         - id: mall-user
           uri: ${MALL_ROUTE_USER_URI:http://127.0.0.1:18092}
           predicates:
             - Path=/api/user/**
+        - id: mall-job
+          uri: ${MALL_ROUTE_JOB_URI:http://127.0.0.1:18082}
+          predicates:
+            - Path=/api/job/**
+        - id: mall-content
+          uri: ${MALL_ROUTE_CONTENT_URI:http://127.0.0.1:18083}
+          predicates:
+            - Path=/api/content/**
+        - id: mall-notify
+          uri: ${MALL_ROUTE_NOTIFY_URI:http://127.0.0.1:18082}
+          predicates:
+            - Path=/api/notify/**
+        - id: mall-report
+          uri: ${MALL_ROUTE_REPORT_URI:http://127.0.0.1:18082}
+          predicates:
+            - Path=/api/report/**
 
 mall:
   security:
     token-secret: ${MALL_TOKEN_SECRET:}
+    access-token-secret: ${MALL_ACCESS_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    refresh-token-secret: ${MALL_REFRESH_TOKEN_SECRET:${MALL_TOKEN_SECRET:}}
+    environment-mode: ${MALL_ENVIRONMENT_MODE:PROD}
+    token-issuer: ${MALL_TOKEN_ISSUER:mall-production}
+    session-prefix: ${MALL_SESSION_PREFIX:prod:}
+    internal-relay-secret: ${MALL_INTERNAL_RELAY_SECRET:}

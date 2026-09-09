@@ -39,6 +39,8 @@ public class RefundTradeServiceImpl implements RefundTradeService {
                         .like(PayRefundTrade::getPayNo, safeQuery.getKeyword())
                         .or()
                         .like(PayRefundTrade::getChannelRefundNo, safeQuery.getKeyword()))
+                .eq(StringUtils.hasText(safeQuery.getRefundNo()), PayRefundTrade::getRefundNo,
+                        safeQuery.getRefundNo())
                 .eq(StringUtils.hasText(safeQuery.getPayNo()), PayRefundTrade::getPayNo, safeQuery.getPayNo())
                 .eq(safeQuery.getOrderId() != null, PayRefundTrade::getOrderId, safeQuery.getOrderId())
                 .eq(safeQuery.getAfterSaleId() != null, PayRefundTrade::getAfterSaleId, safeQuery.getAfterSaleId())

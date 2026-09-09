@@ -25,7 +25,7 @@ public class WmsPutawayCommandController {
     }
 
     @PostMapping("/{id}/confirm")
-    @PreAuthorize("@portalAuthorization.isPortal('warehouse-h5') or hasAuthority('wms:putaway:confirm')")
+    @PreAuthorize("hasAuthority('wms:putaway:confirm')")
     public Result<PutawayTaskDTO> confirm(@PathVariable final Long id,
             @Valid @RequestBody final WmsCommandVO command) {
         return Result.success(inboundService.confirmPutaway(id, command));

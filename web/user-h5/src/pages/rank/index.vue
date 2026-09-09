@@ -3,11 +3,11 @@
     <view class="rank-hero">
       <view class="rank-nav">
         <button @click="goHome">‹</button>
-        <b>好物榜单</b>
-        <span>更多榜单</span>
+        <b class="uni-inline-bold">好物榜单</b>
+        <span class="uni-inline-text">更多榜单</span>
       </view>
-      <h2>{{ activeRank.name }}</h2>
-      <p>{{ activeRank.rule }}</p>
+      <h2 class="uni-heading-2">{{ activeRank.name }}</h2>
+      <p class="uni-paragraph">{{ activeRank.rule }}</p>
     </view>
 
     <scroll-view class="rank-tabs" scroll-x :show-scrollbar="false">
@@ -22,7 +22,7 @@
     </scroll-view>
 
     <view class="product-sort-card">
-      <b>排序</b>
+      <b class="uni-inline-bold">排序</b>
       <view>
         <button v-for="item in sortTabs" :key="item" :class="{ active: activeSort === item }" @click="activeSort = item">
           {{ item }}
@@ -33,29 +33,29 @@
     <view class="rank-list">
       <view v-for="(item, index) in sortedProducts" :key="item.publishSkuId" class="rank-product" @click="openDetail(item.productId)">
         <button
-          class="product-fav-btn"
+          class="uni-inline-bold product-fav-btn"
           :class="{ active: state.favorites.has(item.productId) }"
           @click.stop="suppressCardTap(); toggleFavorite(item.productId)"
         >
           {{ state.favorites.has(item.productId) ? '已藏' : '收藏' }}
         </button>
-        <span class="rank-no">#{{ index + 1 }}</span>
+        <span class="uni-inline-text rank-no">#{{ index + 1 }}</span>
         <view class="rank-product-img" :style="backgroundImageStyle(item.mainImageUrl || fallbackProductImages[0])" />
         <view class="rank-product-body">
-          <h4>{{ item.productName }}</h4>
-          <p>{{ productSpecText(item) }}</p>
-          <span class="rank-hot">累计销量{{ formatRankSales(item.soldQty) }}份</span>
+          <h4 class="uni-heading-4">{{ item.productName }}</h4>
+          <p class="uni-paragraph">{{ productSpecText(item) }}</p>
+          <span class="uni-inline-text rank-hot">累计销量{{ formatRankSales(item.soldQty) }}份</span>
           <view class="shop-sale-meta">
-            <span class="sold-count">已售{{ item.soldQty || 0 }}</span>
-            <span class="sale-stock"><b>{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
+            <span class="uni-inline-text sold-count">已售{{ item.soldQty || 0 }}</span>
+            <span class="uni-inline-text sale-stock"><b class="uni-inline-bold">{{ isSoldout(item) ? '已售罄' : `剩余${item.availableQty}` }}</b></span>
           </view>
           <view class="shop-product-tag-row">
-            <span>提货日期 {{ productPickupText(item.deliveryDate) }}</span>
+            <span class="uni-inline-text">提货日期 {{ productPickupText(item.deliveryDate) }}</span>
           </view>
           <view class="rank-product-foot">
             <view class="rank-price-stack">
-              <b>¥{{ item.salePrice }}</b>
-              <span v-if="productOldPrice(item)" class="old-price">¥{{ productOldPrice(item) }}</span>
+              <b class="uni-inline-bold">¥{{ item.salePrice }}</b>
+              <span v-if="productOldPrice(item)" class="uni-inline-text old-price">¥{{ productOldPrice(item) }}</span>
             </view>
             <button @click.stop="suppressCardTap(); isSoldout(item) ? toggleNotice(item.productId) : addProduct(item)">
               {{ isSoldout(item) ? '到货提醒' : '立即加购' }}
@@ -129,7 +129,6 @@ async function loadData() {
             {
                 pageNum: 1,
                 pageSize: 20,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id,
                 categoryId: activeRank.value.categoryId,
@@ -246,20 +245,20 @@ onMounted(() => {
   line-height: 58rpx;
 }
 
-.rank-nav b {
+.rank-nav .uni-inline-bold {
   font-size: 36rpx;
   font-weight: 900;
   text-align: center;
 }
 
-.rank-nav span {
+.rank-nav .uni-inline-text {
   font-size: 26rpx;
   line-height: 68rpx;
   text-align: right;
   opacity: 0.9;
 }
 
-.rank-hero h2 {
+.rank-hero .uni-heading-2 {
   margin: 0 0 16rpx;
   color: #ffffff;
   font-size: 58rpx;
@@ -268,7 +267,7 @@ onMounted(() => {
   text-align: center;
 }
 
-.rank-hero p {
+.rank-hero .uni-paragraph {
   max-width: 660rpx;
   margin: 0;
   color: rgba(255, 255, 255, 0.82);
@@ -319,7 +318,7 @@ onMounted(() => {
   border-radius: 20rpx;
 }
 
-.product-sort-card b {
+.product-sort-card .uni-inline-bold {
   color: #172033;
   font-size: 26rpx;
   font-weight: 900;
@@ -420,7 +419,7 @@ onMounted(() => {
   padding-right: 0;
 }
 
-.rank-product h4 {
+.rank-product .uni-heading-4 {
   display: -webkit-box;
   overflow: hidden;
   margin: 0 82rpx 10rpx 0;
@@ -433,7 +432,7 @@ onMounted(() => {
   -webkit-line-clamp: 2;
 }
 
-.rank-product p {
+.rank-product .uni-paragraph {
   overflow: hidden;
   margin: 0 0 14rpx;
   color: #7b5f51;
@@ -460,7 +459,7 @@ onMounted(() => {
   margin-top: 8rpx;
 }
 
-.shop-sale-meta span {
+.shop-sale-meta .uni-inline-text {
   min-height: 36rpx;
   padding: 0 10rpx;
   color: #8c6a58;
@@ -470,7 +469,7 @@ onMounted(() => {
   line-height: 36rpx;
 }
 
-.shop-sale-meta b {
+.shop-sale-meta .uni-inline-bold {
   color: #e85d3f;
 }
 
@@ -478,7 +477,7 @@ onMounted(() => {
   margin-top: 8rpx;
 }
 
-.shop-product-tag-row span {
+.shop-product-tag-row .uni-inline-text {
   overflow: hidden;
   max-width: 230rpx;
   min-height: 36rpx;
@@ -498,7 +497,7 @@ onMounted(() => {
   margin-top: 18rpx;
 }
 
-.rank-price-stack b {
+.rank-price-stack .uni-inline-bold {
   color: #d82236;
   font-size: 44rpx;
   font-weight: 900;

@@ -12,4 +12,6 @@ public interface AccountService {
     AccountDTO getAccount(Long id);
 
     SysAccount findEnabledAccountForLogin(String username, String portalCode);
+
+    SysAccount findEnabledAccountForSubject(Long subjectType, Long subjectId, String portalCode);
 }

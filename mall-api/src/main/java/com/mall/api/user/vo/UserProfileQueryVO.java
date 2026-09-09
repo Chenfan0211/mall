@@ -4,18 +4,9 @@ import com.mall.common.page.PageQuery;
 
 public class UserProfileQueryVO extends PageQuery {
 
-    private Long userId;
     private Long cityId;
     private Long stationId;
     private Long status;
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public void setUserId(final Long userId) {
-        this.userId = userId;
-    }
 
     public Long getCityId() {
         return cityId;

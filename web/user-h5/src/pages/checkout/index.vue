@@ -2,41 +2,41 @@
   <view class="checkout-page shop-page" data-m-page="checkout">
     <view class="checkout-head">
       <view class="order-nav">
-        <button class="order-back" @click="goBack">‹</button>
-        <b>确认订单</b>
-        <span>不返回购物车编辑</span>
+        <button class="uni-inline-bold order-back" @click="goBack">‹</button>
+        <b class="uni-inline-bold">确认订单</b>
+        <span class="uni-inline-text">不返回购物车编辑</span>
       </view>
       <view class="checkout-title-block">
-        <b>确认自提信息</b>
-        <span>请先确认自提点、预计提货日和提货人，再提交订单。</span>
+        <b class="uni-inline-bold">确认自提信息</b>
+        <span class="uni-inline-text">请先确认自提点、预计提货日和提货人，再提交订单。</span>
       </view>
     </view>
 
     <view class="checkout-body">
       <view v-if="!state.mobileAuthorized" class="phone-auth-card">
-        <b>手机号未授权</b>
-        <span>下单前需要完成手机号授权，用于自提点核销联系。</span>
+        <b class="uni-inline-bold">手机号未授权</b>
+        <span class="uni-inline-text">下单前需要完成手机号授权，用于自提点核销联系。</span>
         <button @click="openLogin">去授权</button>
       </view>
 
       <view v-if="state.station.status !== 1" class="station-abnormal-card">
-        <b>当前自提点暂不可下单</b>
-        <span>{{ state.station.abnormalReason || '请切换营业中的自提点后再提交订单。' }}</span>
+        <b class="uni-inline-bold">当前自提点暂不可下单</b>
+        <span class="uni-inline-text">{{ state.station.abnormalReason || '请切换营业中的自提点后再提交订单。' }}</span>
       </view>
 
       <view class="checkout-card checkout-station-card">
         <view class="checkout-card-head">
-          <h3>自提点</h3>
+          <h3 class="uni-heading-3">自提点</h3>
           <button @click="goEntry">切换</button>
         </view>
         <view class="checkout-station">
-          <i>取</i>
+          <i class="uni-inline-icon">取</i>
           <view class="checkout-station-main">
-            <b>{{ state.station.name }}</b>
-            <span>{{ state.station.address }}</span>
-            <span>提货人：<em>{{ receiver?.name || '请选择提货人' }} {{ receiver?.mobile || '' }}</em></span>
-            <span>提货日期：<em>{{ firstPickupDate }}</em></span>
-            <span class="checkout-hidden-business">{{ state.station.businessHours }}｜{{ state.station.deliveryTime || '次日到团点' }}</span>
+            <b class="uni-inline-bold">{{ state.station.name }}</b>
+            <span class="uni-inline-text">{{ state.station.address }}</span>
+            <span class="uni-inline-text">提货人：<em class="uni-inline-emphasis">{{ receiver?.name || '请选择提货人' }} {{ receiver?.mobile || '' }}</em></span>
+            <span class="uni-inline-text">提货日期：<em class="uni-inline-emphasis">{{ firstPickupDate }}</em></span>
+            <span class="uni-inline-text checkout-hidden-business">{{ state.station.businessHours }}｜{{ state.station.deliveryTime || '次日到团点' }}</span>
             <view class="checkout-station-actions">
               <button @click="openReceivers">修改收货人</button>
             </view>
@@ -46,24 +46,24 @@
 
       <view class="checkout-card">
         <view class="checkout-card-head">
-          <h3>商品清单</h3>
-          <span>{{ cartItems.length }} 件</span>
+          <h3 class="uni-heading-3">商品清单</h3>
+          <span class="uni-inline-text">{{ cartItems.length }} 件</span>
         </view>
         <view class="checkout-date-group">
           <view class="checkout-date-head">
-            <b>预计提货日 {{ firstPickupDate }}</b>
-            <span>到店自提</span>
+            <b class="uni-inline-bold">预计提货日 {{ firstPickupDate }}</b>
+            <span class="uni-inline-text">到店自提</span>
           </view>
           <view v-for="item in cartItems" :key="item.id" class="checkout-product">
             <view class="checkout-product-img" :style="backgroundImageStyle(item.image)" />
             <view class="checkout-product-main">
-              <h4>{{ item.title }}</h4>
-              <p>{{ item.spec || '默认规格' }}</p>
-              <span>限购 {{ item.limit || 99 }} · 库存 {{ item.stock || 99 }}</span>
+              <h4 class="uni-heading-4">{{ item.title }}</h4>
+              <p class="uni-paragraph">{{ item.spec || '默认规格' }}</p>
+              <span class="uni-inline-text">限购 {{ item.limit || 99 }} · 库存 {{ item.stock || 99 }}</span>
             </view>
             <view class="checkout-product-price">
-              <b>¥{{ item.price }}</b>
-              <span>x{{ item.qty }}</span>
+              <b class="uni-inline-bold">¥{{ item.price }}</b>
+              <span class="uni-inline-text">x{{ item.qty }}</span>
             </view>
           </view>
           <view v-if="cartItems.length === 0" class="empty-line">暂无可结算商品</view>
@@ -72,34 +72,34 @@
 
       <view class="checkout-card">
         <view class="checkout-card-head">
-          <h3>订单备注</h3>
-          <span>最多 80 字</span>
+          <h3 class="uni-heading-3">订单备注</h3>
+          <span class="uni-inline-text">最多 80 字</span>
         </view>
         <textarea v-model="remark" maxlength="80" placeholder="选填，可填写提货备注或商品偏好" />
         <view class="checkout-remark-tip">备注非必填，提交订单时随订单一起保存，可在订单详情查看。</view>
       </view>
 
       <view class="checkout-card checkout-fee-card">
-        <h3>费用明细</h3>
+        <h3 class="uni-heading-3">费用明细</h3>
         <view class="checkout-line">
-          <span>商品金额</span>
-          <b>¥{{ totalAmount }}</b>
+          <span class="uni-inline-text">商品金额</span>
+          <b class="uni-inline-bold">¥{{ totalAmount }}</b>
         </view>
         <view class="checkout-line total">
-          <span>实付金额</span>
-          <b>¥{{ totalAmount }}</b>
+          <span class="uni-inline-text">实付金额</span>
+          <b class="uni-inline-bold">¥{{ totalAmount }}</b>
         </view>
       </view>
     </view>
 
     <view class="checkout-bottom">
       <view>
-        <span>共 {{ totalQty }} 件，实付</span>
-        <b>¥{{ totalAmount }}</b>
-        <em :class="{ blocked: checkoutBlocked }">{{ checkoutDisabledReason }}</em>
+        <span class="uni-inline-text">共 {{ totalQty }} 件，实付</span>
+        <b class="uni-inline-bold">¥{{ totalAmount }}</b>
+        <em class="uni-inline-emphasis" :class="{ blocked: checkoutBlocked }">{{ checkoutDisabledReason }}</em>
       </view>
       <button
-        class="checkout-submit"
+        class="uni-inline-bold checkout-submit"
         :class="{ disabled: checkoutBlocked || submitting }"
         :disabled="checkoutBlocked || submitting"
         @click="pay"
@@ -172,7 +172,7 @@ const checkoutDisabledReason = computed(() => {
 async function loadReceivers() {
     receiverLoading.value = true;
     try {
-        const page = await pageReceivers({ pageNum: 1, pageSize: 20, userId: state.user.id, status: 1 }, { silent: true });
+        const page = await pageReceivers({ pageNum: 1, pageSize: 20, status: 1 }, { silent: true });
         receivers.value = page?.list || [];
         state.receivers = receivers.value.map((item) => ({
             id: item.id,
@@ -196,7 +196,6 @@ async function loadCartItems() {
             {
                 pageNum: 1,
                 pageSize: 100,
-                userId: state.user.id,
                 cityId: state.city.id,
                 stationId: state.station.id
             },
@@ -235,8 +234,6 @@ async function pay() {
     submitting.value = true;
     try {
         const order = await submitOrder({
-            userId: state.user.id,
-            cityId: state.city.id,
             stationId: state.station.id,
             cartItemIds: cartItems.value.map((item) => item.id),
             pickupName: receiver.value.name,
@@ -332,12 +329,12 @@ onMounted(() => {
   line-height: 50rpx;
 }
 
-.order-nav b {
+.order-nav .uni-inline-bold {
   font-size: 34rpx;
   font-weight: 900;
 }
 
-.order-nav span {
+.order-nav .uni-inline-text {
   font-size: 25rpx;
   opacity: 0.88;
 }
@@ -346,18 +343,18 @@ onMounted(() => {
   margin-top: 0;
 }
 
-.checkout-title-block b,
-.checkout-title-block span {
+.checkout-title-block .uni-inline-bold,
+.checkout-title-block .uni-inline-text {
   display: block;
 }
 
-.checkout-title-block b {
+.checkout-title-block .uni-inline-bold {
   font-size: 50rpx;
   font-weight: 900;
   line-height: 1.12;
 }
 
-.checkout-title-block span {
+.checkout-title-block .uni-inline-text {
   max-width: 560rpx;
   margin-top: 12rpx;
   font-size: 26rpx;
@@ -390,14 +387,14 @@ onMounted(() => {
   background: #fff7f1;
 }
 
-.phone-auth-card b,
-.station-abnormal-card b {
+.phone-auth-card .uni-inline-bold,
+.station-abnormal-card .uni-inline-bold {
   color: $c-text;
   font-size: 28rpx;
 }
 
-.phone-auth-card span,
-.station-abnormal-card span {
+.phone-auth-card .uni-inline-text,
+.station-abnormal-card .uni-inline-text {
   font-size: 26rpx;
   line-height: 1.45;
 }
@@ -420,14 +417,14 @@ onMounted(() => {
   margin-bottom: 18rpx;
 }
 
-.checkout-card-head h3 {
+.checkout-card-head .uni-heading-3 {
   margin: 0;
   color: $c-text;
   font-size: 30rpx;
   font-weight: 900;
 }
 
-.checkout-card-head span {
+.checkout-card-head .uni-inline-text {
   color: $c-muted;
   font-size: 25rpx;
   font-weight: 800;
@@ -451,7 +448,7 @@ onMounted(() => {
   gap: 22rpx;
 }
 
-.checkout-station i {
+.checkout-station .uni-inline-icon {
   display: grid;
   width: 76rpx;
   min-width: 76rpx;
@@ -469,12 +466,12 @@ onMounted(() => {
   flex: 1;
 }
 
-.checkout-station-main b,
-.checkout-station-main span {
+.checkout-station-main .uni-inline-bold,
+.checkout-station-main .uni-inline-text {
   display: block;
 }
 
-.checkout-station-main b {
+.checkout-station-main .uni-inline-bold {
   overflow: hidden;
   color: $c-text;
   font-size: 30rpx;
@@ -483,14 +480,14 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.checkout-station-main span {
+.checkout-station-main .uni-inline-text {
   margin-top: 8rpx;
   color: $c-muted;
   font-size: 26rpx;
   line-height: 1.42;
 }
 
-.checkout-station-main em {
+.checkout-station-main .uni-inline-emphasis {
   color: $c-text;
   font-style: normal;
   font-weight: 900;
@@ -517,12 +514,12 @@ onMounted(() => {
   background: #fff7f1;
 }
 
-.checkout-date-head b {
+.checkout-date-head .uni-inline-bold {
   color: $c-text;
   font-size: 25rpx;
 }
 
-.checkout-date-head span {
+.checkout-date-head .uni-inline-text {
   color: $c-primary;
   font-size: 25rpx;
   font-weight: 900;
@@ -555,7 +552,7 @@ onMounted(() => {
   flex: 1;
 }
 
-.checkout-product-main h4 {
+.checkout-product-main .uni-heading-4 {
   overflow: hidden;
   margin: 0;
   color: $c-text;
@@ -565,8 +562,8 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-.checkout-product-main p,
-.checkout-product-main span {
+.checkout-product-main .uni-paragraph,
+.checkout-product-main .uni-inline-text {
   display: block;
   overflow: hidden;
   margin: 8rpx 0 0;
@@ -580,18 +577,18 @@ onMounted(() => {
   text-align: right;
 }
 
-.checkout-product-price b,
-.checkout-product-price span {
+.checkout-product-price .uni-inline-bold,
+.checkout-product-price .uni-inline-text {
   display: block;
 }
 
-.checkout-product-price b {
+.checkout-product-price .uni-inline-bold {
   color: $c-price;
   font-size: 27rpx;
   font-weight: 900;
 }
 
-.checkout-product-price span {
+.checkout-product-price .uni-inline-text {
   margin-top: 8rpx;
   color: $c-muted;
   font-size: 25rpx;
@@ -615,7 +612,7 @@ textarea {
   line-height: 1.45;
 }
 
-.checkout-fee-card h3 {
+.checkout-fee-card .uni-heading-3 {
   margin: 0 0 8rpx;
   color: $c-text;
   font-size: 30rpx;
@@ -633,17 +630,17 @@ textarea {
   border-bottom: 0;
 }
 
-.checkout-line span {
+.checkout-line .uni-inline-text {
   color: $c-muted;
   font-size: 26rpx;
 }
 
-.checkout-line b {
+.checkout-line .uni-inline-bold {
   color: $c-text;
   font-size: 26rpx;
 }
 
-.checkout-line.total b {
+.checkout-line.total .uni-inline-bold {
   color: $c-price;
   font-size: 34rpx;
 }
@@ -668,24 +665,24 @@ textarea {
   box-shadow: 0 -14rpx 30rpx rgba(23, 32, 51, 0.12);
 }
 
-.checkout-bottom span,
-.checkout-bottom b {
+.checkout-bottom .uni-inline-text,
+.checkout-bottom .uni-inline-bold {
   display: block;
 }
 
-.checkout-bottom span {
+.checkout-bottom .uni-inline-text {
   color: $c-muted;
   font-size: 25rpx;
 }
 
-.checkout-bottom b {
+.checkout-bottom .uni-inline-bold {
   margin-top: 4rpx;
   color: $c-price;
   font-size: 38rpx;
   font-weight: 900;
 }
 
-.checkout-bottom em {
+.checkout-bottom .uni-inline-emphasis {
   display: block;
   max-width: 440rpx;
   margin-top: 6rpx;
@@ -699,7 +696,7 @@ textarea {
   white-space: nowrap;
 }
 
-.checkout-bottom em.blocked {
+.checkout-bottom .uni-inline-emphasis.blocked {
   color: $c-danger;
 }
 

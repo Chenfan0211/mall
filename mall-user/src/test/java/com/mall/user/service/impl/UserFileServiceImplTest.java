@@ -4,33 +4,35 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 import com.mall.api.user.dto.UserFileAssetDTO;
+import com.mall.api.user.dto.UserFileUploadTicketDTO;
+import com.mall.api.user.vo.UserFilePresignVO;
 import com.mall.common.exception.BusinessException;
 import com.mall.user.entity.SysFileAsset;
 import com.mall.user.mapper.SysFileAssetMapper;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
+import com.mall.user.storage.ObjectStorageGateway;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.mock.web.MockMultipartFile;
 
 @ExtendWith(MockitoExtension.class)
 class UserFileServiceImplTest {
 
-    @TempDir
-    private Path tempDir;
-
     @Mock
     private SysFileAssetMapper fileAssetMapper;
+
+    @Mock
+    private ObjectStorageGateway objectStorageGateway;
 
     @Captor
     private ArgumentCaptor<SysFileAsset> assetCaptor;
@@ -39,52 +41,60 @@ class UserFileServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        service = new UserFileServiceImpl(fileAssetMapper, tempDir.toString());
+        service = new UserFileServiceImpl(fileAssetMapper, objectStorageGateway);
     }
 
     @Test
-    void uploadImage_success() {
-        final MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "fresh.png",
-                "image/png",
-                "image-bytes".getBytes(StandardCharsets.UTF_8));
+    void createImageUpload_persistsPendingAssetAndReturnsPresignedPost() {
+        final UserFilePresignVO request = new UserFilePresignVO();
+        request.setFileName("proof.jpg");
+        request.setFileSize(128L);
+        request.setContentType("image/jpeg");
+        request.setBizType("USER_AFTERSALE_PROOF");
+        request.setBizNo("819423");
+        request.setIdempotentKey("upload-1");
+        when(fileAssetMapper.selectList(any())).thenReturn(List.of());
+        when(objectStorageGateway.createPresignedPost(any(), eq("image/jpeg"), eq(5L * 1024L * 1024L), any()))
+                .thenReturn(new ObjectStorageGateway.UploadTicket(
+                        "https://mall.example.com/objects/mall-user-assets",
+                        Map.of("key", "users/740001/pending.jpg", "policy", "signed-policy")));
         when(fileAssetMapper.insert(assetCaptor.capture())).thenReturn(1);
 
-        final UserFileAssetDTO result = service.uploadImage(file, 740001L, "USER_REVIEW_IMAGE", "819423");
+        final UserFileUploadTicketDTO result = service.createImageUpload(request, 740001L);
 
-        assertEquals("fresh.png", result.getFileName());
-        assertEquals("png", result.getFileType());
-        assertTrue(result.getFileUrl().startsWith("/api/user/files/"));
-        assertEquals("USER_REVIEW_IMAGE", assetCaptor.getValue().getBizType());
-        assertEquals("819423", assetCaptor.getValue().getBizNo());
+        assertEquals("https://mall.example.com/objects/mall-user-assets", result.getUploadUrl());
+        assertEquals("signed-policy", result.getFormData().get("policy"));
+        assertEquals(0L, assetCaptor.getValue().getStatus());
+        assertEquals("upload-1", assetCaptor.getValue().getUploadRequestKey());
+        assertEquals(740001L, assetCaptor.getValue().getUploaderAccountId());
     }
 
     @Test
-    void uploadImage_rejectsUnsupportedType() {
-        final MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "bad.txt",
-                "text/plain",
-                "bad".getBytes(StandardCharsets.UTF_8));
+    void completeImageUpload_activatesOnlyMatchingObjectMetadata() {
+        final SysFileAsset pending = new SysFileAsset();
+        pending.setId(9001L);
+        pending.setFileNo("UF202609020001");
+        pending.setFileName("proof.jpg");
+        pending.setFileUrl("/api/user/files/UF202609020001");
+        pending.setFileSize(128L);
+        pending.setFileType("jpg");
+        pending.setUploaderAccountId(740001L);
+        pending.setStatus(0L);
+        pending.setObjectKey("users/740001/20260902/UF202609020001.jpg");
+        pending.setContentType("image/jpeg");
+        pending.setUploadRequestKey("upload-1");
+        when(fileAssetMapper.selectList(any())).thenReturn(List.of(pending));
+        when(objectStorageGateway.statObject(pending.getObjectKey()))
+                .thenReturn(new ObjectStorageGateway.ObjectMetadata(128L, "image/jpeg", "etag-1"));
+        when(fileAssetMapper.updateById(any(SysFileAsset.class))).thenReturn(1);
 
-        assertThrows(BusinessException.class, () -> service.uploadImage(file, 740001L, "USER_REVIEW_IMAGE", null));
+        final UserFileAssetDTO result = service.completeImageUpload(
+                pending.getFileNo(), "complete-1", 740001L);
+
+        assertEquals(pending.getFileNo(), result.getFileNo());
+        assertEquals(1L, pending.getStatus());
+        assertEquals("etag-1", pending.getObjectEtag());
+        verify(fileAssetMapper).updateById(pending);
     }
 
-    @Test
-    void resolveActiveFile_success() {
-        final MockMultipartFile file = new MockMultipartFile(
-                "file",
-                "proof.jpg",
-                "image/jpeg",
-                "image-bytes".getBytes(StandardCharsets.UTF_8));
-        when(fileAssetMapper.insert(assetCaptor.capture())).thenReturn(1);
-        final UserFileAssetDTO uploaded = service.uploadImage(file, 740001L, "USER_AFTERSALE_PROOF", "819450");
-        final SysFileAsset persisted = assetCaptor.getValue();
-        when(fileAssetMapper.selectList(any())).thenReturn(List.of(persisted));
-
-        final Path result = service.resolveActiveFile(uploaded.getFileNo());
-
-        assertTrue(result.getFileName().toString().startsWith(uploaded.getFileNo()));
-    }
 }
